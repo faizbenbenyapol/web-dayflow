@@ -278,6 +278,26 @@ async function changeExpenseState(id, action) {
     }
 }
 
+/** ปุ่มจากรายการ: ส่งขออนุมัติ (สมาชิกขึ้นไป) */
+function expenseSubmit(id) {
+    changeExpenseState(id, 'submit');
+}
+
+/** ปุ่มจากรายการ: อนุมัติ (เจ้าของ/ผู้ดูแล) */
+function expenseApprove(id) {
+    changeExpenseState(id, 'approve');
+}
+
+/** ปุ่มจากรายการ: ไม่อนุมัติ (เจ้าของ/ผู้ดูแล) */
+function expenseReject(id) {
+    changeExpenseState(id, 'reject');
+}
+
+/** ปุ่มจากรายการ: จ่ายแล้ว พร้อมถามลงรายรับรายจ่ายส่วนตัว (REQ-F11) */
+function expensePay(id) {
+    changeExpenseState(id, 'pay');
+}
+
 /** ลบค่าใช้จ่าย (ร่าง/rejected) หลังยืนยัน */
 async function deleteExpense(id) {
     if (!await confirmAction('ลบค่าใช้จ่ายนี้ออกจากรายการ?', 'ลบ', 'ลบค่าใช้จ่าย?')) return;

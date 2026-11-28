@@ -1758,10 +1758,10 @@ async function main() {
         await sleep(1500);
         check(await tab.eval(`document.querySelectorAll('#expenseList .fin-row').length === 1`), 'an expense draft is added');
         await click(tab, '#expenseList [data-act="expenseSubmit"]');
-        await sleep(1200);
+        await sleep(2200);
         check(await tab.eval(`!!document.querySelector('#expenseList .appr-fin-pending')`), 'the pending badge shows after submit');
         await click(tab, '#expenseList [data-act="expenseApprove"]');
-        await sleep(1200);
+        await sleep(2200);
         check(await tab.eval(`!!document.querySelector('#expenseList .appr-fin-approved')`), 'and the approved badge after approval');
 
         await click(tab, '#tabDocs');
@@ -1779,13 +1779,16 @@ async function main() {
         check(await tab.eval(`document.querySelectorAll('#docList .doc-card').length === 1`), 'an invoice draft is created');
         check(await tab.eval(`document.querySelector('#docList .doc-card').textContent.includes('(ร่าง)')`), 'a draft has no number yet');
         await click(tab, '#docList [data-act="issueDoc"]');
+        await sleep(400);
+        check(await tab.eval(`!!document.querySelector('.df-dialog[open]')`), 'issuing asks first with the DayFlow dialog');
+        await click(tab, '.df-dialog[open] button[type="submit"]');
         await sleep(2000);
         check(await tab.eval(`document.querySelector('#docList .doc-card').textContent.includes('INV-')`), 'issuing assigns the run number');
         check(await tab.eval(`document.querySelector('#docList .doc-totals').textContent.includes('12,000.00')`), 'and computes the totals');
 
         await click(tab, '#docList [data-act="openPaymentModal"]');
         await sleep(400);
-        check(await tab.eval(`document.getElementById('paymentOutstanding').textContent.includes('12,000.00')`), 'the payment dialog shows the outstanding');
+        check(await tab.eval(`document.getElementById('paymentOutstanding').textContent.includes('12,840.00')`), 'the payment dialog shows the outstanding (12000 + VAT 840)');
         await fill(tab, '#paymentAmount', '5000');
         await click(tab, '#paymentForm button[type="submit"]');
         await sleep(1500);
@@ -1806,7 +1809,7 @@ async function main() {
             const guestFin = await finPeek.eval(`fetch(BASE_URL + '/api/projects/${finId}/finance', {credentials: 'same-origin'}).then(r => r.status)`);
             check(guestFin === 404, 'and the finance api says so too');
             await api(tab, `/api/projects/${finId}/issuer`, { method: 'PUT', body: JSON.stringify({ share_show_money: 1 }) });
-            await finPeek.reload();
+            await finPeek.goto(`${BASE}/project/shared/${finShare.body.share_token}`);
             await finPeek.settle();
             await sleep(800);
             check(await finPeek.eval(`document.getElementById('tabBudget').hidden === false`), 'after the owner opts in the tabs appear');

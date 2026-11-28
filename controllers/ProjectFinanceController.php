@@ -230,7 +230,7 @@ class ProjectFinanceController
         }
 
         // ทุกการเปลี่ยนขั้นบันทึกว่าใครทำเมื่อไหร่ (REQ-F2) — บรรทัดลับเมื่อเป็นเรื่องเงินของทีม
-        $label = ProjectFinance::EXPENSE_STATE_LABELS[$toState] ?? $toState;
+        $label = ProjectFinance::EXPENSE_STATE_LABELS[$toState];
         ProjectActivity::log(
             (int)$project['id'],
             $userId,
@@ -676,10 +676,8 @@ class ProjectFinanceController
     {
         $document = DB::run('SELECT * FROM project_documents WHERE id = ?', [$did])->fetch();
         $project = $document ? Project::getById((int)$document['project_id'], Auth::userId()) : null;
-        if (!$document) { Response::json(['error' => 'MARK-DOC-' . $did], 404); }
-        if (!$project) { Response::json(['error' => 'MARK-PROJ-' . $did . ' user ' . Auth::userId()], 404); }
         if (!$document || !$project) {
-            Response::json(['error' => 'MARK404-' . __LINE__], 404);
+            Response::json(['error' => 'ไม่พบเอกสาร'], 404);
         }
         if (Auth::userId() <= 0 && empty($project['share_show_money'])) {
             Response::json(['error' => 'ลิงก์แชร์นี้ไม่เปิดข้อมูลเงิน'], 404);

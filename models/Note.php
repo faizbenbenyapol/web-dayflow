@@ -13,19 +13,40 @@ class Note
                        (SELECT GROUP_CONCAT(t.name ORDER BY t.name ASC SEPARATOR ",")
                         FROM note_tags t
                         JOIN note_tag_relations r ON r.tag_id = t.id
-                        WHERE r.note_id = n.id) AS tags_list
-                FROM notes n
+                        WHERE r.note_id = n.id) AS tags_list';
+        // ลำดับ placeholder: snippet ใน SELECT (2 ตัวเมื่อค้น) มาก่อน WHERE จึงผูกทีหลัง
+        $params = [];
+
+        // ค้นเจอจากเนื้อหา (CR-2: LIKE จับคำไทยย่อยได้ FULLTEXT ไม่ได้) → เพิ่มคอลัมน์
+        // snippet รอบคำค้นสำหรับการ์ด เนื้อหาของโน้ตเข้ารหัสเก็บเป็นรหัสลับจึงค้นไม่เจอ
+        // โดยธรรมชาติ เหลือให้ค้นได้เฉพาะหัวข้อ (REQ-N3)
+        if ($search !== '') {
+            $sql .= ',
+                       (SELECT SUBSTRING(sb.content, GREATEST(1, LOCATE(? , sb.content) - 40), 140)
+                        FROM note_blocks sb WHERE sb.note_id = n.id AND sb.type = \'text\' AND sb.content LIKE ?
+                        LIMIT 1) AS snippet';
+            $params[] = $search;
+            $params[] = '%' . addcslashes($search, '%_\\') . '%';
+        }
+
+        $sql .= ' FROM notes n
                 WHERE n.user_id = ?';
-        $params = [$userId];
+        $params[] = $userId;
 
         if ($tagId > 0) {
             $sql .= ' AND EXISTS (SELECT 1 FROM note_tag_relations ntr WHERE ntr.note_id = n.id AND ntr.tag_id = ?)';
             $params[] = $tagId;
         }
 
-        if ($search) {
-            $sql .= ' AND n.title LIKE ?';
-            $params[] = '%' . $search . '%';
+        if ($search !== '') {
+            // ช่องเดียวค้นทั้งหัวข้อ เนื้อหาบล็อกข้อความ และชื่อแท็ก
+            $like = '%' . addcslashes($search, '%_\\') . '%';
+            $sql .= ' AND (n.title LIKE ?'
+                . ' OR EXISTS (SELECT 1 FROM note_blocks sb WHERE sb.note_id = n.id AND sb.type = \'text\' AND sb.content LIKE ?)'
+                . ' OR EXISTS (SELECT 1 FROM note_tags st JOIN note_tag_relations str ON str.tag_id = st.id WHERE str.note_id = n.id AND st.name LIKE ?))';
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
         }
 
         $sql .= ' ORDER BY n.pinned DESC, n.updated_at DESC';

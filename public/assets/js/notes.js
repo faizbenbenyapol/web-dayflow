@@ -35,6 +35,17 @@ async function loadNotes() {
     }
 }
 
+// เน้นคำที่ค้นใน snippet ที่เซิร์ฟเวอร์ตัดมาให้ (มองไม่เห็นก็ยังอ่านข้อความได้ครบ)
+function searchHighlight(text) {
+    const safe = escHtml(text);
+    if (!currentSearch) return safe;
+    const idx = safe.toLowerCase().indexOf(currentSearch.toLowerCase());
+    if (idx < 0) return safe;
+    return safe.slice(0, idx)
+        + '<mark>' + safe.slice(idx, idx + currentSearch.length) + '</mark>'
+        + safe.slice(idx + currentSearch.length);
+}
+
 function noteRow(n) {
     const title = escHtml(n.title);
     const tags = n.tags_list ? n.tags_list.split(',') : [];
@@ -49,7 +60,9 @@ function noteRow(n) {
         + '<a class="note-card-title" href="' + BASE_URL + '/notes/' + n.id + '">' + title + '</a>'
         + (locked
             ? '<span class="note-card-text note-locked"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>' + (IS_READ_ONLY ? 'เข้ารหัสไว้' : 'เข้ารหัสไว้ ใส่รหัสเพื่อเปิด') + '</span>'
-            : (n.preview ? '<span class="note-card-text">' + escHtml(n.preview.substring(0, 140)) + '</span>' : '<span class="note-card-text"></span>'))
+            // ค้นเจอจากเนื้อหา → แสดง snippet รอบคำค้น ไม่งั้นแสดงข้อความบล็อกแรก
+            : (n.snippet ? '<span class="note-card-text">' + searchHighlight(n.snippet) + '</span>'
+               : n.preview ? '<span class="note-card-text">' + escHtml(n.preview.substring(0, 140)) + '</span>' : '<span class="note-card-text"></span>'))
         + '<span class="note-card-foot">'
         + tags.map(t => '<span class="cat-chip" style="--chip: var(--' + pastelFor(t) + ')">' + escHtml(t) + '</span>').join('')
         + '<span class="note-card-date">' + escHtml(date) + '</span>'

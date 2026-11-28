@@ -279,10 +279,6 @@ class Router
         $this->add('PUT',    '/api/habits/{id}',             'HabitController', 'apiUpdate',      true);
         $this->add('POST',   '/api/habits/{id}/toggle',      'HabitController', 'apiToggle',      true);
         $this->add('DELETE', '/api/habits/{id}',              'HabitController', 'apiDelete',      true);
-        $this->add('GET',    '/api/quick-items',              'QuickController', 'apiList',        true);
-        $this->add('POST',   '/api/quick-items',              'QuickController', 'apiCreate',      true);
-        $this->add('POST',   '/api/quick-items/{id}/toggle',  'QuickController', 'apiToggle',      true);
-        $this->add('DELETE', '/api/quick-items/{id}',         'QuickController', 'apiDelete',      true);
         $this->add('GET',    '/api/bookmarks',                'BookmarkController', 'apiList',     true);
         $this->add('POST',   '/api/bookmarks',                'BookmarkController', 'apiCreate',   true);
         $this->add('DELETE', '/api/bookmarks/{id}',            'BookmarkController', 'apiDelete',  true);

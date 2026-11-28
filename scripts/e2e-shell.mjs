@@ -1578,9 +1578,25 @@ async function main() {
             check(await peek.eval(`document.getElementById('taskBugSection').hidden === true`), 'the bug details section is hidden from a guest');
             check(await peek.eval(`document.getElementById('taskLinksSection').hidden === true`), 'so are the external links');
             check(await peek.eval(`document.getElementById('taskComponentsSection').hidden === true`), 'and the components, whose names stay inside the team');
-            const guestPut = await peek.eval(`fetch(BASE_URL + '/api/projects/tasks/${bugId}', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({severity: 'low'})}).then(r => r.status)`);
+            const guestPut = await peek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/tasks/${bugId}', {
+                    method: 'PUT', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ severity: 'low' })
+                });
+                return res.status;
+            })()`);
             check(guestPut === 403, 'the api refuses a guest\'s bug edit with 403');
-            const guestLink = await peek.eval(`fetch(BASE_URL + '/api/projects/tasks/${bugId}/links', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url: 'https://example.test/x'})}).then(r => r.status)`);
+            const guestLink = await peek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/tasks/${bugId}/links', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ url: 'https://example.test/x' })
+                });
+                return res.status;
+            })()`);
             check(guestLink === 403, 'and a guest\'s link');
         } finally {
             await cdp.send('Target.disposeBrowserContext', { browserContextId: bugCtx.browserContextId }).catch(() => {});
@@ -1588,6 +1604,125 @@ async function main() {
 
         await api(tab, `/api/projects/components/${compId}`, { method: 'DELETE' });
         for (const res of [bugRes, plainRes]) await api(tab, `/api/projects/tasks/${res.body.id}`, { method: 'DELETE' });
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
+        // ---------- marketing (การตลาด P2) ----------
+        console.log('Marketing');
+        const mktRes = await api(tab, '/api/projects', { method: 'POST', body: JSON.stringify({ name: `การตลาด ${STAMP}`, type: 'marketing' }) });
+        check(mktRes.status === 201, 'a marketing project is created', JSON.stringify(mktRes.body));
+        const mktId = mktRes.body.id;
+        made.projects.push(mktId);
+        await tab.goto(`${BASE}/projects?project=${mktId}`);
+        await tab.settle();
+        await sleep(1200);
+        check(await tab.eval(`document.getElementById('tabContent').hidden === false`), 'the content calendar tab shows for a marketing project');
+        check(await tab.eval(`document.getElementById('tabCampaigns').hidden === false`), 'so does the campaigns tab');
+        const mktBoard = await api(tab, `/api/projects/${mktId}/tasks`);
+        check(JSON.stringify((mktBoard.body.channels || []).map(c => c.name)) === JSON.stringify(['Facebook', 'Instagram', 'TikTok', 'LINE OA', 'YouTube', 'เว็บไซต์', 'อีเมล']), 'it gets the seven default channels in order');
+        const mktFb = mktBoard.body.channels[0];
+        const mktDone = mktBoard.body.columns.find(c => c.grp === 'done');
+
+        const mktPost = await api(tab, `/api/projects/${mktId}/tasks`, { method: 'POST', body: JSON.stringify({ title: `โพสต์ประกาศ ${STAMP}` }) });
+        check(mktPost.status === 201, 'a post is created');
+        const mktGate = await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'PUT', body: JSON.stringify({ column_id: Number(mktDone.id) }) });
+        check(mktGate.status === 422, 'an unapproved post cannot reach the last stage', JSON.stringify(mktGate.body));
+        const mktToday = await tab.eval(`document.documentElement.dataset.today`);
+        const mktSet = await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'PUT', body: JSON.stringify({ channel_ids: [Number(mktFb.id)], scheduled_at: `${mktToday} 09:30` }) });
+        check(mktSet.status === 200, 'channels and the schedule are set', JSON.stringify(mktSet.body));
+
+        await tab.eval(`selectProject(${mktId})`);
+        await sleep(1500);
+        await click(tab, '#tabContent');
+        await sleep(400);
+        check(await tab.eval(`document.querySelectorAll('#contentCalGrid .post-chip').length === 1`), 'the scheduled post appears on its day');
+        check(await tab.eval(`!!document.querySelector('#contentCalGrid .cal-cell.today .post-chip')`), 'on the today cell');
+        check(await tab.eval(`document.querySelector('#contentCalGrid .post-chip').textContent.includes('โพสต์ประกาศ')`), 'with its title');
+
+        await tab.eval(`openEditTask(${mktPost.body.id})`);
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('taskMarketingSection').hidden === false`), 'the marketing section opens in the panel');
+        check(await tab.eval(`document.getElementById('taskChannelsList').textContent.includes('Facebook')`), 'with the channel chip');
+        await click(tab, '[data-act="submitPostForApproval"]');
+        await sleep(2200);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${mktPost.body.id}"] .appr-pending')`), 'the pending badge lands on the card');
+        await click(tab, '[data-act="approvePostNow"]');
+        await sleep(2200);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${mktPost.body.id}"] .appr-approved')`), 'and the approved badge replaces it');
+        await key(tab, 'Escape');
+        await sleep(300);
+        const mktDoneOk = await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'PUT', body: JSON.stringify({ column_id: Number(mktDone.id) }) });
+        check(mktDoneOk.status === 200, 'an approved post reaches the last stage');
+
+        await click(tab, '#tabCampaigns');
+        await sleep(300);
+        await click(tab, '#btnAddCampaign');
+        await sleep(300);
+        await fill(tab, '#campaignName', `แคมเปญ ${STAMP}`);
+        await fill(tab, '#campaignBudget', '1000');
+        await fill(tab, '#campaignSpent', '250.5');
+        await fill(tab, '#campaignMetric', 'clicks');
+        await fill(tab, '#campaignClicks', '2');
+        await click(tab, '#campaignForm button[type="submit"]');
+        await sleep(1800);
+        check(await tab.eval(`document.querySelectorAll('.camp-card').length === 1`), 'the campaign card appears');
+        check(await tab.eval(`[...document.querySelectorAll('.camp-card b')].some(b => b.textContent.includes('125.25'))`), 'and computes 250.50 / 2 clicks = 125.25');
+        const mktCampId = (await api(tab, `/api/projects/${mktId}/tasks`)).body.campaigns?.[0]?.id;
+
+        const mktShare = await api(tab, `/api/projects/${mktId}/share`, { method: 'POST', body: JSON.stringify({ share_role: 'Editor' }) });
+        check(mktShare.status === 200, 'a share link of the marketing project exists');
+        const mktCtx = await cdp.send('Target.createBrowserContext');
+        const mktTarget = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId: mktCtx.browserContextId });
+        const mktSession = (await cdp.send('Target.attachToTarget', { targetId: mktTarget.targetId, flatten: true })).sessionId;
+        await cdp.send('Page.enable', {}, mktSession);
+        await cdp.send('Runtime.enable', {}, mktSession);
+        const mktPeek = new Tab(cdp, mktSession);
+        try {
+            await mktPeek.goto(`${BASE}/project/shared/${mktShare.body.share_token}`);
+            await mktPeek.settle();
+            await sleep(800);
+            check(await mktPeek.eval(`document.getElementById('tabContent').hidden === false && document.getElementById('tabCampaigns').hidden === true`), 'a guest sees the calendar but not the campaigns');
+            await mktPeek.eval(`openEditTask(${mktPost.body.id})`);
+            await sleep(400);
+            check(await mktPeek.eval(`document.getElementById('taskMarketingSection').hidden === false && document.getElementById('taskApprovalSection').hidden === true`), 'the post section opens without the approval flow');
+            check(await mktPeek.eval(`document.getElementById('editTaskCampaignGroup').hidden === true`), 'and without the campaign picker');
+            const mktDraft = await mktPeek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/${mktId}/tasks', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ title: 'โพสต์ร่างของแขก' })
+                });
+                return res.json();
+            })()`);
+            check(!!mktDraft.id, 'a guest of the edit link can create a post', JSON.stringify(mktDraft));
+            const guestDone = await mktPeek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/tasks/${mktDraft.id}', {
+                    method: 'PUT', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ column_id: ${mktDone.id} })
+                });
+                return res.status;
+            })()`);
+            check(guestDone === 422, 'the guest is stopped by the approval gate too', String(guestDone));
+            const guestCamp = await mktPeek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/campaigns/${mktCampId}', {
+                    method: 'PUT', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ name: 'x' })
+                });
+                return res.status;
+            })()`);
+            check(guestCamp === 404, 'a campaign looks missing to a guest', String(guestCamp));
+        } finally {
+            await cdp.send('Target.disposeBrowserContext', { browserContextId: mktCtx.browserContextId }).catch(() => {});
+        }
+
+        await api(tab, `/api/projects/campaigns/${mktCampId}`, { method: 'DELETE' });
+        await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'DELETE' });
         await click(tab, '#tabBoard');
         await sleep(200);
 

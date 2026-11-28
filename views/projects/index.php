@@ -136,10 +136,12 @@
 
     <div class="tabs" role="tablist" aria-label="มุมมองของโปรเจค" id="projectTabs">
         <button class="tab" role="tab" type="button" id="tabBoard" aria-selected="true" aria-controls="boardPanel" data-act="showProjectTab" data-args='["board"]'>บอร์ด</button>
+        <button class="tab" role="tab" type="button" id="tabContent" aria-selected="false" aria-controls="contentPanel" data-act="showProjectTab" data-args='["content"]' hidden>ปฏิทินคอนเทนต์</button>
         <button class="tab" role="tab" type="button" id="tabBacklog" aria-selected="false" aria-controls="backlogPanel" data-act="showProjectTab" data-args='["backlog"]' hidden>คลังงาน</button>
         <button class="tab" role="tab" type="button" id="tabRoadmap" aria-selected="false" aria-controls="roadmapPanel" data-act="showProjectTab" data-args='["roadmap"]' hidden>แผนงาน</button>
         <button class="tab" role="tab" type="button" id="tabList" aria-selected="false" aria-controls="listPanel" data-act="showProjectTab" data-args='["list"]'>รายการ</button>
         <button class="tab" role="tab" type="button" id="tabCalendar" aria-selected="false" aria-controls="calendarPanel" data-act="showProjectTab" data-args='["calendar"]'>ปฏิทิน</button>
+        <button class="tab" role="tab" type="button" id="tabCampaigns" aria-selected="false" aria-controls="campaignsPanel" data-act="showProjectTab" data-args='["campaigns"]' hidden>แคมเปญ</button>
         <button class="tab" role="tab" type="button" id="tabOverview" aria-selected="false" aria-controls="overviewPanel" data-act="showProjectTab" data-args='["overview"]'>ภาพรวม</button>
         <button class="tab" role="tab" type="button" id="tabReleases" aria-selected="false" aria-controls="releasesPanel" data-act="showProjectTab" data-args='["releases"]' hidden>เวอร์ชัน</button>
         <?php if (!$isGuest): /* a share-link guest has no settings to change */ ?>
@@ -158,7 +160,35 @@
         <div class="kanban-board" id="kanbanBoard"></div>
     </div>
 
-    <!-- คลังงาน + รอบงาน: แสดงเฉพาะโปรเจคซอฟต์แวร์ที่เปิดใช้รอบงาน (projects-sprints.js) -->
+    <!-- ปฏิทินคอนเทนต์: โพสต์ทุกช่องทางรายเดือน ลากเปลี่ยนวันนัดโพสต์ (P2 REQ-M1, M3) แสดงเฉพาะโปรเจคการตลาด -->
+    <div class="proj-view" id="contentPanel" role="tabpanel" aria-labelledby="tabContent" hidden>
+        <div class="content-head">
+            <div class="cal-nav">
+                <button class="icon-btn sm" type="button" data-act="navContentCalendar" data-args="[-1]" aria-label="เดือนก่อน">&lsaquo;</button>
+                <h3 id="contentCalTitle">เดือนนี้</h3>
+                <button class="icon-btn sm" type="button" data-act="navContentCalendar" data-args="[1]" aria-label="เดือนถัดไป">&rsaquo;</button>
+            </div>
+            <div class="content-tools">
+                <select id="contentChannelFilter" class="form-control" aria-label="กรองตามช่องทาง" data-act="setContentChannelFilter" data-args='["$value"]' data-on="change"></select>
+                <button class="btn btn-primary btn-sm" type="button" data-act="createPostFromCalendar">สร้างโพสต์</button>
+            </div>
+        </div>
+        <div class="content-grid cal-grid" id="contentCalGrid"></div>
+        <div class="content-unscheduled" id="contentUnscheduled"></div>
+        <p class="proj-note">ลากโพสต์ไปวันอื่นเพื่อเลื่อนวันนัดโพสต์ หรือตั้งวันในรายละเอียดโพสต์ โพสต์ที่ยังรออนุมัติเส้นประ</p>
+    </div>
+
+    <!-- แคมเปญ: งบ ผลลัพธ์ที่กรอกเอง และต้นทุนต่อผล (P2 REQ-M4) แสดงเฉพาะโปรเจกต์การตลาด แขกลิงก์แชร์ไม่เห็น (D-5) -->
+    <div class="proj-view" id="campaignsPanel" role="tabpanel" aria-labelledby="tabCampaigns" hidden>
+        <div class="campaigns-head">
+            <h3>แคมเปญ</h3>
+            <button class="btn btn-primary btn-sm" type="button" id="btnAddCampaign" data-act="openCampaignModal" data-args="[0]" hidden>สร้างแคมเปญ</button>
+        </div>
+        <div class="campaign-list" id="campaignList"></div>
+        <p class="proj-note" id="campaignsEmpty" hidden>ยังไม่มีแคมเปญ สร้างแคมเปญเพื่อวัดงบกับผลลัพธ์ แล้วผูกโพสต์เข้าแคมเปญจากรายละเอียดโพสต์</p>
+    </div>
+
+    <!-- คลังงาน + รอบงาน: แสดงเฉพาะโปรเจกต์ซอฟต์แวร์ที่เปิดใช้รอบงาน (projects-sprints.js) -->
     <div class="proj-view" id="backlogPanel" role="tabpanel" aria-labelledby="tabBacklog" hidden>
         <p class="proj-note" id="backlogFilterNote" hidden>กรองอยู่ ลากงานไม่ได้จนกว่าจะล้างตัวกรอง (เปลี่ยนรอบงานในรายละเอียดงานได้)</p>
         <div class="bl-toolbar">
@@ -316,6 +346,7 @@
             <button class="subnav-link" type="button" id="settingsNavFields" data-act="showSettingsSection" data-args='["fields"]'>ช่องข้อมูล</button>
             <button class="subnav-link" type="button" id="settingsNavType" data-act="showSettingsSection" data-args='["type"]'>ประเภท</button>
             <button class="subnav-link" type="button" id="settingsNavSoftware" data-act="showSettingsSection" data-args='["software"]' hidden>ซอฟต์แวร์</button>
+            <button class="subnav-link" type="button" id="settingsNavMarketing" data-act="showSettingsSection" data-args='["marketing"]' hidden>ช่องทาง</button>
         </nav>
 
         <!-- ทีมและสิทธิ์ -->
@@ -528,6 +559,25 @@
                 <p class="alert alert-warning" id="softwareDenied" role="alert" hidden>ตัวย่อเลขงานและชุดแต้มตั้งได้เฉพาะเจ้าของและผู้ดูแล</p>
             </div>
         </div>
+
+        <!-- ช่องทาง: ของโปรเจกต์การตลาด (P2 REQ-M1) -->
+        <div class="proj-settings-pane" id="settingsMarketing" hidden>
+            <div class="set-row">
+                <div>
+                    <h4>ช่องทาง (channel)</h4>
+                    <p>โพสต์เลือกได้หลายช่องทาง ปฏิทินคอนเทนต์และบอร์ดกรองตามช่องทางได้</p>
+                </div>
+                <div>
+                    <div class="ch-manage" id="channelsSettingsList"></div>
+                    <form class="ch-add" id="channelAddForm" data-act="submitAddChannel" data-args='["$event"]' data-on="submit" novalidate>
+                        <input type="text" class="form-control" id="channelNameInput" maxlength="60" placeholder="ชื่อช่องทางใหม่" aria-label="ชื่อช่องทางใหม่" autocomplete="off">
+                        <button type="submit" class="btn btn-sm">เพิ่ม</button>
+                    </form>
+                    <p class="form-error" id="channelError" role="alert" hidden></p>
+                    <p class="proj-note">ลบช่องทางที่มีโพสต์ติดอยู่แล้วโพสต์เหล่านั้นจะไม่มีช่องทาง (บอร์ดและปฏิทินใช้ต่อได้)</p>
+                </div>
+            </div>
+        </div>
     </div>
 </section>
 
@@ -689,6 +739,86 @@
     </div>
 </div>
 
+<!-- แคมเปญ: สร้าง/แก้ พร้อมผลลัพธ์ที่กรอกเอง (P2 REQ-M4) -->
+<div class="modal-backdrop" id="campaignModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-labelledby="campaignTitle">
+        <div class="modal-header">
+            <h2 class="modal-title" id="campaignTitle">แคมเปญ</h2>
+            <button class="modal-close" type="button" aria-label="ปิด" data-close-modal>&times;</button>
+        </div>
+        <form id="campaignForm" data-act="submitCampaign" data-args='["$event"]' data-on="submit" novalidate>
+            <input type="hidden" id="campaignId" value="0">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="campaignName">ชื่อแคมเปญ</label>
+                    <input type="text" id="campaignName" class="form-control" maxlength="120" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="campaignGoal">เป้าหมาย (บอกในคำ)</label>
+                    <input type="text" id="campaignGoal" class="form-control" maxlength="255" placeholder="เช่น ยอดขาย 100,000 บาท">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="campaignStart">วันเริ่ม</label>
+                        <input type="date" id="campaignStart" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="campaignEnd">วันจบ</label>
+                        <input type="date" id="campaignEnd" class="form-control">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="campaignBudget">งบประมาณ (บาท)</label>
+                        <input type="text" id="campaignBudget" class="form-control" inputmode="decimal" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="campaignSpent">ใช้จริง (บาท)</label>
+                        <input type="text" id="campaignSpent" class="form-control" inputmode="decimal" placeholder="0.00">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="campaignMetric">ต้นทุนต่อผล ใช้ผลตัวไหนเป็นตัวหาร</label>
+                        <select id="campaignMetric" class="form-control">
+                            <option value="">—</option>
+                            <option value="seen">ยอดเห็น</option>
+                            <option value="clicks">คลิก</option>
+                            <option value="leads">ลูกค้าเป้าหมาย</option>
+                            <option value="sales">ยอดขาย</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="campaignSeen">ยอดเห็น</label>
+                        <input type="number" id="campaignSeen" class="form-control" min="0" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="campaignClicks">คลิก</label>
+                        <input type="number" id="campaignClicks" class="form-control" min="0" step="1">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="campaignLeads">ลูกค้าเป้าหมาย</label>
+                        <input type="number" id="campaignLeads" class="form-control" min="0" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="campaignSales">ยอดขาย (บาท)</label>
+                        <input type="text" id="campaignSales" class="form-control" inputmode="decimal" placeholder="0.00">
+                    </div>
+                </div>
+                <p class="form-error" id="campaignError" role="alert" hidden></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal>ยกเลิก</button>
+                <button type="submit" class="btn btn-primary">บันทึกแคมเปญ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- A task, with its checklist -->
 <!-- รายละเอียดงาน: แผงด้านขวา (mockup P0b แบบ A) บนมือถือเต็มจอ เปิดตรงได้ด้วย ?task=<id> -->
 <div class="modal-backdrop task-panel" id="editTaskModal" aria-hidden="true">
@@ -711,6 +841,39 @@
                     <label class="form-label" for="editTaskDescription">คำอธิบาย</label>
                     <textarea id="editTaskDescription" class="form-control" rows="4" maxlength="10000" placeholder="รายละเอียด ลิงก์ หรือเงื่อนไขที่ทีมต้องรู้"></textarea>
                 </div>
+
+                <!-- ช่องเฉพาะโปรเจกต์การตลาด: ช่องทาง วันนัดโพสต์ แคมเปญ และการอนุมัติ (P2) -->
+                <section class="dsec" id="taskMarketingSection" hidden>
+                    <h3>โพสต์</h3>
+                    <div class="form-group">
+                        <label class="form-label" for="taskChannelsPick">ช่องทาง</label>
+                        <div class="comp-chips" id="taskChannelsList"></div>
+                        <div class="dep-add" id="taskChannelsForm">
+                            <select class="form-control" id="taskChannelsPick" aria-label="ช่องทางที่จะเพิ่ม"></select>
+                            <button type="button" class="btn btn-sm" data-act="addTaskChannel">+ เพิ่ม</button>
+                        </div>
+                        <p class="proj-note">บันทึกพร้อมปุ่ม "บันทึกงาน" ด้านล่าง</p>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="editTaskSchedule">วันนัดโพสต์</label>
+                            <input type="datetime-local" id="editTaskSchedule" class="form-control">
+                        </div>
+                        <div class="form-group" id="editTaskCampaignGroup">
+                            <label class="form-label" for="editTaskCampaign">แคมเปญ</label>
+                            <select id="editTaskCampaign" class="form-control"></select>
+                        </div>
+                    </div>
+                    <div id="taskApprovalSection">
+                        <p class="proj-note" id="taskApprovalState"></p>
+                        <div class="dep-add" id="taskApprovalActions"></div>
+                        <div class="form-group" id="taskApprovalNoteGroup" hidden>
+                            <label class="form-label" for="taskApprovalNote">เหตุผลของการขอแก้</label>
+                            <textarea id="taskApprovalNote" class="form-control" rows="2" maxlength="500"></textarea>
+                            <p class="dep-err" id="taskApprovalError" role="alert" hidden></p>
+                        </div>
+                    </div>
+                </section>
 
                 <!-- ช่องเฉพาะโปรเจคซอฟต์แวร์: ชนิดงาน แต้ม งานใหญ่ และงานแม่ -->
                 <div id="editTaskSoftware" hidden>

@@ -73,7 +73,7 @@ function isProjectAdmin() {
     return !!project && (!!project.is_owner || project.user_role === 'Admin');
 }
 
-const PROJECT_TABS = ['board', 'backlog', 'roadmap', 'list', 'calendar', 'overview', 'releases', 'settings'];
+const PROJECT_TABS = ['board', 'content', 'backlog', 'roadmap', 'list', 'calendar', 'campaigns', 'overview', 'releases', 'settings'];
 const FILTERED_TABS = ['board', 'backlog', 'list', 'calendar'];   // the tabs that show tasks, so the filter bar shows with them
 
 /**
@@ -102,7 +102,7 @@ function applyProjectTab() {
     showProjectTab(projectSettingsTab);
 }
 
-const SETTINGS_SECTIONS = ['team', 'columns', 'fields', 'type', 'software'];
+const SETTINGS_SECTIONS = ['team', 'columns', 'fields', 'type', 'software', 'marketing'];
 
 /**
  * สลับหัวข้อย่อยในแท็บตั้งค่า: ทีมและสิทธิ์ / คอลัมน์ / ช่องข้อมูล / ประเภท / ซอฟต์แวร์
@@ -693,5 +693,7 @@ function renderSettingsPanel() {
     renderFieldsSettings();
     renderTypeSettings();
     renderSoftwareSettings();
+    // ช่องทางของโปรเจกต์การตลาด (projects-marketing.js)
+    if (typeof renderMarketingSettings === 'function') renderMarketingSettings();
     applyProjectTab();
 }

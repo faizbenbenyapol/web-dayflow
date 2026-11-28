@@ -331,6 +331,14 @@ class Router
         $this->add('POST',   '/api/projects/{id}/components',     'ProjectComponentController', 'apiCreate', true);
         $this->add('PUT',    '/api/projects/components/{cid}',    'ProjectComponentController', 'apiUpdate', true);
         $this->add('DELETE', '/api/projects/components/{cid}',    'ProjectComponentController', 'apiDelete', true);
+        // การตลาด (P2): ช่องทาง แคมเปญ และสถานะอนุมัติของโพสต์
+        $this->add('POST',   '/api/projects/{id}/channels',       'ProjectChannelController', 'apiCreate', true);
+        $this->add('PUT',    '/api/projects/channels/{cid}',      'ProjectChannelController', 'apiUpdate', true);
+        $this->add('DELETE', '/api/projects/channels/{cid}',      'ProjectChannelController', 'apiDelete', true);
+        $this->add('POST',   '/api/projects/{id}/campaigns',      'ProjectCampaignController', 'apiCreate', true);
+        $this->add('PUT',    '/api/projects/campaigns/{cid}',     'ProjectCampaignController', 'apiUpdate', true);
+        $this->add('DELETE', '/api/projects/campaigns/{cid}',     'ProjectCampaignController', 'apiDelete', true);
+        $this->add('POST',   '/api/projects/tasks/{tid}/approval', 'ProjectTaskController', 'apiApproval', true);
         $this->add('GET',    '/api/projects/tasks/{tid}/comments', 'ProjectCommentController', 'apiList',   true);
         $this->add('POST',   '/api/projects/tasks/{tid}/comments', 'ProjectCommentController', 'apiCreate', true);
         $this->add('DELETE', '/api/projects/comments/{cid}',       'ProjectCommentController', 'apiDelete', true);

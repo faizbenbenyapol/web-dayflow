@@ -4,7 +4,7 @@
  * เป็น classic script แชร์ global กับไฟล์อื่น ไม่มีการเรียก API และไม่ผูก event เอง
  */
 
-const TASK_VIEW_DEFAULT = { q: '', who: '', grp: '', due: '', kind: '', epic: '', severity: '', component: '', sort: 'due', dir: 1, group: 'column' };
+const TASK_VIEW_DEFAULT = { q: '', who: '', grp: '', due: '', kind: '', epic: '', severity: '', component: '', channel: '', sort: 'due', dir: 1, group: 'column' };
 const TASK_SORT_KEYS = ['title', 'column', 'who', 'due', 'priority'];
 const TASK_PRIORITY_ORDER = { Critical: 0, High: 1, Medium: 2, Low: 3 };
 const TASK_CAL_DOW = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
@@ -129,6 +129,7 @@ function countActiveTaskFilters() {
         + (taskView.epic ? 1 : 0)
         + (taskView.severity ? 1 : 0)
         + (taskView.component ? 1 : 0)
+        + (taskView.channel ? 1 : 0)
         + Object.values(taskView.cf || {}).filter(Boolean).length;
 }
 
@@ -147,15 +148,15 @@ function loadTaskView() {
     renderTaskViews();
 }
 
-/** เปลี่ยนตัวกรองหนึ่งตัว (q/who/grp/due/kind/epic/severity/component/group) บันทึกแล้ววาดใหม่ */
+/** เปลี่ยนตัวกรองหนึ่งตัว (q/who/grp/due/kind/epic/severity/component/channel/group) บันทึกแล้ววาดใหม่ */
 function setTaskFilter(key, value) {
-    if (!['q', 'who', 'grp', 'due', 'kind', 'epic', 'severity', 'component', 'group'].includes(key)) return;
+    if (!['q', 'who', 'grp', 'due', 'kind', 'epic', 'severity', 'component', 'channel', 'group'].includes(key)) return;
     taskView[key] = value == null ? '' : String(value);
     saveTaskView();
     renderTaskViews();
 }
 
-/** ล้างตัวกรอง q/who/grp/due/kind/epic/severity/component (คง sort/dir/group) แล้ววาดใหม่ */
+/** ล้างตัวกรองทุกตัวรวมถึงช่องทางของการตลาด (คง sort/dir/group) แล้ววาดใหม่ */
 function clearTaskFilters() {
     taskView.q = '';
     taskView.who = '';
@@ -165,6 +166,7 @@ function clearTaskFilters() {
     taskView.epic = '';
     taskView.severity = '';
     taskView.component = '';
+    taskView.channel = '';
     taskView.cf = {};
     buildTaskViewSoftwareFilters();
     buildTaskFieldFilters();
@@ -219,6 +221,11 @@ function filteredTasks() {
                 const grandParentId = parent && parent.parent_id != null && parent.parent_id !== '' ? Number(parent.parent_id) : null;
                 if (parentId !== Number(taskView.epic) && grandParentId !== Number(taskView.epic)) return false;
             }
+        }
+        // ช่องทางของโปรเจกต์การตลาด: ค้างข้ามแท็บเหมือนตัวกรองอื่น (P2 REQ-M1)
+        if (typeof isMarketingProject === 'function' && isMarketingProject() && taskView.channel) {
+            const ids = task.channel_ids || [];
+            if (!ids.some(id => Number(id) === Number(taskView.channel))) return false;
         }
         if (taskView.who === 'me') {
             if (!CURRENT_USER_ID || Number(task.assignee_user_id) !== Number(CURRENT_USER_ID)) return false;
@@ -370,6 +377,10 @@ function renderTaskViews() {
     renderBacklog();
     renderRoadmap();
     renderReleases();
+    // แท็บปฏิทินคอนเทนต์และแคมเปญของโปรเจกต์การตลาด (projects-marketing.js)
+    if (typeof renderMarketingChrome === 'function') renderMarketingChrome();
+    if (typeof renderContentCalendar === 'function') renderContentCalendar();
+    if (typeof renderCampaigns === 'function') renderCampaigns();
 }
 
 /** เทียบสองค่าแบบสตริงโดยให้ค่าว่างอยู่ท้ายเสมอไม่ว่า dir จะเป็นเท่าไร */
@@ -461,10 +472,14 @@ function taskListRowHtml(task, today) {
         : '—';
     const priority = task.priority || 'Medium';
     const key = isSoftwareProject() ? taskKey(task) : '';
+    const marketing = typeof isMarketingProject === 'function' && isMarketingProject();
     const leading = isSoftwareProject()
         ? kindIcon(task.kind || 'task') + (key ? '<span class="key">' + escHtml(key) + '</span> ' : '')
             + (typeof severityBadge === 'function' ? severityBadge(task) : '')
-        : '';
+        : (marketing && typeof channelChip === 'function'
+            ? (task.channel_ids || []).slice(0, 3).map(id => channelChip(id)).join(' ')
+                + (typeof approvalBadge === 'function' ? approvalBadge(task) : '')
+            : '');
     return '<tr class="row" data-g="' + escHtml(grp) + '" data-act="openEditTask" data-args="[' + id + ']">'
         + '<td class="c-title"><button type="button" class="task-open" data-act="openEditTask" data-args="[' + id + ']">'
         + leading + escHtml(task.title || '') + '</button>'

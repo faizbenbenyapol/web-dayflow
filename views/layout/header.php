@@ -217,6 +217,11 @@ require ROOT . '/views/partials/icons.php';
                 <span class="top-label">ค้นหา</span>
                 <kbd class="top-label" data-shortcut>Ctrl K</kbd>
             </button>
+            <!-- จดด่วน: ช่องเดียวจากทุกหน้า บันทึกเป็นโน้ตแท็ก "จดด่วน" (notes-quick.js) -->
+            <button type="button" class="top-btn" data-act="openQuickNote" aria-haspopup="dialog" aria-controls="quickNoteSheet" aria-label="จดด่วนเก็บเป็นโน้ต">
+                <svg class="icon" aria-hidden="true"><use href="#i-notes"/></svg>
+                <span class="top-label">จดด่วน</span>
+            </button>
             <!-- กระดิ่งแจ้งเตือน: notifications.js นับที่ยังไม่อ่านทุก 60 วินาทีเมื่อแท็บเปิดอยู่ -->
             <button type="button" class="top-btn notif-bell" id="notifBell" data-act="toggleNotifications" aria-haspopup="dialog" aria-expanded="false" aria-controls="notifPanel" aria-label="การแจ้งเตือน">
                 <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>
@@ -366,6 +371,28 @@ require ROOT . '/views/partials/icons.php';
             <div class="sheet-foot">
                 <button type="button" class="btn" data-act="closeSheet" data-args='["quickSheet"]'>ยกเลิก</button>
                 <button type="submit" class="btn btn-primary" id="quickSubmit">เพิ่มงาน</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- จดด่วน: ข้อความก้อนเดียวกลายเป็นโน้ต (บรรทัดแรก = หัวข้อ) — notes-quick.js จัดการ -->
+    <dialog class="sheet" id="quickNoteSheet" aria-labelledby="quickNoteTitle">
+        <div class="sheet-head">
+            <h2 id="quickNoteTitle">จดด่วน</h2>
+            <button type="button" class="icon-btn" data-act="closeSheet" data-args='["quickNoteSheet"]' aria-label="ปิด">
+                <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <form id="quickNoteForm" class="sheet-body" novalidate>
+            <div class="form-group">
+                <label class="form-label" for="qnText">ข้อความที่จด</label>
+                <textarea class="form-control" id="qnText" rows="4" maxlength="5000" placeholder="จดอะไรดี…"></textarea>
+            </div>
+            <p class="form-hint">Enter จด · Shift+Enter ขึ้นบรรทัดใหม่ · บรรทัดแรกจะเป็นหัวข้อโน้ต ใส่แท็ก "จดด่วน" ให้เอง</p>
+            <p class="form-status" id="quickNoteStatus" role="status" aria-live="polite" hidden></p>
+            <div class="sheet-foot">
+                <button type="button" class="btn" data-act="closeSheet" data-args='["quickNoteSheet"]'>ยกเลิก</button>
+                <button type="submit" class="btn btn-primary" id="quickNoteSubmit">จดเลย</button>
             </div>
         </form>
     </dialog>

@@ -30,6 +30,7 @@ class Router
         $this->add('GET', '/tasks',         'TaskController',       'index',   true);
         $this->add('GET', '/notes',         'NoteController',       'index',   true);
         $this->add('GET', '/notes/{id}',    'NoteController',       'editor',  true);
+        $this->add('GET', '/share-capture', 'NoteController',       'shareCapture', true);
         $this->add('GET', '/planner',       'PlannerController',    'index',   true);
         $this->add('GET', '/projects',      'ProjectController',    'index',   true);
         $this->add('GET', '/project/shared/{token}', 'ProjectController', 'sharedProjectView', false);
@@ -94,6 +95,7 @@ class Router
         // --- API: Notes ---
         $this->add('GET',    '/api/notes',                       'NoteController', 'apiList',         true);
         $this->add('POST',   '/api/notes',                       'NoteController', 'apiCreate',       true);
+        $this->add('POST',   '/api/notes/quick',                 'NoteController', 'apiQuickCreate',  true);
         $this->add('PUT',    '/api/notes/{id}',                  'NoteController', 'apiUpdate',       true);
         $this->add('DELETE', '/api/notes/{id}',                  'NoteController', 'apiDelete',       true);
         $this->add('POST',   '/api/notes/{id}/verify',           'NoteController', 'apiVerify',       true);

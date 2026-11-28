@@ -616,6 +616,7 @@ P2 (ต่อบน P1 ใน branch เดียวกัน):
 ```
 356a569 docs(plan): projects v2 phase P2 marketing mockup and draft plan
 ac4e431 feat(projects): marketing channels, content calendar, approval and campaigns
+ab03f8f fix(projects): close three approval-gate bypasses and repair submit notifications
 ```
 
 ผู้เขียนโค้ด P1: TokenMe (OpenCode) เขียน slice 1–7 รวมถึง server side ของ slice 8 (0ccdf01, commit ค้างกลางงาน) · slice 8 ส่วนที่เหลือ (UI `projects-tasklinks.js`, ตัวกรองความรุนแรง/ส่วนของระบบใน `projects-views.js`, CSS, `project_bugs_test` 14 ข้อ, e2e "Bugs, components, links") เขียนต่อโดย ZCode (GLM) 2026-11-28 ตามที่เจ้าของสั่ง "พัฒนาต่อให้เสร็จในส่วนที่ยังค้างอยู่" · slice 9 (ตรวจทั้งก้อน + ผู้ตรวจอิสระ + หัวข้อ C นี้) รันโดย ZCode

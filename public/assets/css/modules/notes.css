@@ -483,7 +483,7 @@
     border: 1.5px solid var(--edge);
     border-radius: var(--r-card);
     background: var(--paper);
-    box-shadow: 0 8px 20px rgb(0 0 0 / .14);
+    box-shadow: var(--lift-1);
     overflow: hidden;
     max-width: 420px;
     position: relative;

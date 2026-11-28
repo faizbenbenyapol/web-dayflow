@@ -440,3 +440,111 @@ test('updating a campaign writes only the sent keys and deleting one unbinds its
     assertSame(null, mktTaskIn($f['owner'], $pid, $taskId)['campaign_id'], 'the FK unbinds the post');
     assertSame([], mktPayload($f['owner'], $pid)['campaigns'], 'the list comes back empty');
 });
+
+/* ── ข้อค้นพบผู้ตรวจอิสระ P2 (แก้แล้ว): การแจ้งเตือน และบายพาสของ gate ── */
+
+test('submitting for approval notifies the owner and admins without a 500', function (TestClient $_c): void {
+    $pid = mktProject('marketing', 'แจ้งอนุมัติ');
+    $f = mktFixture();
+    // เชิญผู้ดูแลหนึ่งคน: กิ่งที่ผู้ตรวจอิสระเจอ (fixture เดิมไม่มี Admin จึงไม่เข้ากิ่งพัง)
+    $adminU = 'mkt_admin2_' . TEST_RUN_ID;
+    $admin = new TestClient(TEST_BASE_URL);
+    $admin->login($adminU, 'TestPass123!');
+    assertSame(200, $f['owner']->post("/api/projects/{$pid}/members", ['email_or_username' => $adminU, 'role' => 'Admin'])['status']);
+
+    $taskId = mktTaskId($f['owner'], $pid);
+    $res = $f['member']->post("/api/projects/tasks/{$taskId}/approval", ['action' => 'submit']);
+    assertSame(200, $res['status'], $res['body'], 'submitting with an admin in the team must not 500');
+    assertSame('pending', mktTaskIn($f['owner'], $pid, $taskId)['approval_state']);
+
+    $ownerId = (int)DB::run('SELECT user_id FROM projects WHERE id = ?', [$pid])->fetchColumn();
+    $adminId = (int)DB::run('SELECT id FROM users WHERE username = ?', [$adminU])->fetchColumn();
+    $notified = DB::run(
+        "SELECT user_id FROM notifications WHERE kind = 'approval' AND url LIKE ?",
+        ["%project={$pid}%"]
+    )->fetchAll(PDO::FETCH_COLUMN);
+    $notifiedIds = array_map('intval', array_values(array_diff($notified, [(int)DB::run(
+        'SELECT id FROM users WHERE username = ?', [$f['memberU']]
+    )->fetchColumn()])));
+    sort($notifiedIds);
+    $expected = [$adminId, $ownerId];
+    sort($expected);
+    assertSame($expected, $notifiedIds, 'the admin and the owner are notified, the submitter is not');
+});
+
+test('a post cannot be created straight in the last stage of a marketing board', function (TestClient $_c): void {
+    $pid = mktProject('marketing', 'สร้างตรงขั้นสุดท้าย');
+    $f = mktFixture();
+    $done = 0;
+    foreach (mktPayload($f['owner'], $pid)['columns'] as $column) {
+        if ($column['grp'] === 'done') $done = (int)$column['id'];
+    }
+
+    $byColumnId = $f['member']->post("/api/projects/{$pid}/tasks", ['title' => 'โพสต์ตรง', 'column_id' => $done]);
+    assertSame(422, $byColumnId['status'], $byColumnId['body'], 'creating in the last stage skips approval');
+
+    $gen = mktProject('general', 'ทั่วไปสร้างตรงขั้นสุดท้ายได้');
+    $genDone = 0;
+    foreach (mktPayload($f['owner'], $gen)['columns'] as $column) {
+        if ($column['grp'] === 'done') $genDone = (int)$column['id'];
+    }
+    assertSame(201, $f['member']->post("/api/projects/{$gen}/tasks", ['title' => 'งานตรง', 'column_id' => $genDone])['status'],
+        'the gate belongs to marketing boards only');
+});
+
+test('moving a whole column into the done group and deleting one into done are both gated', function (TestClient $_c): void {
+    $pid = mktProject('marketing', 'บายพาสคอลัมน์');
+    $f = mktFixture();
+    $payload = mktPayload($f['owner'], $pid);
+    $draft = 0;
+    $done = 0;
+    foreach ($payload['columns'] as $column) {
+        if ($column['name'] === 'ร่าง') $draft = (int)$column['id'];
+        if ($column['grp'] === 'done') $done = (int)$column['id'];
+    }
+    $taskId = mktTaskId($f['owner'], $pid);
+    assertSame(200, $f['owner']->request('PUT', "/api/projects/tasks/{$taskId}", ['column_id' => $draft])['status']);
+
+    // บายพาสทางที่หนึ่ง: ย้ายคอลัมน์ "ร่าง" เข้ากลุ่ม done ทั้งคอลัมน์
+    $regroup = $f['owner']->request('PUT', "/api/projects/columns/{$draft}", ['grp' => 'done']);
+    assertSame(422, $regroup['status'], $regroup['body']);
+    assertSame($draft, (int)mktTaskIn($f['owner'], $pid, $taskId)['column_id'], 'the column did not move');
+
+    // บายพาสทางที่สอง: ลบคอลัมน์โดยสั่งย้ายงานเข้า "โพสต์แล้ว"
+    $deleteMove = $f['owner']->request('DELETE', "/api/projects/columns/{$draft}", ['move_to' => $done]);
+    assertSame(422, $deleteMove['status'], $deleteMove['body']);
+    assertSame($draft, (int)mktTaskIn($f['owner'], $pid, $taskId)['column_id'], 'the post was not moved');
+    assertSame(true, (bool)DB::run('SELECT COUNT(*) FROM project_columns WHERE id = ?', [$draft])->fetchColumn(),
+        'the column still exists');
+
+    // อนุมัติแล้วเดินทางเดียวกันนี้ได้
+    assertSame(200, $f['member']->post("/api/projects/tasks/{$taskId}/approval", ['action' => 'submit'])['status']);
+    assertSame(200, $f['owner']->post("/api/projects/tasks/{$taskId}/approval", ['action' => 'approve'])['status']);
+    assertSame(200, $f['owner']->request('PUT', "/api/projects/columns/{$draft}", ['grp' => 'done'])['status'],
+        'once approved, the same regroup passes');
+});
+
+test('a schedule with trailing junk is refused whole, not trimmed', function (TestClient $_c): void {
+    $pid = mktProject('marketing', 'วันนัดมีขยะท้าย');
+    $f = mktFixture();
+    $taskId = mktTaskId($f['owner'], $pid);
+
+    foreach (['2026-12-01 09:30-11:00', '2026-12-01 09:30GARBAGE', '2026-12-01T09:30:00.000Z'] as $bad) {
+        $res = $f['member']->request('PUT', "/api/projects/tasks/{$taskId}", ['scheduled_at' => $bad]);
+        assertSame(422, $res['status'], json_encode($bad) . ' → ' . $res['body']);
+    }
+    assertSame(null, mktTaskIn($f['owner'], $pid, $taskId)['scheduled_at'], 'nothing was stored');
+    // datetime-local บางเบราว์เซอร์ส่งวินาทีมาด้วย: รับได้
+    assertSame(200, $f['member']->request('PUT', "/api/projects/tasks/{$taskId}", ['scheduled_at' => '2026-12-01T09:30:00'])['status']);
+    assertSame('2026-12-01 09:30:00', substr((string)mktTaskIn($f['owner'], $pid, $taskId)['scheduled_at'], 0, 19));
+});
+
+test('result counts beyond what the column can store are refused, not clamped', function (TestClient $_c): void {
+    $pid = mktProject('marketing', 'ผลเลขยาว');
+    $f = mktFixture();
+    $res = $f['owner']->post("/api/projects/{$pid}/campaigns", [
+        'name' => 'เลขยาว', 'results' => ['seen' => '99999999999999999999'],
+    ]);
+    assertSame(422, $res['status'], $res['body']);
+    assertStringContains('มากเกินที่เก็บได้', $res['body']);
+});

@@ -80,7 +80,13 @@ class ProjectCampaign
         if (!is_string($raw) || !ctype_digit(trim($raw))) {
             throw new ProjectColumnException(422, $label . 'ต้องเป็นจำนวนเต็มไม่ติดลบ');
         }
-        return (int)trim($raw);
+        $digits = trim($raw);
+        // ตัวเลขยาวเกินเก็บเป็น BIGINT ไม่รับ ไม่ clamp เงียบ ๆ (ผู้ตรวจอิสระ P2
+        // เจอค่า 20 หลักถูกหุบเป็น PHP_INT_MAX)
+        if (strlen($digits) > 18 || (int)$digits > 999999999999999999) {
+            throw new ProjectColumnException(422, $label . 'มากเกินที่เก็บได้');
+        }
+        return (int)$digits;
     }
 
     /**

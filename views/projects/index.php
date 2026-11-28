@@ -857,7 +857,7 @@
                     <div class="form-row">
                         <div class="form-group">
                             <label class="form-label" for="editTaskSchedule">วันนัดโพสต์</label>
-                            <input type="datetime-local" id="editTaskSchedule" class="form-control">
+                            <input type="datetime-local" id="editTaskSchedule" class="form-control" data-act="markScheduleTouched" data-on="change">
                         </div>
                         <div class="form-group" id="editTaskCampaignGroup">
                             <label class="form-label" for="editTaskCampaign">แคมเปญ</label>

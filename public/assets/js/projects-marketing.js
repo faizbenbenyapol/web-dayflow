@@ -11,6 +11,7 @@ let contentCalMonth = null;             // เดือนที่เปิด�
 let taskChannelIds = [];                // ช่องทางที่เลือกไว้ของโพสต์ในแผง บันทึกพร้อมปุ่ม "บันทึกงาน"
 let taskChannelsTouched = false;        // true เมื่อผู้ใช้เพิ่ม/เอาช่องทางออกเอง
 let taskCampaignTouched = false;        // true เมื่อผู้ใช้เปลี่ยนแคมเปญเอง
+let scheduleTouched = false;            // true เมื่อผู้ใช้แก้วันนัดโพสต์ในแผงเอง (กันทับค่าที่คนอื่นลากไป — ผู้ตรวจอิสระ P2)
 
 /** ชื่อภาษาไทยของสถานะการอนุมัติ ใช้ทั้งป้ายการ์ดและแผงรายละเอียด */
 const APPROVAL_LABEL = {
@@ -254,11 +255,6 @@ function setContentChannelFilter(value) {
     renderTaskViews();
 }
 
-/** โพสต์ที่ผ่านกรองช่องทาง (ช่องทางเดียวกับที่เลือก หรือกรองไม่ได้ตั้ง) */
-function marketingFilteredTasks() {
-    return (activeProjectData && activeProjectData.tasks) || [];
-}
-
 /** วาดปฏิทินคอนเทนต์รายเดือน พร้อมชิปโพสต์ตามช่องทางและรายการ "ยังไม่ลงวัน" */
 function renderContentCalendar() {
     if (!isMarketingProject() || !activeProjectData) return;
@@ -328,12 +324,12 @@ function contentChipHtml(task, dayKey) {
 
 /** ลากชิปโพสต์จากปฏิทินไปวันอื่น (Q-1): ปล่อยแล้ว PATCH scheduled_at เก็บเวลาเดิม */
 function initContentCalendarDrag() {
-    const grid = document.getElementById('contentCalGrid');
-    if (!grid || grid.dataset.dragBound === '1') return;
-    grid.dataset.dragBound = '1';
-    grid.addEventListener('pointerdown', e => {
+    const panel = document.getElementById('contentPanel');
+    if (!panel || panel.dataset.dragBound === '1') return;
+    panel.dataset.dragBound = '1';
+    panel.addEventListener('pointerdown', e => {
         const chip = e.target.closest('.post-chip');
-        if (!chip || chip.dataset.unscheduled) return;
+        if (!chip) return;
         if (isShareGuest() || isViewer()) return;
         e.preventDefault();
         const taskId = Number(chip.dataset.task);
@@ -571,6 +567,7 @@ function renderTaskMarketingExtras(task) {
     taskChannelIds = (task.channel_ids || []).map(Number);
     taskChannelsTouched = false;
     taskCampaignTouched = false;
+    scheduleTouched = false;
 
     renderTaskChannelChips();
 
@@ -587,7 +584,6 @@ function renderTaskMarketingExtras(task) {
         const current = task.campaign_id == null ? null : Number(task.campaign_id);
         const campaigns = projectCampaigns();
         const currentCampaign = current !== null ? campaigns.find(item => Number(item.id) === current) : null;
-        const rest = campaigns.filter(item => Number(item.id) !== current || item === currentCampaign);
         campaignSelect.innerHTML = '<option value="">ไม่ผูกแคมเปญ</option>' + campaigns.map(item =>
             '<option value="' + Number(item.id) + '">' + escHtml(item.name) + '</option>').join('');
         campaignSelect.value = current === null ? '' : String(current);
@@ -625,6 +621,11 @@ function renderTaskChannelChips() {
     }
     const form = document.getElementById('taskChannelsForm');
     if (form) form.hidden = !canEditMarketingExtras() || !projectChannels().length;
+}
+
+/** จำว่าผู้ใช้แก้วันนัดโพสต์เอง บันทึกงานจึงส่งค่านี้ (ไม่ส่ง = ไม่แตะ) */
+function markScheduleTouched() {
+    scheduleTouched = true;
 }
 
 /** เพิ่มช่องทางที่เลือกจากช่องลงในชุดที่จะบันทึก (ยังไม่เขียนฐานข้อมูล) */
@@ -766,7 +767,8 @@ function collectMarketingPayload() {
     if (editable && taskChannelsTouched) {
         payload.channel_ids = taskChannelIds.filter(id => channelName(id) !== null);
     }
-    if (editable) {
+    // วันนัดโพสต์ส่งเฉพาะเมื่อแก้ในแผงนี้เอง คนอื่นลากปฏิทินไปขณะแผงเปิดอยู่จึงไม่ถูกทับ
+    if (editable && scheduleTouched) {
         const scheduleInput = document.getElementById('editTaskSchedule');
         if (scheduleInput) payload.scheduled_at = scheduleInput.value;
     }

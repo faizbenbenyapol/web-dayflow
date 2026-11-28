@@ -774,13 +774,15 @@ class ProjectTaskController
             }
             ProjectTask::setApproval($taskId, 'pending', $userId, null);
             ProjectActivity::log($projectId, $userId, 'ส่งโพสต์ "' . $title . '" ขออนุมัติ', $taskId);
-            // แจ้งผู้ดูแลและเจ้าของทุกคนที่ไม่ใช่คนส่งเอง
+            // แจ้งผู้ดูแลและเจ้าของทุกคนที่ไม่ใช่คนส่งเอง (getMembers คืนคีย์ id
+            // และเจ้าของมาใน role "Owner" — ผู้ตรวจอิสระ P2 เจอจุดนี้)
             foreach (ProjectMember::getMembers($projectId) as $member) {
-                $isAdmin = ($member['role'] ?? '') === 'Admin';
-                $isOwner = (int)($project['user_id'] ?? 0) === (int)$member['user_id'];
-                if ($isAdmin || $isOwner) {
+                $memberId = (int)($member['id'] ?? 0);
+                $canApprove = in_array($member['role'] ?? '', ['Admin', 'Owner'], true)
+                    || $memberId === (int)($project['user_id'] ?? 0);
+                if ($memberId > 0 && $canApprove) {
                     Notification::send(
-                        (int)$member['user_id'],
+                        $memberId,
                         $userId,
                         'approval',
                         self::assigneeName($userId, null) . ' ส่งโพสต์ "' . $title . '" ขออนุมัติ',

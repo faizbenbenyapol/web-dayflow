@@ -1726,6 +1726,97 @@ async function main() {
         await click(tab, '#tabBoard');
         await sleep(200);
 
+        // ---------- accounting (บัญชี P3) ----------
+        console.log('Accounting');
+        const finRes = await api(tab, '/api/projects', { method: 'POST', body: JSON.stringify({ name: `บัญชี ${STAMP}`, type: 'finance' }) });
+        check(finRes.status === 201, 'a finance project is created', JSON.stringify(finRes.body));
+        const finId = finRes.body.id;
+        made.projects.push(finId);
+        await tab.goto(`${BASE}/projects?project=${finId}`);
+        await tab.settle();
+        await sleep(1200);
+        check(await tab.eval(`document.getElementById('tabBudget').hidden === false && document.getElementById('tabExpenses').hidden === false`), 'the accounting tabs show for a finance project');
+        check(await tab.eval(`document.getElementById('tabDocs').hidden === false && document.getElementById('tabContacts').hidden === false`), 'all four of them');
+
+        await click(tab, '#tabContacts');
+        await sleep(300);
+        await click(tab, '#btnAddContact');
+        await sleep(300);
+        await fill(tab, '#contactNameInput', `ลูกค้า ${STAMP}`);
+        await fill(tab, '#contactTaxId', '1234567890123');
+        await click(tab, '#contactForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#contactList .fin-row').length === 1`), 'a contact is added through the dialog');
+
+        await click(tab, '#tabExpenses');
+        await sleep(300);
+        await click(tab, '#btnAddExpense');
+        await sleep(300);
+        await fill(tab, '#expenseTitleInput', `ค่าตกแต่ง ${STAMP}`);
+        await fill(tab, '#expenseAmount', '3500');
+        await click(tab, '#expenseForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#expenseList .fin-row').length === 1`), 'an expense draft is added');
+        await click(tab, '#expenseList [data-act="expenseSubmit"]');
+        await sleep(1200);
+        check(await tab.eval(`!!document.querySelector('#expenseList .appr-fin-pending')`), 'the pending badge shows after submit');
+        await click(tab, '#expenseList [data-act="expenseApprove"]');
+        await sleep(1200);
+        check(await tab.eval(`!!document.querySelector('#expenseList .appr-fin-approved')`), 'and the approved badge after approval');
+
+        await click(tab, '#tabDocs');
+        await sleep(300);
+        await click(tab, '#btnNewInvoice');
+        await sleep(300);
+        await fill(tab, '#docContact', String(1) === '0' ? '' : '');
+        const contactId = (await api(tab, `/api/projects/${finId}/finance`)).body.contacts[0].id;
+        await fill(tab, '#docContact', String(contactId));
+        await fill(tab, '#docItems input', 'ค่าตกแต่งร้าน');
+        const priceInputs = await tab.eval(`document.querySelectorAll('#docItems input').length`);
+        await fill(tab, '#docItems .doc-item-row input[placeholder="ราคา"]', '12000');
+        await click(tab, '#docForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#docList .doc-card').length === 1`), 'an invoice draft is created');
+        check(await tab.eval(`document.querySelector('#docList .doc-card').textContent.includes('(ร่าง)')`), 'a draft has no number yet');
+        await click(tab, '#docList [data-act="issueDoc"]');
+        await sleep(2000);
+        check(await tab.eval(`document.querySelector('#docList .doc-card').textContent.includes('INV-')`), 'issuing assigns the run number');
+        check(await tab.eval(`document.querySelector('#docList .doc-totals').textContent.includes('12,000.00')`), 'and computes the totals');
+
+        await click(tab, '#docList [data-act="openPaymentModal"]');
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('paymentOutstanding').textContent.includes('12,000.00')`), 'the payment dialog shows the outstanding');
+        await fill(tab, '#paymentAmount', '5000');
+        await click(tab, '#paymentForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelector('#docList .doc-card .appr-doc-partial')`) !== null, 'partial payment marks the document');
+        check(await tab.eval(`document.querySelector('#docList .doc-payments').textContent.includes('5,000.00')`), 'with the payment listed');
+        const finCtx = await cdp.send('Target.createBrowserContext');
+        const finTarget = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId: finCtx.browserContextId });
+        const finSession = (await cdp.send('Target.attachToTarget', { targetId: finTarget.targetId, flatten: true })).sessionId;
+        await cdp.send('Page.enable', {}, finSession);
+        await cdp.send('Runtime.enable', {}, finSession);
+        const finPeek = new Tab(cdp, finSession);
+        try {
+            const finShare = await api(tab, `/api/projects/${finId}/share`, { method: 'POST', body: JSON.stringify({ share_role: 'Editor' }) });
+            await finPeek.goto(`${BASE}/project/shared/${finShare.body.share_token}`);
+            await finPeek.settle();
+            await sleep(800);
+            check(await finPeek.eval(`document.getElementById('tabBudget').hidden === true`), 'a guest sees no accounting tabs by default (REQ-P11)');
+            const guestFin = await finPeek.eval(`fetch(BASE_URL + '/api/projects/${finId}/finance', {credentials: 'same-origin'}).then(r => r.status)`);
+            check(guestFin === 404, 'and the finance api says so too');
+            await api(tab, `/api/projects/${finId}/issuer`, { method: 'PUT', body: JSON.stringify({ share_show_money: 1 }) });
+            await finPeek.reload();
+            await finPeek.settle();
+            await sleep(800);
+            check(await finPeek.eval(`document.getElementById('tabBudget').hidden === false`), 'after the owner opts in the tabs appear');
+            check(await finPeek.eval(`!document.getElementById('btnAddExpense') || document.getElementById('btnAddExpense').hidden`), 'but every button stays hidden');
+        } finally {
+            await cdp.send('Target.disposeBrowserContext', { browserContextId: finCtx.browserContextId }).catch(() => {});
+        }
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
         await tab.goto(`${BASE}/projects?project=${newProject.id}`);
         await tab.settle();
         await sleep(1200);

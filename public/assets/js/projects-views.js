@@ -381,6 +381,9 @@ function renderTaskViews() {
     if (typeof renderMarketingChrome === 'function') renderMarketingChrome();
     if (typeof renderContentCalendar === 'function') renderContentCalendar();
     if (typeof renderCampaigns === 'function') renderCampaigns();
+    // แท็บบัญชีของโปรเจกต์บัญชีและการเงิน (projects-finance.js)
+    if (typeof renderFinanceChrome === 'function') renderFinanceChrome();
+    if (typeof renderFinances === 'function') renderFinances();
 }
 
 /** เทียบสองค่าแบบสตริงโดยให้ค่าว่างอยู่ท้ายเสมอไม่ว่า dir จะเป็นเท่าไร */

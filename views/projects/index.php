@@ -142,6 +142,10 @@
         <button class="tab" role="tab" type="button" id="tabList" aria-selected="false" aria-controls="listPanel" data-act="showProjectTab" data-args='["list"]'>รายการ</button>
         <button class="tab" role="tab" type="button" id="tabCalendar" aria-selected="false" aria-controls="calendarPanel" data-act="showProjectTab" data-args='["calendar"]'>ปฏิทิน</button>
         <button class="tab" role="tab" type="button" id="tabCampaigns" aria-selected="false" aria-controls="campaignsPanel" data-act="showProjectTab" data-args='["campaigns"]' hidden>แคมเปญ</button>
+        <button class="tab" role="tab" type="button" id="tabBudget" aria-selected="false" aria-controls="budgetPanel" data-act="showProjectTab" data-args='["budget"]' hidden>ภาพรวมงบ</button>
+        <button class="tab" role="tab" type="button" id="tabExpenses" aria-selected="false" aria-controls="expensesPanel" data-act="showProjectTab" data-args='["expenses"]' hidden>ค่าใช้จ่าย</button>
+        <button class="tab" role="tab" type="button" id="tabDocs" aria-selected="false" aria-controls="docsPanel" data-act="showProjectTab" data-args='["documents"]' hidden>เอกสารขาย</button>
+        <button class="tab" role="tab" type="button" id="tabContacts" aria-selected="false" aria-controls="contactsPanel" data-act="showProjectTab" data-args='["contacts"]' hidden>รายชื่อติดต่อ</button>
         <button class="tab" role="tab" type="button" id="tabOverview" aria-selected="false" aria-controls="overviewPanel" data-act="showProjectTab" data-args='["overview"]'>ภาพรวม</button>
         <button class="tab" role="tab" type="button" id="tabReleases" aria-selected="false" aria-controls="releasesPanel" data-act="showProjectTab" data-args='["releases"]' hidden>เวอร์ชัน</button>
         <?php if (!$isGuest): /* a share-link guest has no settings to change */ ?>
@@ -186,6 +190,49 @@
         </div>
         <div class="campaign-list" id="campaignList"></div>
         <p class="proj-note" id="campaignsEmpty" hidden>ยังไม่มีแคมเปญ สร้างแคมเปญเพื่อวัดงบกับผลลัพธ์ แล้วผูกโพสต์เข้าแคมเปญจากรายละเอียดโพสต์</p>
+    </div>
+
+    <!-- ภาพรวมงบ: หมวดงบ / ใช้จริง / คงเหลือ (P3 REQ-F1) ใช้จริงนับเฉพาะที่อนุมัติแล้ว -->
+    <div class="proj-view" id="budgetPanel" role="tabpanel" aria-labelledby="tabBudget" hidden>
+        <div class="campaigns-head">
+            <h3>ภาพรวมงบ</h3>
+            <button class="btn btn-primary btn-sm" type="button" id="btnAddBudget" data-act="openBudgetModal" hidden>เพิ่มหมวดงบ</button>
+        </div>
+        <div class="budget-list" id="budgetList"></div>
+        <p class="proj-note" id="budgetEmpty" hidden>ยังไม่มีหมวดงบ เพิ่มหมวดงบเพื่อดูงบ ใช้จริง (นับเฉพาะที่อนุมัติแล้ว) และคงเหลือ</p>
+    </div>
+
+    <!-- ค่าใช้จ่าย: ขั้นร่าง → รออนุมัติ → อนุมัติ/ไม่อนุมัติ → จ่ายแล้ว (P3 REQ-F2, F3) -->
+    <div class="proj-view" id="expensesPanel" role="tabpanel" aria-labelledby="tabExpenses" hidden>
+        <div class="campaigns-head">
+            <h3>ค่าใช้จ่าย</h3>
+            <button class="btn btn-primary btn-sm" type="button" id="btnAddExpense" data-act="openExpenseModal" hidden>เพิ่มค่าใช้จ่าย</button>
+        </div>
+        <div class="ruled-list" id="expenseList"></div>
+        <p class="proj-note" id="expensesEmpty" hidden>ยังไม่มีค่าใช้จ่าย เพิ่มค่าใช้จ่ายร่าง แนบใบเสร็จ แล้วส่งขออนุมัติ</p>
+    </div>
+
+    <!-- เอกสารขาย: ใบเสนอราคา/ใบแจ้งหนี้ (P3 REQ-F6–F10) -->
+    <div class="proj-view" id="docsPanel" role="tabpanel" aria-labelledby="tabDocs" hidden>
+        <div class="campaigns-head">
+            <h3>เอกสารขาย</h3>
+            <div class="content-tools">
+                <button class="btn btn-sm" type="button" id="btnNewQuotation" data-act="openDocModal" data-args='["quotation"]' hidden>+ ใบเสนอราคา</button>
+                <button class="btn btn-primary btn-sm" type="button" id="btnNewInvoice" data-act="openDocModal" data-args='["invoice"]' hidden>+ ใบแจ้งหนี้</button>
+            </div>
+        </div>
+        <div class="doc-list" id="docList"></div>
+        <p class="proj-note" id="docsEmpty" hidden>ยังไม่มีเอกสาร สร้างใบเสนอราคาหรือใบแจ้งหนี้ได้จากปุ่มด้านบน เลขเอกสารจะออกตอนกด "ออกเอกสาร"</p>
+    </div>
+
+    <!-- รายชื่อติดต่อ: ลูกค้า/ผู้ขาย ข้อมูลส่วนบุคคลเห็นเฉพาะคนในโปรเจกต์ (P3 REQ-F4) -->
+    <div class="proj-view" id="contactsPanel" role="tabpanel" aria-labelledby="tabContacts" hidden>
+        <div class="campaigns-head">
+            <h3>รายชื่อติดต่อ</h3>
+            <button class="btn btn-primary btn-sm" type="button" id="btnAddContact" data-act="openContactModal" hidden>เพิ่มรายชื่อ</button>
+        </div>
+        <div class="ruled-list" id="contactList"></div>
+        <p class="proj-note" id="contactsEmpty" hidden>ยังไม่มีรายชื่อ เพิ่มลูกค้าหรือผู้ขายเพื่อเลือกใช้ตอนออกเอกสาร</p>
     </div>
 
     <!-- คลังงาน + รอบงาน: แสดงเฉพาะโปรเจกต์ซอฟต์แวร์ที่เปิดใช้รอบงาน (projects-sprints.js) -->
@@ -347,6 +394,7 @@
             <button class="subnav-link" type="button" id="settingsNavType" data-act="showSettingsSection" data-args='["type"]'>ประเภท</button>
             <button class="subnav-link" type="button" id="settingsNavSoftware" data-act="showSettingsSection" data-args='["software"]' hidden>ซอฟต์แวร์</button>
             <button class="subnav-link" type="button" id="settingsNavMarketing" data-act="showSettingsSection" data-args='["marketing"]' hidden>ช่องทาง</button>
+            <button class="subnav-link" type="button" id="settingsNavFinance" data-act="showSettingsSection" data-args='["finance"]' hidden>บัญชี</button>
         </nav>
 
         <!-- ทีมและสิทธิ์ -->
@@ -561,6 +609,49 @@
         </div>
 
         <!-- ช่องทาง: ของโปรเจกต์การตลาด (P2 REQ-M1) -->
+        <!-- บัญชี: ผู้ออกเอกสาร + แชร์ตัวเลขเงิน (P3 REQ-F5, REQ-P11) -->
+        <div class="proj-settings-pane" id="settingsFinance" hidden>
+            <div class="set-row">
+                <div>
+                    <h4>ผู้ออกเอกสาร</h4>
+                    <p>ขึ้นหัวใบเสนอราคาและใบแจ้งหนี้ (REQ-F5)</p>
+                </div>
+                <div>
+                    <div class="form-group"><label class="form-label" for="issuerName">ชื่อกิจการ</label><input type="text" id="issuerName" class="form-control" maxlength="120"></div>
+                    <div class="form-group"><label class="form-label" for="issuerAddress">ที่อยู่</label><input type="text" id="issuerAddress" class="form-control" maxlength="255"></div>
+                    <div class="form-row">
+                        <div class="form-group"><label class="form-label" for="issuerTaxId">เลขผู้เสียภาษี (13 หลัก)</label><input type="text" id="issuerTaxId" class="form-control" inputmode="numeric" maxlength="13"></div>
+                        <div class="form-group"><label class="form-label" for="issuerBranch">สาขา</label><input type="text" id="issuerBranch" class="form-control" maxlength="60"></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="issuerLogoInput">โลโก้</label>
+                        <div class="issuer-logo-row">
+                            <img id="issuerLogoPreview" alt="โลโก้" hidden>
+                            <label class="btn btn-sm">เลือกไฟล์โลโก้<input type="file" id="issuerLogoInput" class="sr-only" accept="image/png,image/jpeg,image/webp" data-act="uploadIssuerLogo" data-on="change"></label>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-primary" id="issuerSave" data-act="saveIssuer" hidden>บันทึกผู้ออกเอกสาร</button>
+                </div>
+            </div>
+            <div class="set-row">
+                <div>
+                    <h4>ลิงก์แชร์</h4>
+                    <p>ค่าเริ่มต้นคนดูลิงก์แชร์ไม่เห็นจำนวนเงิน (REQ-P11)</p>
+                </div>
+                <div>
+                    <label class="switch-row">
+                        <span class="switch">
+                            <input type="checkbox" id="shareShowMoneyToggle" aria-label="แชร์ตัวเลขเงินด้วย"
+                                   data-act="saveShareShowMoney" data-args='["$checked"]' data-on="change">
+                            <span class="slider"></span>
+                        </span>
+                        <span>แชร์ตัวเลขเงินด้วย</span>
+                    </label>
+                    <p>เปิดแล้วคนดูลิงก์แชร์เห็นภาพรวมงบ ค่าใช้จ่าย และเอกสารขายแบบอ่านอย่างเดียว · ปิด: ไม่เห็นแท็บบัญชีทั้งหมด</p>
+                </div>
+            </div>
+        </div>
+
         <div class="proj-settings-pane" id="settingsMarketing" hidden>
             <div class="set-row">
                 <div>
@@ -814,6 +905,224 @@
             <div class="modal-footer">
                 <button type="button" class="btn" data-close-modal>ยกเลิก</button>
                 <button type="submit" class="btn btn-primary">บันทึกแคมเปญ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- หมวดงบ (P3 REQ-F1) -->
+<div class="modal-backdrop" id="budgetModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-labelledby="budgetTitle">
+        <div class="modal-header">
+            <h2 class="modal-title" id="budgetTitle">หมวดงบ</h2>
+            <button class="modal-close" type="button" aria-label="ปิด" data-close-modal>&times;</button>
+        </div>
+        <form id="budgetForm" data-act="submitBudget" data-args='["$event"]' data-on="submit" novalidate>
+            <input type="hidden" id="budgetId" value="0">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="budgetName">ชื่อหมวด</label>
+                    <input type="text" id="budgetName" class="form-control" maxlength="60" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="budgetAmount">งบประมาณ (บาท) — ว่างได้ถ้ายังไม่ตั้ง</label>
+                    <input type="text" id="budgetAmount" class="form-control" inputmode="decimal" placeholder="0.00">
+                </div>
+                <p class="form-error" id="budgetError" role="alert" hidden></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal>ยกเลิก</button>
+                <button type="submit" class="btn btn-primary">บันทึกหมวดงบ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ค่าใช้จ่าย (P3 REQ-F2, F3) -->
+<div class="modal-backdrop" id="expenseModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-labelledby="expenseTitle">
+        <div class="modal-header">
+            <h2 class="modal-title" id="expenseTitle">ค่าใช้จ่าย</h2>
+            <button class="modal-close" type="button" aria-label="ปิด" data-close-modal>&times;</button>
+        </div>
+        <form id="expenseForm" data-act="submitExpense" data-args='["$event"]' data-on="submit" novalidate>
+            <input type="hidden" id="expenseId" value="0">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="expenseTitleInput">รายการ</label>
+                    <input type="text" id="expenseTitleInput" class="form-control" maxlength="255" autocomplete="off">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="expenseAmount">จำนวนเงิน (บาท)</label>
+                        <input type="text" id="expenseAmount" class="form-control" inputmode="decimal" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="expenseDate">วันที่</label>
+                        <input type="date" id="expenseDate" class="form-control">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="expenseCategory">หมวดงบ</label>
+                        <select id="expenseCategory" class="form-control"></select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="expenseVendor">ผู้ขาย (จากสมุดรายชื่อ)</label>
+                        <select id="expenseVendor" class="form-control"></select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="expenseNote">หมายเหตุ</label>
+                    <input type="text" id="expenseNote" class="form-control" maxlength="500">
+                </div>
+                <p class="form-error" id="expenseError" role="alert" hidden></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal>ยกเลิก</button>
+                <button type="submit" class="btn btn-primary">บันทึกค่าใช้จ่าย</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- รายชื่อติดต่อ (P3 REQ-F4) -->
+<div class="modal-backdrop" id="contactModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-labelledby="contactTitle">
+        <div class="modal-header">
+            <h2 class="modal-title" id="contactTitle">รายชื่อติดต่อ</h2>
+            <button class="modal-close" type="button" aria-label="ปิด" data-close-modal>&times;</button>
+        </div>
+        <form id="contactForm" data-act="submitContact" data-args='["$event"]' data-on="submit" novalidate>
+            <input type="hidden" id="contactId" value="0">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="contactNameInput">ชื่อลูกค้า/ผู้ขาย</label>
+                    <input type="text" id="contactNameInput" class="form-control" maxlength="120" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="contactAddress">ที่อยู่</label>
+                    <input type="text" id="contactAddress" class="form-control" maxlength="255">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="contactTaxId">เลขผู้เสียภาษี (13 หลัก)</label>
+                        <input type="text" id="contactTaxId" class="form-control" inputmode="numeric" maxlength="13">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="contactBranch">สาขา</label>
+                        <input type="text" id="contactBranch" class="form-control" maxlength="60">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="contactPerson">ผู้ติดต่อ</label>
+                        <input type="text" id="contactPerson" class="form-control" maxlength="120">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="contactPhone">โทรศัพท์</label>
+                        <input type="text" id="contactPhone" class="form-control" maxlength="40">
+                    </div>
+                </div>
+                <p class="form-error" id="contactError" role="alert" hidden></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal>ยกเลิก</button>
+                <button type="submit" class="btn btn-primary">บันทึกรายชื่อ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- เอกสารขาย (P3 REQ-F6) -->
+<div class="modal-backdrop" id="docModal" aria-hidden="true">
+    <div class="modal modal-wide" role="dialog" aria-labelledby="docTitle">
+        <div class="modal-header">
+            <h2 class="modal-title" id="docTitle">เอกสาร</h2>
+            <button class="modal-close" type="button" aria-label="ปิด" data-close-modal>&times;</button>
+        </div>
+        <form id="docForm" data-act="submitDoc" data-args='["$event"]' data-on="submit" novalidate>
+            <input type="hidden" id="docId" value="0">
+            <input type="hidden" id="docType" value="quotation">
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="docContact">ลูกค้า/ผู้ขาย</label>
+                        <select id="docContact" class="form-control"></select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="docIssueDate">วันที่เอกสาร</label>
+                        <input type="date" id="docIssueDate" class="form-control">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="docVatMode">VAT</label>
+                        <select id="docVatMode" class="form-control">
+                            <option value="excluded">แยกนอกราคา (เพิ่ม 7%)</option>
+                            <option value="included">รวมในราคาแล้ว</option>
+                            <option value="none">ไม่มี VAT</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="docWht">หัก ณ ที่จ่าย</label>
+                        <select id="docWht" class="form-control">
+                            <option value="0">ไม่หัก</option>
+                            <option value="1">1%</option>
+                            <option value="2">2%</option>
+                            <option value="3">3%</option>
+                            <option value="5">5%</option>
+                        </select>
+                    </div>
+                </div>
+                <fieldset class="doc-items">
+                    <legend class="sr-only">รายการสินค้า/บริการ</legend>
+                    <div id="docItems"></div>
+                    <button type="button" class="btn btn-sm" data-act="addDocItem">+ เพิ่มบรรทัด</button>
+                </fieldset>
+                <div class="form-group">
+                    <label class="form-label" for="docNote">หมายเหตุ</label>
+                    <input type="text" id="docNote" class="form-control" maxlength="255">
+                </div>
+                <p class="form-error" id="docError" role="alert" hidden></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal>ยกเลิก</button>
+                <button type="submit" class="btn btn-primary">บันทึกเอกสาร</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- รับเงิน (P3 REQ-F9, F11) -->
+<div class="modal-backdrop" id="paymentModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-labelledby="paymentTitle">
+        <div class="modal-header">
+            <h2 class="modal-title" id="paymentTitle">บันทึกการรับเงิน</h2>
+            <button class="modal-close" type="button" aria-label="ปิด" data-close-modal>&times;</button>
+        </div>
+        <form id="paymentForm" data-act="submitPayment" data-args='["$event"]' data-on="submit" novalidate>
+            <input type="hidden" id="paymentDocId" value="0">
+            <div class="modal-body">
+                <p class="proj-note" id="paymentOutstanding"></p>
+                <div class="form-group">
+                    <label class="form-label" for="paymentAmount">จำนวนเงินที่รับ (บาท)</label>
+                    <input type="text" id="paymentAmount" class="form-control" inputmode="decimal" placeholder="0.00">
+                </div>
+                <label class="switch-row">
+                    <span class="switch">
+                        <input type="checkbox" id="paymentPersonal" checked>
+                        <span class="slider"></span>
+                    </span>
+                    <span>ลงรายรับรายจ่ายของฉันด้วย</span>
+                </label>
+                <p class="proj-note">ติ๊กแล้วจะเกิดรายการรายรับในเมนูรายรับรายจ่ายของคุณเท่านั้น (REQ-F11) ยกเลิกการรับเงินแล้วรายการนี้ถูกลบตาม</p>
+                <p class="form-error" id="paymentError" role="alert" hidden></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal>ยกเลิก</button>
+                <button type="submit" class="btn btn-primary">บันทึกการรับเงิน</button>
             </div>
         </form>
     </div>

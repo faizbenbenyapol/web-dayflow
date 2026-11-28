@@ -908,6 +908,9 @@ async function submitEditTask(e) {
         }
     }
 
+    // ข้อมูลบั๊กและส่วนของระบบ: เซิร์ฟเวอร์เขียนเฉพาะค่าที่เปลี่ยน (projects-tasklinks.js)
+    Object.assign(payload, collectTaskExtrasPayload());
+
     try {
         await apiFetch(BASE_URL + '/api/projects/tasks/' + id, {
             method: 'PUT',

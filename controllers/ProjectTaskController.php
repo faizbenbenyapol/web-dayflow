@@ -95,17 +95,17 @@ class ProjectTaskController
             'releases'   => ProjectRelease::listForProject($projectId),
             // ขอบงานที่ต้องรอกัน: มีเพียงรหัสงาน แขกลิงก์แชร์จึงเห็นได้ (D-5)
             'blocks'     => ProjectTaskBlock::listForProject($projectId),
-            // ชื่อส่วนของระบบ: แขกลิงก์แชร์เห็นได้ (D-5) รหัสของแต่ละงานอยู่ใน component_ids
-            'components' => ProjectComponent::listForProject($projectId),
             'activities' => $activities,
             'ai'         => $aiInsight
         ];
-        // ลิงก์ภายนอกและรายละเอียดบั๊กเป็นข้อมูลภายใน: แขกลิงก์แชร์ไม่เห็น (D-5)
+        // ลิงก์ภายนอก ส่วนของระบบ และรายละเอียดบั๊กเป็นข้อมูลภายใน: แขกลิงก์แชร์ไม่เห็น (D-5)
+        // ส่วนของระบบไม่อยู่ในรายการสิ่งที่ D-5 ให้แขกเห็น ชื่อมักเป็นโครงสร้างภายในของระบบ
         if ($userId > 0) {
             $payload['fields'] = ProjectField::listForProject($projectId);
             $payload['links'] = ProjectTaskLink::listForProject($projectId);
+            $payload['components'] = ProjectComponent::listForProject($projectId);
         } else {
-            $hidden = ['repro_steps', 'expected', 'actual', 'environment'];
+            $hidden = ['repro_steps', 'expected', 'actual', 'environment', 'component_ids'];
             $payload['tasks'] = array_map(static function (array $task) use ($hidden): array {
                 foreach ($hidden as $field) {
                     unset($task[$field]);
@@ -601,7 +601,8 @@ class ProjectTaskController
         }
 
         $shown = $created['label'] ?? $created['url'];
-        ProjectActivity::log($projectId, $userId, 'เพิ่มลิงก์ "' . $shown . '"', $taskId);
+        // URL ของลิงก์เป็นข้อมูลภายใน บันทึกเป็นบรรทัดลับ แขกลิงก์แชร์อ่านประวัติงานได้จึงต้องไม่เห็น (D-5)
+        ProjectActivity::log($projectId, $userId, 'เพิ่มลิงก์ "' . $shown . '"', $taskId, true);
         Response::json(['ok' => true, 'links' => ProjectTaskLink::listForProject($projectId)], 201);
     }
 
@@ -640,7 +641,7 @@ class ProjectTaskController
         }
 
         $shown = $deleted['label'] ?? $deleted['url'];
-        ProjectActivity::log($projectId, $userId, 'เอาลิงก์ "' . $shown . '" ออก', $taskId);
+        ProjectActivity::log($projectId, $userId, 'เอาลิงก์ "' . $shown . '" ออก', $taskId, true);
         Response::json(['ok' => true, 'links' => ProjectTaskLink::listForProject($projectId)]);
     }
 

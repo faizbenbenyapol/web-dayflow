@@ -636,6 +636,8 @@ function renderSoftwareSettings() {
     }
     show('softwareDenied', !admin);
     updateSoftwarePrefixPreview();
+    // ส่วนของระบบ (component): ชิปในหน้าตั้งค่า ผู้ดูแลขึ้นไปเพิ่ม เปลี่ยนชื่อ ลบได้ (projects-tasklinks.js)
+    if (typeof renderComponentsSettings === 'function') renderComponentsSettings();
 }
 
 /** อัปเดตตัวอย่างเลขงานถัดไปจากค่าที่พิมพ์ในช่องตัวย่อ */

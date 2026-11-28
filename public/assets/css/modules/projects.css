@@ -2852,3 +2852,93 @@
         display: none;
     }
 }
+
+/* ── ข้อมูลบั๊ก ส่วนของระบบ และลิงก์ภายนอกของงาน (REQ-S9, REQ-S10) ── */
+
+/* ป้ายความรุนแรง: ข้อความบอกความรุนแรงเอง สีเป็นแค่เสริม แม้ไม่เห็นสีก็แยกได้ */
+.sev {
+    display: inline-flex;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.sev-critical {
+    background: var(--stamp-red);
+    color: var(--paper);
+}
+
+.sev-high {
+    background: var(--rose);
+    color: var(--stamp-red);
+}
+
+.sev-medium {
+    background: var(--peach);
+    color: var(--caution);
+}
+
+.sev-low {
+    border: 1px solid var(--rule);
+    background: var(--paper-sunk);
+    color: var(--pencil);
+}
+
+/* ชิปส่วนของระบบ: ในหน้าตั้งค่าและในแผงรายละเอียดงาน */
+.comp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.comp-chip {
+    display: inline-flex;
+    gap: var(--space-1);
+    align-items: center;
+    padding: 2px 4px 2px 8px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--paper-sunk);
+    font-size: 0.8125rem;
+    color: var(--ink);
+}
+
+.comp-chip .icon-btn {
+    width: 20px;
+    height: 20px;
+}
+
+.comp-add {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    max-width: 24rem;
+}
+
+.comp-add .form-control {
+    flex: 1;
+    min-width: 0;
+}
+
+/* ลิงก์ภายนอกของงานในแผงรายละเอียด */
+.link-row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.875rem;
+}
+
+.link-row a {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+}

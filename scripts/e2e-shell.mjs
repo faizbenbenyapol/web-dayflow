@@ -1485,6 +1485,112 @@ async function main() {
         await click(tab, '#tabBoard');
         await sleep(200);
 
+        // ---------- bug fields, components and links (REQ-S9, S10) ----------
+        console.log('Bugs, components, links');
+        const compRes = await api(tab, `/api/projects/${softwareProject.id}/components`, { method: 'POST', body: JSON.stringify({ name: `ส่วนเว็บ ${STAMP}` }) });
+        check(compRes.status === 201, 'a component is created', JSON.stringify(compRes.body));
+        const compId = compRes.body.id;
+        const dupComp = await api(tab, `/api/projects/${softwareProject.id}/components`, { method: 'POST', body: JSON.stringify({ name: `ส่วนเว็บ ${STAMP}` }) });
+        check(dupComp.status === 422, 'the same component name is refused');
+        const bugRes = await api(tab, `/api/projects/${softwareProject.id}/tasks`, {
+            method: 'POST',
+            body: JSON.stringify({ title: `บั๊กหน้าจอ ${STAMP}`, kind: 'bug', severity: 'critical', repro_steps: 'เปิดหน้าแล้วขาวจอ', column_id: Number(testingColumnId) })
+        });
+        check(bugRes.status === 201, 'a bug with a severity is created', JSON.stringify(bugRes.body));
+        const bugId = bugRes.body.id;
+        const plainRes = await api(tab, `/api/projects/${softwareProject.id}/tasks`, { method: 'POST', body: JSON.stringify({ title: `งานปกติ ${STAMP}`, kind: 'task', column_id: Number(testingColumnId) }) });
+        check(plainRes.status === 201, 'a plain task joins it');
+
+        await tab.eval(`selectProject(${softwareProject.id})`);
+        await sleep(1500);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"] .sev-critical')`), 'the bug card carries the critical badge');
+        check(await tab.eval(`document.querySelectorAll('.kanban-card .sev').length`) === 1, 'and no other card shows one');
+
+        await tab.eval(`openEditTask(${bugId})`);
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('taskBugSection').hidden === false`), 'the bug section opens for a bug');
+        check(await tab.eval(`document.getElementById('editTaskSeverity').value`) === 'critical', 'with the severity filled in');
+        check(await tab.eval(`document.getElementById('taskComponentsSection').hidden === false`), 'the components section shows too');
+        check(await tab.eval(`document.getElementById('taskLinksSection').hidden === false`), 'and the links section');
+
+        await fill(tab, '#taskLinkUrl', 'javascript:alert(1)');
+        await click(tab, '[data-act="addTaskLink"]');
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('taskLinkError').hidden === false && document.getElementById('taskLinkError').textContent.includes('http')`), 'a javascript: url is refused in place');
+        const goodUrl = 'https://example.test/pr/' + STAMP;
+        await fill(tab, '#taskLinkUrl', goodUrl);
+        await fill(tab, '#taskLinkLabel', 'PR');
+        await click(tab, '[data-act="addTaskLink"]');
+        await sleep(800);
+        check(await tab.eval(`document.querySelectorAll('#taskLinksList .link-row').length`) === 1, 'a good link is added at once');
+        check(await tab.eval(`document.querySelector('#taskLinksList .link-row a').href.startsWith(${JSON.stringify(goodUrl)})`), 'with the url as given');
+
+        await tab.eval(`document.getElementById('taskComponentPick').value = String(${compId})`);
+        await click(tab, '[data-act="addTaskComponent"]');
+        await sleep(200);
+        check(await tab.eval(`document.querySelectorAll('#taskComponentsList .comp-chip').length`) === 1, 'the component chip appears in the panel');
+        await click(tab, '#editTaskForm button[type="submit"]');
+        await sleep(1800);
+        const afterSave = (await api(tab, `/api/projects/${softwareProject.id}/tasks`)).body.tasks.find(t => t.id === bugId);
+        check(JSON.stringify((afterSave.component_ids || []).map(Number)) === JSON.stringify([compId]), 'saving the task stores the component');
+        await key(tab, 'Escape');
+        await sleep(300);
+
+        await fill(tab, '#taskFilterSeverity', 'critical');
+        await sleep(400);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"]')`), 'the severity filter keeps the critical bug');
+        check(await tab.eval(`!document.querySelector('.kanban-card[data-id="${plainRes.body.id}"]')`), 'and hides the plain task');
+        await fill(tab, '#taskFilterComponent', String(compId));
+        await sleep(400);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"]')`), 'the component filter keeps the task carrying it');
+        await fill(tab, '#taskFilterSeverity', '');
+        await fill(tab, '#taskFilterComponent', '');
+        await sleep(300);
+
+        await click(tab, '#tabSettings');
+        await sleep(300);
+        await click(tab, '#settingsNavSoftware');
+        await sleep(200);
+        await fill(tab, '#componentNameInput', `ส่วนจากหน้าต่าง ${STAMP}`);
+        await click(tab, '#componentAddForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`[...document.querySelectorAll('#componentsSettingsList .comp-chip')].some(c => c.textContent.includes('ส่วนจากหน้าต่าง ${STAMP}'))`), 'the settings form adds a component');
+        check(await tab.eval(`!!document.querySelector('#taskFilterComponent option')`), 'the filter fills with the components');
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
+        // a guest of the share link sees the badge and the chips but no bug details or links
+        const bugShare = await api(tab, `/api/projects/${softwareProject.id}/share`, { method: 'POST', body: JSON.stringify({ share_role: 'Editor' }) });
+        check(bugShare.status === 200, 'a share link of the software project exists', JSON.stringify(bugShare.body));
+        const bugCtx = await cdp.send('Target.createBrowserContext');
+        const bugTarget = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId: bugCtx.browserContextId });
+        const bugSession = (await cdp.send('Target.attachToTarget', { targetId: bugTarget.targetId, flatten: true })).sessionId;
+        await cdp.send('Page.enable', {}, bugSession);
+        await cdp.send('Runtime.enable', {}, bugSession);
+        const peek = new Tab(cdp, bugSession);
+        try {
+            await peek.goto(`${BASE}/project/shared/${bugShare.body.share_token}`);
+            await peek.settle();
+            await sleep(800);
+            check(await peek.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"] .sev-critical')`), 'a guest still sees the severity badge');
+            await peek.eval(`openEditTask(${bugId})`);
+            await sleep(400);
+            check(await peek.eval(`document.getElementById('taskBugSection').hidden === true`), 'the bug details section is hidden from a guest');
+            check(await peek.eval(`document.getElementById('taskLinksSection').hidden === true`), 'so are the external links');
+            check(await peek.eval(`document.getElementById('taskComponentsSection').hidden === true`), 'and the components, whose names stay inside the team');
+            const guestPut = await peek.eval(`fetch(BASE_URL + '/api/projects/tasks/${bugId}', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({severity: 'low'})}).then(r => r.status)`);
+            check(guestPut === 403, 'the api refuses a guest\'s bug edit with 403');
+            const guestLink = await peek.eval(`fetch(BASE_URL + '/api/projects/tasks/${bugId}/links', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url: 'https://example.test/x'})}).then(r => r.status)`);
+            check(guestLink === 403, 'and a guest\'s link');
+        } finally {
+            await cdp.send('Target.disposeBrowserContext', { browserContextId: bugCtx.browserContextId }).catch(() => {});
+        }
+
+        await api(tab, `/api/projects/components/${compId}`, { method: 'DELETE' });
+        for (const res of [bugRes, plainRes]) await api(tab, `/api/projects/tasks/${res.body.id}`, { method: 'DELETE' });
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
         await tab.goto(`${BASE}/projects?project=${newProject.id}`);
         await tab.settle();
         await sleep(1200);

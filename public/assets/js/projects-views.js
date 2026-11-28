@@ -4,7 +4,7 @@
  * เป็น classic script แชร์ global กับไฟล์อื่น ไม่มีการเรียก API และไม่ผูก event เอง
  */
 
-const TASK_VIEW_DEFAULT = { q: '', who: '', grp: '', due: '', kind: '', epic: '', sort: 'due', dir: 1, group: 'column' };
+const TASK_VIEW_DEFAULT = { q: '', who: '', grp: '', due: '', kind: '', epic: '', severity: '', component: '', sort: 'due', dir: 1, group: 'column' };
 const TASK_SORT_KEYS = ['title', 'column', 'who', 'due', 'priority'];
 const TASK_PRIORITY_ORDER = { Critical: 0, High: 1, Medium: 2, Low: 3 };
 const TASK_CAL_DOW = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
@@ -61,7 +61,7 @@ function taskCalResetMonth() {
 
 /** ใส่ค่า taskView ลงช่องกรอก/เลือกในแถบตัวกรอง (ข้ามช่องที่ไม่มีในหน้า) */
 function syncTaskFilterInputs() {
-    const map = { taskFilterQ: 'q', taskFilterWho: 'who', taskFilterGrp: 'grp', taskFilterDue: 'due', taskFilterKind: 'kind', taskFilterEpic: 'epic', taskListGroup: 'group' };
+    const map = { taskFilterQ: 'q', taskFilterWho: 'who', taskFilterGrp: 'grp', taskFilterDue: 'due', taskFilterKind: 'kind', taskFilterEpic: 'epic', taskFilterSeverity: 'severity', taskFilterComponent: 'component', taskListGroup: 'group' };
     Object.keys(map).forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = taskView[map[id]];
@@ -84,16 +84,22 @@ function buildTaskViewWhoOptions() {
     }
 }
 
-/** สร้างตัวเลือกงานใหญ่ของโปรเจคซอฟต์แวร์ และล้างค่าที่ไม่มีในรายการแล้ว */
+/** สร้างตัวเลือกงานใหญ่ ความรุนแรง และส่วนของระบบของโปรเจคซอฟต์แวร์ และล้างค่าที่ไม่มีในรายการแล้ว */
 function buildTaskViewSoftwareFilters() {
     const software = isSoftwareProject();
     const kindSelect = document.getElementById('taskFilterKind');
     const epicSelect = document.getElementById('taskFilterEpic');
+    const severitySelect = document.getElementById('taskFilterSeverity');
+    const componentSelect = document.getElementById('taskFilterComponent');
     if (kindSelect) kindSelect.hidden = !software;
     if (epicSelect) epicSelect.hidden = !software;
+    if (severitySelect) severitySelect.hidden = !software;
+    if (componentSelect) componentSelect.hidden = !software;
     if (!software) {
         taskView.kind = '';
         taskView.epic = '';
+        taskView.severity = '';
+        taskView.component = '';
         return;
     }
 
@@ -102,6 +108,14 @@ function buildTaskViewSoftwareFilters() {
     if (epicSelect) {
         epicSelect.innerHTML = '<option value="">ทุกงานใหญ่</option>' + epics.map(task =>
             '<option value="' + Number(task.id) + '">' + escHtml(taskKey(task) + ' ' + (task.title || '')) + '</option>').join('');
+    }
+
+    // ส่วนของระบบ: ชื่ออยู่ใน payload ของโปรเจค ค่าที่จำไว้ถ้าส่วนถูกลบก็ปล่อยคืน "ทั้งหมด"
+    const components = (activeProjectData && activeProjectData.components) || [];
+    if (!components.some(component => String(component.id) === String(taskView.component))) taskView.component = '';
+    if (componentSelect) {
+        componentSelect.innerHTML = '<option value="">ทุกส่วนของระบบ</option>' + components.map(component =>
+            '<option value="' + Number(component.id) + '">' + escHtml(component.name) + '</option>').join('');
     }
 }
 
@@ -113,6 +127,8 @@ function countActiveTaskFilters() {
         + (taskView.due ? 1 : 0)
         + (taskView.kind ? 1 : 0)
         + (taskView.epic ? 1 : 0)
+        + (taskView.severity ? 1 : 0)
+        + (taskView.component ? 1 : 0)
         + Object.values(taskView.cf || {}).filter(Boolean).length;
 }
 
@@ -131,15 +147,15 @@ function loadTaskView() {
     renderTaskViews();
 }
 
-/** เปลี่ยนตัวกรองหนึ่งตัว (q/who/grp/due/kind/epic/group) บันทึกแล้ววาดใหม่ */
+/** เปลี่ยนตัวกรองหนึ่งตัว (q/who/grp/due/kind/epic/severity/component/group) บันทึกแล้ววาดใหม่ */
 function setTaskFilter(key, value) {
-    if (!['q', 'who', 'grp', 'due', 'kind', 'epic', 'group'].includes(key)) return;
+    if (!['q', 'who', 'grp', 'due', 'kind', 'epic', 'severity', 'component', 'group'].includes(key)) return;
     taskView[key] = value == null ? '' : String(value);
     saveTaskView();
     renderTaskViews();
 }
 
-/** ล้างตัวกรอง q/who/grp/due/kind/epic (คง sort/dir/group) แล้ววาดใหม่ */
+/** ล้างตัวกรอง q/who/grp/due/kind/epic/severity/component (คง sort/dir/group) แล้ววาดใหม่ */
 function clearTaskFilters() {
     taskView.q = '';
     taskView.who = '';
@@ -147,6 +163,8 @@ function clearTaskFilters() {
     taskView.due = '';
     taskView.kind = '';
     taskView.epic = '';
+    taskView.severity = '';
+    taskView.component = '';
     taskView.cf = {};
     buildTaskViewSoftwareFilters();
     buildTaskFieldFilters();
@@ -162,8 +180,8 @@ function hasTaskFilter() {
 
 /**
  * คืนงานที่ผ่านตัวกรองทั้งหมด ตามลำดับเดิมของ activeProjectData.tasks
- * โปรเจคซอฟต์แวร์ค้นด้วยเลขงานได้ เช่น df-49 กรองตามชนิดงานได้
- * และกรองงานใหญ่โดยนับงานลูกตรงและงานย่อยของเรื่องผู้ใช้ในงานใหญ่นั้นด้วย
+ * โปรเจคซอฟต์แวร์ค้นด้วยเลขงานได้ เช่น df-49 กรองตามชนิดงาน ความรุนแรง ส่วนของระบบ และงานใหญ่
+ * กรองงานใหญ่นับงานลูกตรงและงานย่อยของเรื่องผู้ใช้ในงานใหญ่นั้นด้วย
  */
 function filteredTasks() {
     const tasks = (activeProjectData && activeProjectData.tasks) || [];
@@ -188,6 +206,13 @@ function filteredTasks() {
         if (!taskMatchesFieldFilters(task)) return false;
         if (software) {
             if (taskView.kind && (task.kind || 'task') !== taskView.kind) return false;
+            if (taskView.severity) {
+                if ((task.kind || 'task') !== 'bug' || task.severity !== taskView.severity) return false;
+            }
+            if (taskView.component) {
+                const ids = task.component_ids || [];
+                if (!ids.some(id => Number(id) === Number(taskView.component))) return false;
+            }
             if (taskView.epic) {
                 const parentId = task.parent_id == null || task.parent_id === '' ? null : Number(task.parent_id);
                 const parent = parentId === null ? null : softwareTaskIndex.byId.get(parentId) || null;
@@ -438,6 +463,7 @@ function taskListRowHtml(task, today) {
     const key = isSoftwareProject() ? taskKey(task) : '';
     const leading = isSoftwareProject()
         ? kindIcon(task.kind || 'task') + (key ? '<span class="key">' + escHtml(key) + '</span> ' : '')
+            + (typeof severityBadge === 'function' ? severityBadge(task) : '')
         : '';
     return '<tr class="row" data-g="' + escHtml(grp) + '" data-act="openEditTask" data-args="[' + id + ']">'
         + '<td class="c-title"><button type="button" class="task-open" data-act="openEditTask" data-args="[' + id + ']">'

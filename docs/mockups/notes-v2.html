@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light" data-device="desk" data-mk="quick">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mockup — โน้ต v2: จดด่วน · ค้นหา · เชื่อมโยง</title>
+<!-- ใช้ CSS ตัวจริงของแอป เปิดได้จาก browser ตรง ๆ (พาธสัมพัทธ์ไปที่โฟลเดอร์ public) -->
+<link rel="stylesheet" href="../../public/assets/css/fonts.css">
+<link rel="stylesheet" href="../../public/assets/css/tokens.css">
+<link rel="stylesheet" href="../../public/assets/css/base.css">
+<link rel="stylesheet" href="../../public/assets/css/components.css">
+<link rel="stylesheet" href="../../public/assets/css/shell.css">
+<style>
+/* ---------- แถบควบคุมของ mockup (ไม่ใช่ส่วนของแอป) ---------- */
+.mk-bar { position: sticky; top: 0; z-index: 10000; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
+    padding: 8px 16px; background: var(--ink); color: var(--paper); font-size: .8125rem; }
+.mk-bar label { display: inline-flex; gap: 6px; align-items: center; }
+.mk-bar select { font: inherit; padding: 2px 4px; border-radius: 4px; }
+.mk-bar .mk-tabs { display: inline-flex; gap: 4px; }
+.mk-bar .mk-tabs button { all: unset; cursor: pointer; padding: 3px 10px; border-radius: 12px; font: inherit; }
+.mk-bar .mk-tabs button[aria-current] { background: var(--paper); color: var(--ink); font-weight: 600; }
+.mk-note { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 1.5px dashed var(--rule-strong);
+    border-radius: var(--r-card); background: var(--paper); font-size: .875rem; color: var(--pencil); }
+.mk-note strong { color: var(--ink); }
+
+[data-mk-page] { display: none; }
+body[data-mk="quick"] [data-mk-page~="quick"], body[data-mk="today"] [data-mk-page~="today"],
+body[data-mk="search"] [data-mk-page~="search"], body[data-mk="editor"] [data-mk-page~="editor"],
+body[data-mk="task"] [data-mk-page~="task"] { display: block; }
+
+/* ---------- กรอบหน้าจอ (มือถือเลียนจอแคบ) ---------- */
+.mk-page { max-width: 880px; margin: 0 auto; padding: var(--space-4) var(--space-5) 96px; }
+body[data-device="phone"] .mk-page { max-width: 400px; padding-inline: var(--space-4); }
+
+/* ---------- แถบบนจำลอง + ปุ่มจดด่วน ---------- */
+.fake-topbar { display: flex; gap: var(--space-3); align-items: center; padding: 8px var(--space-4);
+    border-bottom: 1.5px solid var(--rule-strong); background: var(--paper); margin-inline: calc(var(--space-5) * -1); }
+body[data-device="phone"] .fake-topbar { margin-inline: calc(var(--space-4) * -1); }
+.fake-topbar .brand { font-weight: 700; }
+.fake-topbar .spacer { flex: 1; }
+.qc-btn { display: inline-flex; gap: 8px; align-items: center; padding: 8px 14px; border: 1.5px solid var(--ink);
+    border-radius: var(--r-control); background: var(--highlighter); color: var(--ink); font: 600 .875rem inherit; cursor: pointer; min-height: 44px; }
+.qc-btn:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+.qc-btn svg { width: 18px; height: 18px; }
+
+/* ---------- หน้าต่างจดด่วน (dialog) ---------- */
+.qc-backdrop { position: fixed; inset: 0; z-index: 9000; background: rgb(0 0 0 / .32); display: grid; place-items: start center; padding-top: 12vh; }
+.qc-dialog { width: min(560px, calc(100vw - 24px)); border: 1.5px solid var(--edge); border-radius: var(--r-card);
+    background: var(--paper); box-shadow: 0 10px 30px rgb(0 0 0 / .16); overflow: hidden; }
+.qc-dialog header { display: flex; justify-content: space-between; align-items: center; padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--rule); }
+.qc-dialog header h2 { margin: 0; font-size: 1rem; }
+.qc-dialog textarea { display: block; width: 100%; min-height: 120px; resize: vertical; padding: var(--space-3) var(--space-4);
+    border: 0; background: var(--paper); font: inherit; color: var(--ink); }
+.qc-dialog textarea:focus-visible { outline: 2.5px solid var(--ink); outline-offset: -2px; }
+.qc-dialog footer { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--rule); }
+.qc-dialog .hint { font-size: .75rem; color: var(--pencil); margin-right: auto; }
+.btn-primary { padding: 9px 18px; min-height: 44px; border: 1.5px solid var(--ink); border-radius: var(--r-control);
+    background: var(--ink); color: var(--paper); font: 600 .875rem inherit; cursor: pointer; }
+.btn-quiet { padding: 9px 14px; min-height: 44px; border: 1.5px solid var(--edge); border-radius: var(--r-control);
+    background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+
+/* ---------- toast ---------- */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 9500; display: inline-flex; gap: 8px;
+    align-items: center; padding: 10px 18px; border: 1.5px solid var(--edge); border-radius: var(--r-control);
+    background: var(--paper); box-shadow: 0 6px 18px rgb(0 0 0 / .14); font-size: .875rem; }
+.toast strong { font-weight: 600; }
+
+/* ---------- กล่องจดด่วนบน today ---------- */
+.qc-inline { border: 1.5px solid var(--edge); border-radius: var(--r-card); background: var(--paper); overflow: hidden; }
+.qc-inline textarea { display: block; width: 100%; min-height: 64px; resize: vertical; padding: var(--space-3) var(--space-4);
+    border: 0; background: var(--paper); font: inherit; color: var(--ink); }
+.qc-inline textarea:focus-visible { outline: 2.5px solid var(--ink); outline-offset: -2px; }
+.qc-inline footer { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3);
+    border-top: 1px solid var(--rule); }
+.qc-inline .hint { font-size: .75rem; color: var(--pencil); margin-right: auto; }
+
+/* ---------- หน้าโน้ต: ค้นหา ---------- */
+.notes-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; justify-content: space-between; }
+.notes-head h1 { margin: 0; font-size: 1.375rem; }
+.note-search { display: flex; gap: var(--space-2); margin: var(--space-3) 0; }
+.note-search input { flex: 1; min-height: 44px; padding: 8px 14px; border: 1.5px solid var(--edge); border-radius: var(--r-control);
+    background: var(--paper); font: inherit; color: var(--ink); }
+.note-search input:focus-visible { outline: 2.5px solid var(--ink); outline-offset: -1px; }
+.tag-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--space-3); }
+.tag-chips .chip { padding: 3px 12px; border-radius: 14px; border: 1.5px solid var(--edge); font-size: .8125rem; }
+.tag-chips .chip[aria-pressed] { background: var(--highlighter); border-color: var(--ink); }
+.note-result { display: block; padding: var(--space-3) var(--space-4); border: 1.5px solid var(--edge); border-radius: var(--r-card);
+    background: var(--paper); margin-bottom: var(--space-2); text-decoration: none; color: var(--ink); }
+.note-result:hover { background: var(--paper-sunk); }
+.note-result .t { font-weight: 600; }
+.note-result .snip { margin-top: 3px; font-size: .875rem; color: var(--pencil); }
+.note-result .snip mark { background: var(--butter); color: var(--ink-fixed); padding: 0 3px; border-radius: 3px; }
+.note-result .meta { margin-top: 4px; font-size: .75rem; color: var(--pencil); display: flex; gap: 10px; align-items: center; }
+.note-result .meta .chip { padding: 1px 10px; border-radius: 12px; background: var(--highlighter); }
+.state-block { padding: var(--space-5) var(--space-4); border: 1.5px dashed var(--rule-strong); border-radius: var(--r-card);
+    text-align: center; color: var(--pencil); background: var(--paper); }
+.state-block .lead { font-size: .9375rem; color: var(--ink); margin-bottom: var(--space-3); }
+.section-label { margin: var(--space-5) 0 var(--space-2); font-size: .75rem; color: var(--pencil); text-transform: none; }
+
+/* ---------- หน้าแก้โน้ต ---------- */
+.editor-title { font-size: 1.375rem; margin: 0 0 var(--space-2); }
+.editor-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-3); }
+.editor-meta .chip { padding: 2px 12px; border-radius: 14px; background: var(--highlighter); font-size: .8125rem; }
+.link-task { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3); border: 1.5px solid var(--rule); border-radius: var(--r-card); background: var(--paper-sunk); }
+.link-task .lbl { font-size: .8125rem; color: var(--pencil); }
+.task-chip { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border: 1.5px solid var(--ink);
+    border-radius: var(--r-control); background: var(--paper); font-size: .8125rem; }
+.task-chip button { all: unset; cursor: pointer; color: var(--pencil); padding: 0 4px; }
+.task-chip button:hover { color: var(--stamp-red); }
+.nb { border: 1.5px solid var(--edge); border-radius: var(--r-card); background: var(--paper); margin-bottom: var(--space-2); overflow: hidden; }
+.nb .nb-bar { display: flex; gap: 6px; align-items: center; padding: 4px 10px; border-bottom: 1px solid var(--rule);
+    font-size: .75rem; color: var(--pencil); background: var(--paper-sunk); }
+.nb .nb-bar .type { font-weight: 600; }
+.nb .nb-bar .tools { margin-left: auto; display: inline-flex; gap: 8px; }
+.nb .nb-body { padding: var(--space-3) var(--space-4); font-size: .9375rem; }
+.nlink { display: inline-flex; gap: 4px; align-items: center; padding: 1px 8px; border: 1.5px solid var(--ink);
+    border-radius: 10px; background: var(--highlighter); font-size: .875rem; text-decoration: none; color: var(--ink); vertical-align: baseline; }
+.nlink svg { width: 12px; height: 12px; }
+.ac-pop { margin: var(--space-2) 0 0; border: 1.5px solid var(--edge); border-radius: var(--r-card); background: var(--paper);
+    box-shadow: 0 8px 20px rgb(0 0 0 / .14); overflow: hidden; max-width: 420px; }
+.ac-pop header { padding: 4px 12px; font-size: .75rem; color: var(--pencil); background: var(--paper-sunk); border-bottom: 1px solid var(--rule); }
+.ac-pop a { display: block; padding: 8px 12px; font-size: .875rem; color: var(--ink); text-decoration: none; }
+.ac-pop a[aria-current] { background: var(--butter); }
+.checkline { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; }
+.checkline .box { font-family: var(--font-mono); }
+.checkline.done { color: var(--pencil); text-decoration: line-through; }
+.backlinks { margin-top: var(--space-4); border-top: 1.5px solid var(--rule-strong); padding-top: var(--space-3); }
+.backlinks h3 { margin: 0 0 var(--space-2); font-size: .9375rem; }
+.backlinks .row { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; font-size: .875rem; }
+.backlinks .row .kind { flex: none; padding: 1px 8px; border-radius: 10px; font-size: .75rem; border: 1.5px solid var(--edge); color: var(--pencil); }
+.backlinks .row a { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<div class="mk-bar">
+    <label>ธีม <select onchange="document.documentElement.dataset.theme = this.value">
+        <option value="light">สว่าง</option><option value="dark">มืด</option></select></label>
+    <label>จอ <select onchange="document.body.dataset.device = this.value">
+        <option value="desk">คอม</option><option value="phone">มือถือ</option></select></label>
+    <span class="mk-tabs">
+        <button data-go="quick" aria-current>จดด่วนจากแถบบน</button>
+        <button data-go="today">กล่องบน today</button>
+        <button data-go="search">หน้าโน้ต: ค้นหา</button>
+        <button data-go="editor">หน้าแก้โน้ต: โยง</button>
+        <button data-go="task">แผงงาน: โน้ตที่โยงมา</button>
+    </span>
+</div>
+
+<!-- ================= หน้า 1: จดด่วนจากแถบบน ================= -->
+<div class="mk-page" data-mk-page="quick">
+    <div class="mk-note"><strong>จดด่วนจากทุกหน้า (REQ-N1):</strong> อยู่หน้าไหนก็ได้ → กดปุ่ม "จดด่วน" บนแถบบน → ช่องเดียว → Enter
+        → toast "จดแล้ว: …" และจบ (3 ขั้น พิมพ์ 1 ครั้ง) · จากมือถือ: แชร์ข้อความเข้าแอป DayFlow แล้วช่องมีข้อความรออยู่แล้ว
+        · ถ้าเน็ตหลุด: ข้อความคงในช่อง + ปุ่ม "ลองส่งใหม่" (EDGE-N1) · ช่องว่างกด Enter ไม่สร้างโน้ต (EDGE-N3)</div>
+
+    <div class="fake-topbar">
+        <span class="brand">DayFlow</span>
+        <span class="spacer"></span>
+        <button class="qc-btn" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            จดด่วน
+        </button>
+    </div>
+
+    <div style="min-height: 220px"></div>
+
+    <div class="qc-backdrop">
+        <div class="qc-dialog" role="dialog" aria-label="จดด่วน">
+            <header>
+                <h2>จดด่วน</h2>
+                <button class="btn-quiet" style="min-height:36px; padding: 4px 10px;">ปิด</button>
+            </header>
+            <textarea aria-label="ข้อความที่จด">ควรทำระบบยอดขายรายวันให้ทีมขาย
+แนบกราฟเดือนนี้ให้ด้วย</textarea>
+            <footer>
+                <span class="hint">Enter = จด · Shift+Enter = ขึ้นบรรทัดใหม่ · บรรทัดแรกจะเป็นหัวข้อโน้ต ใส่แท็ก "จดด่วน" ให้เอง</span>
+                <button class="btn-primary">จดเลย</button>
+            </footer>
+        </div>
+    </div>
+
+    <div class="toast" role="status">✓ จดแล้ว: <strong>ควรทำระบบยอดขายรายวันให้ทีมขาย</strong></div>
+</div>
+
+<!-- ================= หน้า 2: กล่องจดด่วนบน today ================= -->
+<div class="mk-page" data-mk-page="today">
+    <div class="mk-note"><strong>กล่องจดด่วนบนหน้า today (REQ-N1 ทางเข้าที่สอง):</strong> ช่องเดียวกับหน้าต่างจดด่วน
+        Enter จดแล้วข้อความหายจากช่อง พร้อม toast เหมือนกัน ไม่เปลี่ยนหน้า</div>
+
+    <h1 style="margin-top:0">วันนี้</h1>
+    <div class="qc-inline">
+        <textarea aria-label="จดด่วน" placeholder="จดอะไรดี… (Enter = จด)"></textarea>
+        <footer>
+            <span class="hint">บรรทัดแรก = หัวข้อโน้ต · เก็บในหน้าโน้ต แท็ก "จดด่วน"</span>
+            <button class="btn-primary" style="min-height: 36px; padding: 6px 14px;">จดเลย</button>
+        </footer>
+    </div>
+    <div class="section-label">งานวันนี้ (ของเดิม ไม่เปลี่ยน)</div>
+    <div class="nb"><div class="nb-body">— ส่วนงานวันนี้เดิม —</div></div>
+</div>
+
+<!-- ================= หน้า 3: หน้าโน้ต ค้นหา ================= -->
+<div class="mk-page" data-mk-page="search">
+    <div class="mk-note"><strong>หน้าโน้ต (REQ-N3):</strong> ช่องค้นเดียวครอบ <strong>หัวข้อ + เนื้อหา + ชื่อแท็ก</strong>
+        ผลแสดงบรรทัดที่เจอ (snippet เน้นคำ) · โน้ตเข้ารหัสไม่โผล่ตอนค้นเนื้อหา แต่ค้นหัวข้อเจอ · ด้านล่างโชว์สามสถานะ:
+        ผลปกติ / ค้นไม่เจอ / ว่างครั้งแรก</div>
+
+    <div class="notes-head"><h1>โน้ต</h1><button class="qc-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> จดด่วน</button></div>
+    <div class="note-search"><input type="search" value="ใบเสร็จ" aria-label="ค้นหาโน้ต"></div>
+    <div class="tag-chips">
+        <span class="chip">ทั้งหมด</span>
+        <span class="chip" aria-pressed="true">จดด่วน</span>
+        <span class="chip">เที่ยว</span>
+        <span class="chip">งานรายงาน</span>
+    </div>
+
+    <a class="note-result" href="#">
+        <div class="t">ค้างขอใบเสร็จค่าย่อยร้านหนังสือ</div>
+        <div class="snip">…เหลือชำระค่ามัดจำ บอกเขาว่าจะส่ง <mark>ใบเสร็จ</mark>ต้นฉบับหลังวันที่ 5…</div>
+        <div class="meta"><span class="chip">จดด่วน</span><span>แก้เมื่อวาน 21:14</span></div>
+    </a>
+    <a class="note-result" href="#">
+        <div class="t">กฎเก็บใบเสร็จบริษัท</div>
+        <div class="snip">…เก็บ <mark>ใบเสร็จ</mark>ต้นฉบับในโฟลเดอร์ Drive "บัญชี 2026" สแกนก่อน 7 วันทำการ…</div>
+        <div class="meta"><span class="chip">งานรายงาน</span><span>แก้เมื่อ 25 พ.ย.</span></div>
+    </a>
+
+    <div class="section-label">สถานะ: ค้นไม่เจอ</div>
+    <div class="state-block"><div class="lead">ไม่พบคำว่า "ใบเสร็จจันทร์"</div>ลองคำสั้นลง หรือค้นจากเนื้อหา — ช่องค้นนี้ค้นทั้งหัวข้อและข้อความในโน้ต</div>
+
+    <div class="section-label">สถานะ: ว่างครั้งแรก</div>
+    <div class="state-block">
+        <div class="lead">ยังไม่มีโน้ต</div>
+        <button class="btn-primary">จดด่วนเลย</button>
+        <div style="margin-top: 8px; font-size: .8125rem;">หรือกดปุ่ม "จดด่วน" บนแถบบนได้จากทุกหน้า</div>
+    </div>
+</div>
+
+<!-- ================= หน้า 4: หน้าแก้โน้ต โยง ================= -->
+<div class="mk-page" data-mk-page="editor">
+    <div class="mk-note"><strong>หน้าแก้โน้ต (REQ-N4–N6):</strong> พิมพ์ <strong>[[</strong> ในบล็อกข้อความ → ช่องเลือกโน้ต
+        (บล็อกที่ 3 โชว์ตอนกำลังพิมพ์) → เก็บเป็นการโยงและแสดงเป็นแถบลิงก์ในข้อความ · ช่อง <strong>"โยงงาน"</strong> เลือกงานจากโปรเจคที่เป็นสมาชิก ·
+        <strong>แผง "โยงมาจาก"</strong> (backlinks) ท้ายโน้ต รวมทั้งโน้ตและงานที่โยงมา — ลบฝั่งไหนไปอีกฝั่งอัปเดต (EDGE-N5, N8)</div>
+
+    <h1 class="editor-title">แผนทริปเชียงใหม่ สิงหาคม</h1>
+    <div class="editor-meta">
+        <span class="chip">เที่ยว</span>
+        <span class="chip">จดด่วน</span>
+        <span style="font-size:.75rem;color:var(--pencil)">บันทึกอัตโนมัติแล้ว · แก้ล่าสุด 14:02</span>
+    </div>
+
+    <div class="link-task">
+        <span class="lbl">โยงงาน:</span>
+        <span class="task-chip">งาน: จัดทำรายงานยอดขายรายเดือน <button aria-label="ถอดโยงงานนี้">✕</button></span>
+        <button class="btn-quiet" style="min-height: 30px; padding: 3px 10px; font-size: .8125rem;">+ เลือกงาน</button>
+    </div>
+
+    <div class="nb">
+        <div class="nb-bar"><span class="type">ข้อความ</span><span class="tools"><span>ย้าย ▲▼</span><span>ลบ</span></span></div>
+        <div class="nb-body">วันที่ 12–15 สิงหาคม เที่ยว 4 วัน 3 คืน จองตั๋วก่อนสิ้นเดือนนี้ งบรวมดูที่
+            <a class="nlink" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>งบเที่ยวเชียงใหม่</a>
+        </div>
+    </div>
+
+    <div class="nb">
+        <div class="nb-bar"><span class="type">เช็กลิสต์</span><span class="tools"><span>ย้าย ▲▼</span><span>ลบ</span></span></div>
+        <div class="nb-body">
+            <div class="checkline done"><span class="box">☑</span>จองตั๋วเครื่องบินไป-กลับ</div>
+            <div class="checkline"><span class="box">☐</span>จองที่พักย่านเมืองเก่า</div>
+            <div class="checkline"><span class="box">☐</span>เช็กลิสต์ของใช้ตามสภาพอากาศ</div>
+        </div>
+    </div>
+
+    <div class="nb">
+        <div class="nb-bar"><span class="type">ข้อความ</span><span class="tools"><span>ย้าย ▲▼</span><span>ลบ</span></span></div>
+        <div class="nb-body">
+            งบรวมดูที่ [[งบ
+            <div class="ac-pop" role="listbox" aria-label="เลือกโน้ตที่จะโยง">
+                <header>โน้ตของคุณ · เรียงตามที่ใช้ล่าสุด · ↑↓ เลือก Enter โยง</header>
+                <a href="#" aria-current>งบเที่ยวเชียงใหม่</a>
+                <a href="#">งบอาหารร้านข้างทาง</a>
+                <a href="#">งบซื้อของฝาก</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="backlinks">
+        <h3>โยงมาจาก</h3>
+        <div class="row"><span class="kind">โน้ต</span><a href="#">จดด่วน: สำรองเงินเที่ยว 12,000</a></div>
+        <div class="row"><span class="kind">โน้ต</span><a href="#">รายชื่อร้านอาหารที่จะไปลอง</a></div>
+        <div class="row"><span class="kind">งาน</span><a href="#">จัดทำรายงานยอดขายรายเดือน</a></div>
+
+        <div class="section-label">สถานะ: ยังไม่มีอะไรโยงมา</div>
+        <div class="state-block" style="text-align:left">ยังไม่มีอะไรโยงมาที่นี่ — พิมพ์ [[ ในโน้ตอื่น หรือกด "+ เลือกงาน" ด้านบน เพื่อโยงมาที่โน้ตนี้</div>
+    </div>
+</div>
+
+<!-- ================= หน้า 5: แผงงาน โน้ตที่โยงมา ================= -->
+<div class="mk-page" data-mk-page="task">
+    <div class="mk-note"><strong>แผงรายละเอียดงานของโปรเจค (REQ-N6 อีกฝั่ง):</strong> เพิ่มส่วน <strong>"โน้ตที่โยงมา"</strong>
+        ต่อท้ายส่วนของเดิม (ความเห็น ไฟล์แนบ ช่องข้อมูล) — ของเดิมไม่ขยับ ส่วนใหม่เป็นรายการเปิดได้เท่านั้น ถอดโยงทำในฝั่งโน้ตเหมือนเดิม
+        เพื่อไม่ให้แผนงานโปรเจคบวมขึ้น</div>
+
+    <div class="nb" style="max-width: 560px">
+        <div class="nb-bar"><span class="type">งาน · จัดทำรายงานยอดขายรายเดือน</span></div>
+        <div class="nb-body">
+            <div style="font-size:.8125rem; color:var(--pencil); margin-bottom: var(--space-2)">— ส่วนของเดิม (คำอธิบาย เช็กลิสต์ ความเห็น ไฟล์แนบ ช่องข้อมูล) คงอยู่ตามเดิม —</div>
+
+            <h3 style="margin: var(--space-3) 0 var(--space-2); font-size: .9375rem;">โน้ตที่โยงมา (2)</h3>
+            <a class="note-result" href="#" style="margin-bottom: var(--space-2)">
+                <div class="t">ขั้นตอนดึงยอดขายจาก Drive</div>
+                <div class="snip">…เปิดชีต "ยอดขาย 2026" แล้วรันสคริปต์รวมชีตรายสาขาก่อน…</div>
+            </a>
+            <a class="note-result" href="#">
+                <div class="t">ปัญหาตัวเลขไม่ตรงกับชีต</div>
+                <div class="snip">…สาขาสะพานพุทธยอด 4,120 แต่ชีตโชว์ 4,012 สงสัยเลขออเดอร์ซ้ำ…</div>
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+// สลับหน้าของ mockup เท่านั้น (ไม่ใช่พฤติกรรมแอป)
+document.querySelectorAll('.mk-tabs button').forEach(function (b) {
+    b.addEventListener('click', function () {
+        document.body.dataset.mk = b.dataset.go;
+        document.querySelectorAll('.mk-tabs button').forEach(function (x) { x.removeAttribute('aria-current'); });
+        b.setAttribute('aria-current', 'page');
+        window.scrollTo(0, 0);
+    });
+});
+</script>
+</body>
+</html>

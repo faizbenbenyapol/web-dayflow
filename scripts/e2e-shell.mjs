@@ -827,7 +827,7 @@ async function main() {
         await sleep(600);
         check(await tab.eval(`document.querySelectorAll('#projectsGrid .proj-row').length`) >= 1, 'the projects are listed');
         check(await tab.eval(`document.querySelector('.proj-row[aria-pressed="true"]') !== null`), 'the open one is marked');
-        check(await tab.eval(`document.querySelectorAll('.kanban-column').length`) === 4, 'the board has four columns');
+        check(await tab.eval(`document.querySelectorAll('#kanbanBoard .kanban-column').length`) >= 1, 'the board draws its columns from the project');
         check(await tab.eval(`document.querySelector('#aiSummaryCardWrap').textContent.includes('ไม่ได้ใช้ AI')`), 'the summary says it is not AI');
         await fill(tab, '#projectSearch', 'ไม่มีทางเจอ' + STAMP);
         await sleep(300);
@@ -836,15 +836,23 @@ async function main() {
         await fill(tab, '#projectSearch', '');
         await sleep(300);
 
+        // A project in two steps: pick the type, then name it.
         await click(tab, '[data-act="openCreateProjectModal"]');
         await sleep(300);
-        await click(tab, '#createProjectForm [type="submit"]');
+        check(await tab.eval(`document.getElementById('createProjectStep1').hidden === false && document.getElementById('createProjectStep2').hidden`), 'the create dialog starts on step 1');
+        check(await tab.eval(`document.querySelectorAll('#createProjectStep1 input[name="ptype"]').length`) === 4, 'four type cards are offered');
+        check(await tab.eval(`document.querySelector('#createProjectStep1 input[name="ptype"]:checked')?.value`) === 'general', 'general is picked to begin with');
+        await click(tab, '#createProjectNext');
+        await sleep(200);
+        check(await tab.eval(`document.getElementById('createProjectStep2').hidden === false`), 'next opens step 2');
+        await click(tab, '#createProjectSubmit');
         await sleep(200);
         check(await tab.eval(`!document.getElementById('newProjError').hidden`), 'a project without a name shows an error in the form');
         await fill(tab, '#newProjName', `โปรเจค ${STAMP}`);
-        await click(tab, '#createProjectForm [type="submit"]');
+        await click(tab, '#createProjectSubmit');
         await sleep(1500);
         check(await tab.eval(`document.getElementById('activeProjectTitle').textContent.includes(${JSON.stringify(STAMP)})`), 'a new project opens its board');
+        check(await tab.eval(`document.querySelectorAll('#kanbanBoard .kanban-column').length`) === 4, 'a general project gets its four columns');
         const projectList = await api(tab, '/api/projects');
         const newProject = (projectList.body.projects || []).find(p => p.name.includes(STAMP));
         check(!!newProject, 'it reached the server');
@@ -868,18 +876,21 @@ async function main() {
         await tab.goto(`${BASE}/projects?project=${second.body?.id}`);
         await sleep(1500);
 
-        await click(tab, '[data-act="toggleQuickAddForm"][data-args=\'["To Do"]\']');
+        const firstColumnId = await tab.eval(`document.querySelector('#kanbanBoard .kanban-column')?.dataset.columnId`);
+        check(!!firstColumnId, 'each board column carries its id');
+        await click(tab, `[data-act="toggleQuickAddForm"][data-args="[${firstColumnId}]"]`);
         await sleep(200);
-        check(await tab.eval(`document.activeElement.id`) === 'quickadd-todo-input', 'adding a task puts the cursor in its field');
-        await fill(tab, '#quickadd-todo-input', `งาน ${STAMP}`);
+        check(await tab.eval(`document.activeElement.id`) === `quickadd-col-${firstColumnId}-input`, 'adding a task puts the cursor in its field');
+        await fill(tab, `#quickadd-col-${firstColumnId}-input`, `งาน ${STAMP}`);
         await key(tab, 'Enter');
         await sleep(1500);
-        check(await tab.eval(`document.getElementById('todo-list').textContent.includes(${JSON.stringify(STAMP)})`), 'the task lands in the column');
-        check(await tab.eval(`document.getElementById('todo-count').textContent`) === '1', 'and the column counts it');
+        check(await tab.eval(`document.getElementById('col-${firstColumnId}-list').textContent.includes(${JSON.stringify(STAMP)})`), 'the task lands in the column');
+        check(await tab.eval(`document.getElementById('col-${firstColumnId}-count').textContent`) === '1', 'and the column counts it');
 
-        await click(tab, '#todo-list [data-act="openEditTask"]');
+        await click(tab, `#col-${firstColumnId}-list [data-act="openEditTask"]`);
         await sleep(300);
-        await fill(tab, '#editTaskStatus', 'In Progress');
+        const secondColumnId = await tab.eval(`document.querySelectorAll('#kanbanBoard .kanban-column')[1]?.dataset.columnId`);
+        await fill(tab, '#editTaskColumn', secondColumnId);
         await fill(tab, '#editTaskPriority', 'Critical');
         await click(tab, '[data-act="addChecklistItem"]');
         await fill(tab, '#newChecklistItemInput', 'ขั้นแรก');
@@ -888,24 +899,957 @@ async function main() {
         check(await tab.eval(`document.querySelectorAll('#modalChecklistList .checklist-item').length`) === 1, 'a checklist item can be added in the dialog');
         await click(tab, '#editTaskForm [type="submit"]');
         await sleep(1500);
-        check(await tab.eval(`document.getElementById('inprogress-list').textContent.includes(${JSON.stringify(STAMP)})`), 'changing the column in the dialog moves the card');
-        check(await tab.eval(`document.querySelector('#inprogress-list .kanban-card').dataset.priority`) === 'critical', 'and its priority shows');
-        check(await tab.eval(`document.querySelector('#inprogress-list .kcard-check').textContent.includes('0/1')`), 'with its checklist count');
+        check(await tab.eval(`document.getElementById('col-${secondColumnId}-list').textContent.includes(${JSON.stringify(STAMP)})`), 'changing the column in the dialog moves the card');
+        check(await tab.eval(`document.querySelector('#col-${secondColumnId}-list .kanban-card').dataset.priority`) === 'critical', 'and its priority shows');
+        check(await tab.eval(`document.querySelector('#col-${secondColumnId}-list .kcard-check').textContent.includes('0/1')`), 'with its checklist count');
 
-        await click(tab, '#btnInviteMember');
-        await sleep(600);
-        check(await tab.eval(`document.getElementById('inviteMemberModal').classList.contains('active')`), 'the team dialog opens');
-        check(await tab.eval(`document.querySelectorAll('#projectMembersList .member-item').length`) >= 1, 'it lists the members');
-        await click(tab, '#inviteMemberForm [type="submit"]');
+        // ---------- the list, the calendar and the filter they share with the board ----------
+        console.log('Project views');
+        const today = await tab.eval(`serverToday()`);
+        await api(tab, `/api/projects/${second.body.id}/tasks`, { method: 'POST', body: JSON.stringify({ title: `มีวันส่ง ${STAMP}`, column_id: Number(firstColumnId), priority: 'Low', due_date: today }) });
+        await tab.eval(`selectProject(${second.body.id})`);
+        await sleep(1200);
+        const visibleRows = () => tab.eval(`document.querySelectorAll('#taskListBody tr.row').length`);
+
+        await click(tab, '#tabList');
         await sleep(200);
-        check(await tab.eval(`!document.getElementById('inviteError').hidden`), 'inviting nobody shows an error in the form');
-        await tab.eval(`closeModal('inviteMemberModal')`);
+        check(await tab.eval(`!document.getElementById('listPanel').hidden && document.getElementById('boardPanel').hidden`), 'the list tab replaces the board');
+        check(await visibleRows() === 2, 'the list shows every task of the project', String(await visibleRows()));
+        check(await tab.eval(`document.querySelectorAll('#taskListBody tr.grp-row').length`) === 2, 'grouped by column by default');
+        check(await tab.eval(`document.querySelector('#taskListBody tr.row .task-open').textContent.startsWith('มีวันส่ง')`), 'sorted by due date, dated tasks first');
+        // Sorting works inside each group, so compare across columns without groups.
+        await fill(tab, '#taskListGroup', '');
+        check(await tab.eval(`document.querySelectorAll('#taskListBody tr.grp-row').length`) === 0, 'the list can drop its groups');
+        await click(tab, '#taskListTable [data-sort="priority"] .th-sort');
+        check(await tab.eval(`document.querySelector('#taskListTable [data-sort="priority"]').getAttribute('aria-sort')`) === 'ascending', 'a header sorts and says so');
+        check(await tab.eval(`document.querySelector('#taskListBody tr.row .task-open').textContent.startsWith('งาน ')`), 'critical before low');
+
+        await fill(tab, '#taskFilterDue', 'none');
+        await sleep(100);
+        check(await visibleRows() === 1, 'the due filter narrows the list');
+        check(await tab.eval(`!document.getElementById('taskFilterState').hidden && document.getElementById('taskFilterState').textContent.includes('1 จาก 2')`), 'and says how much it hides');
+
+        await click(tab, '#tabCalendar');
+        await sleep(100);
+        check(await tab.eval(`document.getElementById('taskFilterDue').value`) === 'none', 'the filter stays when the tab changes');
+        check(await tab.eval(`document.getElementById('taskCalUnscheduled').textContent.includes('ยังไม่ลงวัน (1)')`), 'the calendar keeps undated tasks aside');
+        check(await tab.eval(`!document.querySelector('#taskCalGrid .cal-chip')`), 'and the filter hides the dated one from the month');
+        await click(tab, '#tabBoard');
+        await sleep(100);
+        check(await tab.eval(`document.querySelectorAll('#kanbanBoard .kanban-card').length`) === 1, 'the board obeys the same filter');
+        check(await tab.eval(`!document.getElementById('boardFilterNote').hidden`), 'and says why its cards cannot be dragged');
+
+        await tab.goto(`${BASE}/projects?project=${second.body.id}`);
+        await sleep(1500);
+        check(await tab.eval(`document.getElementById('taskFilterDue').value`) === 'none', 'the filter survives a reload');
+        await click(tab, '#taskFilterClear');
+        await click(tab, '#tabCalendar');
+        await sleep(100);
+        check(await tab.eval(`document.querySelector('#taskCalGrid .cal-cell.today .cal-chip')?.textContent.startsWith('มีวันส่ง')`), 'clearing the filter puts the dated task on today');
+        await click(tab, '#taskCalGrid .cal-cell.today .cal-chip');
+        await sleep(400);
+        check(await tab.eval(`new URL(location.href).searchParams.get('task')`) !== null, 'a calendar task opens its details');
+        await tab.eval(`document.querySelector('#editTaskModal [data-close-modal]')?.click()`);
+        await sleep(200);
+
+        await click(tab, '#tabOverview');
+        await sleep(100);
+        check(await tab.eval(`document.getElementById('taskFilters').hidden`), 'the overview tab has no task filter');
+        check(await tab.eval(`!!document.querySelector('#overviewPanel #analyticsWidgetCard') && !!document.querySelector('#overviewPanel #chatWidgetCard')`), 'the figures and the chat moved into the overview tab');
 
         await fill(tab, '#chatMessageInput', `สวัสดีทีม ${STAMP}`);
         await tab.eval(`document.getElementById('chatMessageInput').focus()`);
         await key(tab, 'Enter');
         await sleep(1200);
         check(await tab.eval(`document.getElementById('chatMessagesList').textContent.includes(${JSON.stringify(STAMP)})`), 'a chat message appears after sending');
+
+        // ---------- custom fields: set up in settings, filled in the panel, shown and filtered in the list ----------
+        console.log('Project fields');
+        await click(tab, '#tabSettings');
+        await click(tab, '#settingsNavFields');
+        await sleep(100);
+        check(await tab.eval(`!document.getElementById('settingsFields').hidden`), 'the settings have a fields section');
+        await fill(tab, '#fieldName', 'แพลตฟอร์ม');
+        await fill(tab, '#fieldKind', 'select');
+        check(await tab.eval(`!document.getElementById('fieldOptionsGroup').hidden`), 'a select field asks for its options');
+        await fill(tab, '#fieldOptions', 'iOS\nเว็บ');
+        await click(tab, '#fieldAddSubmit');
+        await sleep(1500);
+        check(await tab.eval(`[...document.querySelectorAll('#fieldLines .field-line input')].some(i => i.value === 'แพลตฟอร์ม')`), 'the new field is listed');
+        await fill(tab, '#fieldName', 'ชั่วโมง');
+        await fill(tab, '#fieldKind', 'number');
+        await click(tab, '#fieldAddSubmit');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#fieldLines .field-line').length`) === 2, 'a second field is added');
+
+        await tab.eval(`openEditTask(activeProjectData.tasks.find(t => t.title === ${JSON.stringify('งาน ' + STAMP)}).id)`);
+        await sleep(400);
+        check(await tab.eval(`document.querySelectorAll('#editTaskCustom [data-field-id]').length`) === 2, 'the task panel shows both fields');
+        await tab.eval(`(() => { const [platform, hours] = document.querySelectorAll('#editTaskCustom [data-field-id]'); platform.value = 'เว็บ'; hours.value = '6'; })()`);
+        await click(tab, '#editTaskForm [type="submit"]');
+        await sleep(1500);
+        await click(tab, '#tabList');
+        await sleep(100);
+        check(await tab.eval(`[...document.querySelectorAll('#taskListTable thead th.c-field')].map(th => th.textContent).join(',')`) === 'แพลตฟอร์ม,ชั่วโมง', 'the list gets a column per field');
+        check(await tab.eval(`[...document.querySelectorAll('#taskListBody tr.row')].some(r => r.textContent.includes('เว็บ') && r.textContent.includes('6'))`), 'showing the values filled in the panel');
+        await fill(tab, '#taskFieldFilters select', 'iOS');
+        check(await visibleRows() === 0, 'a field filter narrows the list');
+        await fill(tab, '#taskFieldFilters select', 'เว็บ');
+        check(await visibleRows() === 1, 'to the tasks with that value');
+        await click(tab, '#taskFilterClear');
+
+        await click(tab, '#tabSettings');
+        await click(tab, '#settingsNavFields');
+        await click(tab, '#fieldLines [data-act="deleteField"]');
+        await sleep(200);
+        check(await tab.eval(`document.querySelector('.df-dialog[open]')?.textContent.includes('1 งาน')`), 'deleting a field says how many tasks lose a value');
+        await click(tab, '.df-dialog[open] button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#fieldLines .field-line').length`) === 1, 'the field is gone');
+        await tab.eval(`showSettingsSection('team'); showProjectTab('board')`);
+
+        // ---------- the settings tab: team, columns and type ----------
+        console.log('Project settings');
+        await click(tab, '#tabSettings');
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('tabSettings').getAttribute('aria-selected')`) === 'true', 'the settings tab opens');
+        check(await tab.eval(`document.getElementById('settingsPanel').hidden === false && document.getElementById('boardPanel').hidden`), 'and the board makes room for it');
+        check(await tab.eval(`document.getElementById('settingsNavTeam').getAttribute('aria-current')`) === 'page', 'team and permissions is the first section');
+        check(await tab.eval(`document.getElementById('teamSoloEmpty').hidden === false`), 'a fresh project says the owner is alone');
+        check(await tab.eval(`document.getElementById('teamSoloEmpty').textContent.includes('ตอนนี้มีคุณคนเดียว')`), 'and invites the first teammate');
+        check(await tab.eval(`document.querySelector('.perm th.mine')?.dataset.roleCol`) === 'owner', 'the permission table underlines the caller\'s role');
+
+        // Invite an existing test account, change its role, then remove it again.
+        const beforeMembers = await api(tab, `/api/projects/${second.body.id}/members`);
+        const leftover = (beforeMembers.body.members || []).find(m => m.username === 'shots_empty');
+        if (leftover) await api(tab, `/api/projects/${second.body.id}/members/${leftover.id}`, { method: 'DELETE' });
+        await fill(tab, '#inviteSearchInput', 'shots_empty');
+        await fill(tab, '#inviteRoleSelect', 'Editor');
+        await click(tab, '#inviteMemberForm [type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`[...document.querySelectorAll('#projectMembersList .member')].some(m => m.textContent.includes('ผู้ใช้ใหม่'))`), 'the invited member appears in the team');
+        await tab.eval(`(() => {
+            const row = [...document.querySelectorAll('#projectMembersList .member')].find(m => m.textContent.includes('ผู้ใช้ใหม่'));
+            const select = row?.querySelector('select');
+            if (!select) return false;
+            select.value = 'Viewer';
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            return true;
+        })()`);
+        await sleep(1500);
+        check(await tab.eval(`(() => {
+            const row = [...document.querySelectorAll('#projectMembersList .member')].find(m => m.textContent.includes('ผู้ใช้ใหม่'));
+            return row?.querySelector('select')?.value;
+        })()`) === 'Viewer', 'the role changes to viewer');
+        await tab.eval(`(() => {
+            const row = [...document.querySelectorAll('#projectMembersList .member')].find(m => m.textContent.includes('ผู้ใช้ใหม่'));
+            const button = row && [...row.querySelectorAll('button')].find(b => b.textContent.trim() === 'เอาออก');
+            if (!button) return false;
+            button.click();
+            return true;
+        })()`);
+        await sleep(300);
+        check(await tab.eval(`document.querySelector('.df-dialog[open]')?.textContent.includes('ผู้ใช้ใหม่')`), 'removing a member asks first');
+        await click(tab, '.df-dialog[open] button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`![...document.querySelectorAll('#projectMembersList .member')].some(m => m.textContent.includes('ผู้ใช้ใหม่'))`), 'the removed member is gone');
+
+        // Columns, variant A: add, rename, then delete a column that holds a task.
+        await click(tab, '#settingsNavColumns');
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('columnsDenied').hidden`), 'an owner may edit the columns');
+        await click(tab, '#colAddButton-doing');
+        await sleep(200);
+        await fill(tab, '#colAddInput-doing', 'รอรีวิวโค้ด');
+        await click(tab, '#colAdd-doing .btn-primary');
+        await sleep(1500);
+        check(await tab.eval(`[...document.querySelectorAll('#colLines-doing input')].some(i => i.value === 'รอรีวิวโค้ด')`), 'a column is added to "กำลังทำ"');
+        await tab.eval(`(() => {
+            const input = [...document.querySelectorAll('#colLines-doing input')].find(i => i.value === 'รอรีวิวโค้ด');
+            if (!input) return false;
+            input.value = 'รอรีวิวโค้ด v2';
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            return true;
+        })()`);
+        await sleep(1500);
+        await click(tab, '#tabBoard');
+        await sleep(200);
+        check(await tab.eval(`[...document.querySelectorAll('#kanbanBoard .kanban-column-title')].some(h => h.textContent.trim() === 'รอรีวิวโค้ด v2')`), 'the board shows the new column name');
+        await click(tab, '#tabSettings');
+        await click(tab, '#settingsNavColumns');
+        await sleep(300);
+
+        await tab.eval(`(() => {
+            const row = [...document.querySelectorAll('#colLines-doing .col-line')].find(r => r.querySelector('input')?.value === 'กำลังทำ');
+            const button = row?.querySelector('button');
+            if (!button) return false;
+            button.click();
+            return true;
+        })()`);
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('deleteColumnModal').classList.contains('active')`), 'deleting a column with tasks opens the move dialog');
+        check(await tab.eval(`document.getElementById('deleteColumnTitle').textContent.includes('กำลังทำ')`), 'the dialog names the column');
+        const doneColumnId = await tab.eval(`(() => {
+            const row = [...document.querySelectorAll('#columnsEditor .col-line')].find(r => r.querySelector('input')?.value === 'เสร็จแล้ว');
+            return row ? row.dataset.columnId : null;
+        })()`);
+        await fill(tab, '#deleteColumnMoveTo', doneColumnId);
+        await click(tab, '#deleteColumnForm [type="submit"]');
+        await sleep(1800);
+        check(await tab.eval(`document.getElementById('col-' + ${JSON.stringify(doneColumnId)} + '-list').textContent.includes(${JSON.stringify('งาน ' + STAMP)})`), 'the task moved to the chosen column');
+        check(await tab.eval(`[...document.querySelectorAll('#kanbanBoard .kanban-column-title')].every(h => h.textContent.trim() !== 'กำลังทำ')`), 'the deleted column left the board');
+        check(await tab.eval(`(() => {
+            const row = [...document.querySelectorAll('#columnsEditor .col-line')].find(r => r.querySelector('input')?.value === 'เสร็จแล้ว');
+            return !!row && !!row.querySelector('button[disabled]');
+        })()`), 'the only column of "เสร็จ" cannot be deleted');
+        check(await tab.eval(`document.getElementById('colLines-done').textContent.includes('คอลัมน์เดียวของกลุ่ม "เสร็จ" ต้องมีไว้ ลบไม่ได้')`), 'and says why');
+
+        // Type: the owner changes it and the coloured ear follows.
+        await click(tab, '#settingsNavType');
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('typeChangeOwner').hidden === false`), 'the owner sees the type buttons');
+        await click(tab, '[data-type-button="marketing"]');
+        await sleep(300);
+        check(await tab.eval(`document.querySelector('.df-dialog[open]')?.textContent.includes('คอลัมน์ งาน ทีม และแชทไม่เปลี่ยน')`), 'changing type explains what is hidden');
+        await click(tab, '.df-dialog[open] button[type="submit"]');
+        await sleep(1800);
+        check(await tab.eval(`document.getElementById('activeProjectEar').textContent`) === 'การตลาด', 'the project ear names the new type');
+        check(await tab.eval(`document.getElementById('typeCurrentEar').textContent`) === 'การตลาด', 'and the type panel agrees');
+
+        // A software project through the same two steps: its five columns come from its type.
+        console.log('Project type');
+        await tab.goto(BASE + '/projects');
+        await tab.settle();
+        await sleep(600);
+        await click(tab, '[data-act="openCreateProjectModal"]');
+        await sleep(300);
+        await tab.eval(`document.querySelector('#createProjectStep1 input[name="ptype"][value="software"]').click()`);
+        check(await tab.eval(`document.querySelector('#createProjectStep1 input[name="ptype"]:checked').value`) === 'software', 'the software card can be picked');
+        await click(tab, '#createProjectNext');
+        await sleep(200);
+        check(await tab.eval(`document.getElementById('createStepTypeName').textContent`) === 'พัฒนาซอฟต์แวร์', 'step 2 names the chosen type');
+        const softwareName = `ซอฟต์แวร์ ${STAMP}`;
+        await fill(tab, '#newProjName', softwareName);
+        await click(tab, '#createProjectSubmit');
+        await sleep(1800);
+        check(await tab.eval(`document.getElementById('activeProjectTitle').textContent`) === softwareName, 'the software project opens its board');
+        const softwareColumns = await tab.eval(`[...document.querySelectorAll('#kanbanBoard .kanban-column-title')].map(h => h.textContent.trim())`);
+        check(JSON.stringify(softwareColumns) === JSON.stringify(['ต้องทำ', 'กำลังทำ', 'รอรีวิว', 'ทดสอบ', 'เสร็จ']), 'it gets the five software columns', JSON.stringify(softwareColumns));
+        const softwareList = await api(tab, '/api/projects');
+        const softwareProject = (softwareList.body.projects || []).find(p => p.name === softwareName);
+        check(!!softwareProject, 'the software project reached the server');
+        if (softwareProject) made.projects.push(softwareProject.id);
+
+        // โปรเจคซอฟต์แวร์ใหม่เปิดใช้รอบงานไว้โดยปริยาย ปิดไว้ก่อนเพื่อตรวจหน้าจอเดิม
+        // แล้วค่อยเปิดใหม่ในส่วน "Sprints" ด้านล่าง
+        const offSprints = await api(tab, `/api/projects/${softwareProject.id}`, { method: 'PUT', body: JSON.stringify({ use_sprints: 0 }) });
+        check(offSprints.status === 200, 'sprint mode can be turned off for the existing checks', JSON.stringify(offSprints.body));
+        await tab.goto(`${BASE}/projects?project=${softwareProject.id}`);
+        await sleep(1500);
+
+        const testingColumnId = await tab.eval(`document.querySelector('#kanbanBoard .kanban-column:nth-child(4)')?.dataset.columnId`);
+        await click(tab, `[data-act="toggleQuickAddForm"][data-args="[${testingColumnId}]"]`);
+        await sleep(200);
+        await fill(tab, `#quickadd-col-${testingColumnId}-input`, `ทดสอบระบบ ${STAMP}`);
+        await key(tab, 'Enter');
+        await sleep(1500);
+        await tab.goto(`${BASE}/projects?project=${softwareProject?.id}`);
+        await sleep(1500);
+        check(await tab.eval(`document.getElementById('col-${testingColumnId}-list').textContent.includes(${JSON.stringify('ทดสอบระบบ ' + STAMP)})`), 'a quick-added task is still in "ทดสอบ" after a reload');
+        check(await tab.eval(`document.querySelector('.proj-row[data-args="[${softwareProject?.id}]"]')?.textContent.includes('พัฒนาซอฟต์แวร์')`), 'the project row names its type');
+
+        // งานชนิดซอฟต์แวร์: งานใหญ่/เรื่องผู้ใช้/งานย่อย เลขงาน และตัวกรองเลขงาน
+        console.log('Software tasks');
+        const softwareTaskList = await api(tab, `/api/projects/${softwareProject.id}/tasks`);
+        const softwarePrefix = softwareTaskList.body?.project?.key_prefix || '';
+        const epicRes = await api(tab, `/api/projects/${softwareProject.id}/tasks`, { method: 'POST', body: JSON.stringify({ title: `งานใหญ่ ${STAMP}`, kind: 'epic' }) });
+        check(epicRes.status === 201, 'an epic can be created', JSON.stringify(epicRes.body));
+        const epicId = epicRes.body.id;
+        const storyRes = await api(tab, `/api/projects/${softwareProject.id}/tasks`, {
+            method: 'POST',
+            body: JSON.stringify({ title: `เรื่องผู้ใช้ ${STAMP}`, kind: 'story', parent_id: epicId, story_points: 5, column_id: Number(testingColumnId) })
+        });
+        check(storyRes.status === 201, 'a story with five points sits under the epic', JSON.stringify(storyRes.body));
+        const storyId = storyRes.body.id;
+        const storyNumber = storyRes.body.number;
+        const storyKey = `${softwarePrefix}-${storyNumber}`;
+        const subRes = await api(tab, `/api/projects/${softwareProject.id}/tasks`, {
+            method: 'POST',
+            body: JSON.stringify({ title: `งานย่อย ${STAMP}`, kind: 'sub', parent_id: storyId, column_id: Number(testingColumnId) })
+        });
+        check(subRes.status === 201, 'a sub-task sits under the story', JSON.stringify(subRes.body));
+        const subId = subRes.body.id;
+
+        await tab.goto(`${BASE}/projects?project=${softwareProject.id}`);
+        await sleep(1500);
+        check(await tab.eval(`document.querySelector('.kanban-card[data-id="${storyId}"]')?.textContent.includes(${JSON.stringify(storyKey)})`), 'a card shows the story key');
+        check(await tab.eval(`(() => { const card = document.querySelector('.kanban-card[data-id="${subId}"]'); return !!card && card.classList.contains('is-sub') && card.textContent.includes(${JSON.stringify('↳ ' + storyKey)}); })()`), 'the sub card is dashed and names its parent key');
+        check(await tab.eval(`!document.querySelector('.kanban-card[data-id="${epicId}"]')`), 'the epic has no board card');
+
+        await fill(tab, '#taskFilterQ', storyKey);
+        await sleep(500);
+        check(await tab.eval(`document.querySelectorAll('#kanbanBoard .kanban-card').length`) === 1, 'searching the story key leaves exactly one card');
+        await fill(tab, '#taskFilterQ', '');
+        await sleep(300);
+
+        await tab.eval(`openEditTask(${storyId})`);
+        await sleep(500);
+        check(await tab.eval(`document.getElementById('taskSubtasksSection').hidden === false && document.getElementById('taskSubtasksSection').textContent.includes('งานย่อย 0/1')`), 'the story panel counts its one sub-task');
+        await key(tab, 'Escape');
+        await sleep(300);
+
+        await click(tab, '#tabSettings');
+        await sleep(300);
+        await click(tab, '#settingsNavSoftware');
+        await sleep(300);
+        await fill(tab, '#softwareKeyPrefix', 'QA');
+        await click(tab, '#softwarePrefixSave');
+        await sleep(2000);
+        check(await tab.eval(`document.querySelector('.kanban-card[data-id="${storyId}"] .key')?.textContent`) === `QA-${storyNumber}`, 'changing the key prefix changes the story card key');
+
+        // สลับชุดแต้มแล้วบันทึกเฉพาะชื่อ: แต้มเดิม 13 ต้องไม่ถูกส่งซ้ำจน 422
+        console.log('Software scale change');
+        const thirteen = await api(tab, `/api/projects/tasks/${storyId}`, { method: 'PUT', body: JSON.stringify({ story_points: 13 }) });
+        check(thirteen.status === 200, 'the story can take 13 points on the fib scale', JSON.stringify(thirteen.body));
+        const tenScale = await api(tab, `/api/projects/${softwareProject.id}`, { method: 'PUT', body: JSON.stringify({ point_scale: 'ten' }) });
+        check(tenScale.status === 200, 'the project can switch to the ten scale', JSON.stringify(tenScale.body));
+        await tab.goto(`${BASE}/projects?project=${softwareProject.id}`);
+        await sleep(1500);
+        await tab.eval(`openEditTask(${storyId})`);
+        await sleep(400);
+        const changedTitle = `ชื่อใหม่ ${STAMP}`;
+        await fill(tab, '#editTaskTitle', changedTitle);
+        await click(tab, '#editTaskForm button[type="submit"]');
+        await sleep(1800);
+        const afterTitle = await api(tab, `/api/projects/${softwareProject.id}/tasks`);
+        const savedStory = (afterTitle.body.tasks || []).find(task => Number(task.id) === Number(storyId));
+        check(savedStory?.title === changedTitle, 'changing only the title saves after the scale changed', JSON.stringify(savedStory && savedStory.title));
+        check(await tab.eval(`document.getElementById('taskError').hidden && !document.getElementById('taskError').textContent.trim()`), 'the panel reports no error after saving');
+
+        // ตัวกรองงานใหญ่ต้องเห็นทั้งเรื่องผู้ใช้และงานย่อยของเรื่องนั้น
+        await fill(tab, '#taskFilterEpic', String(epicId));
+        await sleep(400);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${storyId}"]')`), 'the epic filter keeps the story card');
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${subId}"]')`), 'the epic filter keeps the sub card under that story');
+        await fill(tab, '#taskFilterEpic', '');
+        await sleep(300);
+
+        // ---------- sprints and the backlog ----------
+        console.log('Sprints');
+        await click(tab, '#tabSettings');
+        await sleep(200);
+        await click(tab, '#settingsNavSoftware');
+        await sleep(200);
+        check(await tab.eval(`document.getElementById('useSprintsToggle').checked === false`), 'sprint mode starts off for the checks above');
+        check(await tab.eval(`document.getElementById('useSprintsToggle').disabled === false`), 'its switch is editable for the owner');
+        await tab.eval(`document.getElementById('useSprintsToggle').click()`);
+        await sleep(1800);
+        check(await tab.eval(`document.getElementById('tabBacklog').hidden === false`), 'turning sprint mode on shows the backlog tab');
+        await click(tab, '#tabBacklog');
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('backlogPanel').hidden === false`), 'the backlog tab opens its panel');
+
+        await click(tab, '#btnAddSprint');
+        await sleep(1800);
+        check(await tab.eval(`[...document.querySelectorAll('#backlogBlocks .bl-block')].some(block => block.textContent.includes('รอบ 1') && block.dataset.state === 'planned')`), 'a planned sprint named รอบ 1 appears');
+        await click(tab, '#backlogBlocks [data-act="cancelSprintEdit"]');
+        await sleep(200);
+
+        const sprintList = await api(tab, `/api/projects/${softwareProject.id}/tasks`);
+        const sprint = (sprintList.body.sprints || []).find(item => item.name === 'รอบ 1' && item.state === 'planned');
+        check(!!sprint, 'the sprint reached the server');
+        const sprintTaskA = await api(tab, `/api/projects/${softwareProject.id}/tasks`, { method: 'POST', body: JSON.stringify({ title: `งานรอบ A ${STAMP}`, kind: 'task', column_id: Number(testingColumnId), story_points: 3 }) });
+        const sprintTaskB = await api(tab, `/api/projects/${softwareProject.id}/tasks`, { method: 'POST', body: JSON.stringify({ title: `งานรอบ B ${STAMP}`, kind: 'task', column_id: Number(testingColumnId), story_points: 2 }) });
+        check(sprintTaskA.status === 201 && sprintTaskB.status === 201, 'two tasks were made for the sprint');
+        const planned = await api(tab, `/api/projects/${softwareProject.id}/plan`, { method: 'POST', body: JSON.stringify({ sprint_id: Number(sprint.id), ids: [sprintTaskA.body.id, sprintTaskB.body.id] }) });
+        check(planned.status === 200, 'two tasks were planned into the sprint', JSON.stringify(planned.body));
+        await tab.eval(`selectProject(${softwareProject.id})`);
+        await sleep(1500);
+        await click(tab, '#tabBacklog');
+        await sleep(300);
+        check(await tab.eval(`document.querySelectorAll('#backlogBlocks .bl-block[data-sprint-id="${sprint.id}"] .bl-row').length === 2`), 'the planned sprint block lists both tasks');
+
+        await click(tab, `#backlogBlocks [data-act="startSprint"][data-args="[${sprint.id}]"]`);
+        await sleep(300);
+        check(await tab.eval(`document.querySelector('.df-dialog[open]')?.textContent.includes('เริ่มรอบ')`), 'starting a sprint asks first');
+        await click(tab, '.df-dialog[open] button[type="submit"]');
+        await sleep(1800);
+        await click(tab, '#tabBoard');
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('boardSprintBar').textContent.includes('รอบ 1')`), 'the board bar names the active sprint');
+        check(await tab.eval(`document.querySelectorAll('#kanbanBoard .kanban-card').length === 2`), 'the board shows only the two tasks of the sprint', String(await tab.eval(`document.querySelectorAll('#kanbanBoard .kanban-card').length`)));
+
+        const sprintDoneColumnId = (await api(tab, `/api/projects/${softwareProject.id}/tasks`)).body.columns.find(column => column.grp === 'done').id;
+        await api(tab, `/api/projects/tasks/${sprintTaskB.body.id}`, { method: 'PUT', body: JSON.stringify({ column_id: Number(sprintDoneColumnId) }) });
+        await tab.eval(`selectProject(${softwareProject.id})`);
+        await sleep(1500);
+
+        // กราฟในแท็บภาพรวม: burndown ของรอบที่กำลังทำ
+        await click(tab, '#tabOverview');
+        await sleep(1500);
+        check(await tab.eval(`document.getElementById('sprintReports').hidden === false`), 'the overview shows the sprint reports');
+        check(await tab.eval(`!!document.querySelector('#burndownChart .actual')`), 'the burndown draws the actual line');
+        check(await tab.eval(`!!document.querySelector('#burndownChart .dot')`), 'the burndown marks each returned day');
+        const reportNow = await api(tab, `/api/projects/${softwareProject.id}/reports`);
+        const burndownRemaining = reportNow.body.burndown?.days?.at(-1)?.remaining;
+        const lastRemainingCell = await tab.eval(`document.querySelector('#burndownTable tbody tr:last-child td:nth-child(2)')?.textContent.trim()`);
+        check(Number(lastRemainingCell) === Number(burndownRemaining), 'the burndown table ends at the sprint\'s not-done points', `${lastRemainingCell} vs ${burndownRemaining}`);
+        await tab.viewport({ width: 375, height: 800, mobile: true });
+        await sleep(200);
+        check(await tab.eval(`document.documentElement.scrollWidth <= window.innerWidth`), 'at 375px the overview does not scroll sideways');
+        await tab.viewport({ width: 1366, height: 900, mobile: false });
+        await click(tab, '#tabBoard');
+        await sleep(300);
+
+        await click(tab, '[data-act="openCloseSprint"]');
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('closeSprintModal').classList.contains('active')`), 'the sprint bar opens the close dialog');
+        await tab.eval(`document.querySelector('#closeSprintModal input[name="closeCarry"][value="backlog"]').click()`);
+        await click(tab, '#closeSprintForm [type="submit"]');
+        await sleep(2200);
+        check(await tab.eval(`document.getElementById('backlogPanel').hidden === false`), 'closing the sprint goes to the backlog');
+        check(await tab.eval(`document.querySelector('#backlogBlocks .bl-block[data-sprint-id=""]')?.textContent.includes(${JSON.stringify(`งานรอบ A ${STAMP}`)})`), 'the unfinished task is back in the backlog block');
+
+        await click(tab, '#tabBoard');
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('boardSprintEmpty').hidden === false && document.getElementById('boardSprintEmpty').textContent.includes('ยังไม่มีรอบที่กำลังทำ')`), 'with no active sprint the board shows the empty state');
+
+        // หลังปิดรอบแรก: velocity มีแท่งคู่หนึ่งแท่งและตารางตรงกับยอดของรอบนั้น
+        await click(tab, '#tabOverview');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#velocityChart .bar-plan').length === 1`), 'the velocity card shows one planned bar');
+        check(await tab.eval(`document.querySelectorAll('#velocityChart .bar-done').length === 1`), 'and one completed bar');
+        const velocityNow = await api(tab, `/api/projects/${softwareProject.id}/reports`);
+        const closedSprint = velocityNow.body.velocity?.sprints?.[0];
+        const velocityCells = await tab.eval(`[...document.querySelectorAll('#velocityTable tbody tr:last-child td')].map(cell => cell.textContent.trim())`);
+        check(Array.isArray(velocityCells) && Number(velocityCells[1]) === Number(closedSprint?.committed) && Number(velocityCells[2]) === Number(closedSprint?.completed), 'the velocity table holds the closed sprint\'s planned and completed points', JSON.stringify(velocityCells));
+
+        await tab.viewport({ width: 375, height: 800, mobile: true });
+        await click(tab, '#tabBacklog');
+        await sleep(300);
+        check(await tab.eval(`document.documentElement.scrollWidth <= window.innerWidth`), 'at 375px the backlog does not scroll sideways');
+        check(await tab.eval(`document.getElementById('backlogPanel').scrollWidth <= document.getElementById('backlogPanel').clientWidth`), 'the backlog keeps its rows inside the panel');
+        await tab.viewport({ width: 1366, height: 900, mobile: false });
+
+        await click(tab, '#tabSettings');
+        await sleep(200);
+        await click(tab, '#settingsNavSoftware');
+        await sleep(200);
+        await tab.eval(`document.getElementById('useSprintsToggle').click()`);
+        await sleep(1800);
+        check(await tab.eval(`document.getElementById('tabBacklog').hidden === true`), 'turning sprint mode off hides the backlog tab');
+        await click(tab, '#tabBoard');
+        await sleep(300);
+        check(await tab.eval(`document.querySelectorAll('#kanbanBoard .kanban-card').length > 2`), 'the board shows every task again');
+        check(await tab.eval(`document.getElementById('boardSprintBar').hidden === true && document.getElementById('boardSprintEmpty').hidden === true`), 'the sprint bar and empty state are gone');
+
+        await click(tab, '#tabOverview');
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('sprintReports').hidden === true`), 'turning sprint mode off hides the reports');
+
+        // ---------- blockers (งานขวาง) ----------
+        console.log('Blockers');
+        const blockColumnId = Number(testingColumnId);
+        const blockA = await api(tab, `/api/projects/${softwareProject.id}/tasks`, { method: 'POST', body: JSON.stringify({ title: `งานขวาง A ${STAMP}`, kind: 'task', column_id: blockColumnId }) });
+        const blockB = await api(tab, `/api/projects/${softwareProject.id}/tasks`, { method: 'POST', body: JSON.stringify({ title: `งานขวาง B ${STAMP}`, kind: 'task', column_id: blockColumnId }) });
+        check(blockA.status === 201 && blockB.status === 201, 'two tasks were made for the blockers check');
+        const blockKeys = await api(tab, `/api/projects/${softwareProject.id}/tasks`);
+        const blockPrefix = blockKeys.body.project.key_prefix || '';
+        const blockAKey = `${blockPrefix}-${blockA.body.number}`;
+        const blockBKey = `${blockPrefix}-${blockB.body.number}`;
+
+        await tab.eval(`selectProject(${softwareProject.id})`);
+        await sleep(1500);
+        await tab.eval(`openEditTask(${blockA.body.id})`);
+        await sleep(500);
+        check(await tab.eval(`document.getElementById('taskBlocksSection').hidden === false`), 'the panel shows the blockers section');
+        await fill(tab, '#taskBlockRelation', 'waits');
+        await fill(tab, '#taskBlockInput', blockBKey);
+        await click(tab, '[data-act="addTaskBlock"]');
+        await sleep(1200);
+        check(await tab.eval(`document.querySelector('#taskBlocksList .dep-row .key')?.textContent`) === blockBKey, 'the blocker row appears');
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${blockA.body.id}"] .stuck')`), 'the waiting card shows the ติด badge');
+
+        await tab.eval(`openEditTask(${blockB.body.id})`);
+        await sleep(400);
+        await fill(tab, '#taskBlockRelation', 'waits');
+        await fill(tab, '#taskBlockInput', blockAKey);
+        await click(tab, '[data-act="addTaskBlock"]');
+        await sleep(800);
+        check(await tab.eval(`document.getElementById('taskBlockError').hidden === false && document.getElementById('taskBlockError').textContent.includes('ไม่มีวันเริ่ม')`), 'asking B to wait for A is refused');
+
+        const blockDoneColumnId = (await api(tab, `/api/projects/${softwareProject.id}/tasks`)).body.columns.find(column => column.grp === 'done').id;
+        await api(tab, `/api/projects/tasks/${blockB.body.id}`, { method: 'PUT', body: JSON.stringify({ column_id: Number(blockDoneColumnId) }) });
+        await tab.eval(`selectProject(${softwareProject.id})`);
+        await sleep(1500);
+        check(await tab.eval(`!document.querySelector('.kanban-card[data-id="${blockA.body.id}"] .stuck')`), 'the badge is gone once the blocker is done');
+
+        await tab.eval(`openEditTask(${blockA.body.id})`);
+        await sleep(400);
+        await click(tab, '#taskBlocksList [data-act="removeTaskBlock"]');
+        await sleep(1000);
+        check(await tab.eval(`document.querySelectorAll('#taskBlocksList .dep-row').length === 0`), 'the × removes the blocker row');
+
+        await key(tab, 'Escape');
+        await sleep(300);
+        await api(tab, `/api/projects/tasks/${blockA.body.id}`, { method: 'DELETE' });
+        await api(tab, `/api/projects/tasks/${blockB.body.id}`, { method: 'DELETE' });
+
+        // ---------- releases (เวอร์ชัน) ----------
+        console.log('Releases');
+        const relCreate = await api(tab, `/api/projects/${softwareProject.id}/releases`, { method: 'POST', body: JSON.stringify({ name: `v-e2e ${STAMP}` }) });
+        check(relCreate.status === 201, 'a release is created', JSON.stringify(relCreate.body));
+        const relId = relCreate.body.id;
+        const relDoneColumn = (await api(tab, `/api/projects/${softwareProject.id}/tasks`)).body.columns.find(column => column.grp === 'done').id;
+        const relTask = (title, kind, columnId) => api(tab, `/api/projects/${softwareProject.id}/tasks`, { method: 'POST', body: JSON.stringify({ title, kind, column_id: Number(columnId), release_id: relId }) });
+        const relStory = await relTask(`เรื่องในเวอร์ชัน ${STAMP}`, 'story', relDoneColumn);
+        const relBug = await relTask(`บั๊กในเวอร์ชัน ${STAMP}`, 'bug', relDoneColumn);
+        const relLeft = await relTask(`งานค้างในเวอร์ชัน ${STAMP}`, 'task', testingColumnId);
+        check([relStory, relBug, relLeft].every(res => res.status === 201), 'three tasks are linked to the release');
+
+        await tab.eval(`selectProject(${softwareProject.id})`);
+        await sleep(1500);
+        check(await tab.eval(`document.getElementById('tabReleases').hidden === false`), 'software projects show the releases tab');
+        await click(tab, '#tabReleases');
+        await sleep(300);
+        await tab.eval(`selectRelease(${relId})`);
+        await sleep(300);
+        check(await tab.eval(`document.querySelectorAll('#releaseDetail .child-row').length === 3`), 'the release lists its three tasks');
+        await click(tab, `#releaseDetail [data-act="openReleaseModal"]`);
+        await sleep(500);
+        check(await tab.eval(`document.getElementById('releaseModal').classList.contains('active')`), 'an unfinished task opens the release dialog');
+        await tab.eval(`document.querySelector('#releaseChoices input[value=""]').checked = true`);
+        await click(tab, '#releaseForm button[type="submit"]');
+        await sleep(2000);
+        const relHeadings = await tab.eval(`[...document.querySelectorAll('#releaseDetail .changelog h4')].map(h => h.textContent.trim()).join('|')`);
+        check(relHeadings === 'ของใหม่|แก้บั๊ก', 'the changelog groups the story and the bug', relHeadings);
+        check(await tab.eval(`[...document.querySelectorAll('#releaseDetail .changelog li')].some(li => li.textContent.includes('บั๊กในเวอร์ชัน ${STAMP}'))`), 'the bug title is in the changelog');
+        const relLeftAfter = (await api(tab, `/api/projects/${softwareProject.id}/tasks`)).body.tasks.find(task => task.id === relLeft.body.id);
+        check(relLeftAfter && relLeftAfter.release_id === null, 'the unfinished task is unlinked');
+        await click(tab, '#releaseDetail [data-act="copyChangelog"]');
+        await sleep(500);
+        check(await tab.eval(`[...document.querySelectorAll('.toast')].some(t => /คัดลอก/.test(t.textContent))`), 'the copy button answers with a toast');
+
+        await api(tab, `/api/projects/releases/${relId}`, { method: 'DELETE' });
+        for (const res of [relStory, relBug, relLeft]) await api(tab, `/api/projects/tasks/${res.body.id}`, { method: 'DELETE' });
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
+        // ---------- roadmap (แผนงาน) ----------
+        console.log('Roadmap');
+        const roadToday = await tab.eval(`document.documentElement.dataset.today`);
+        const roadDayMs = 86400000;
+        const roadYmd = ms => new Date(ms).toISOString().slice(0, 10);
+        const roadTodayMs = Date.parse(roadToday + 'T00:00:00Z');
+        const roadStart = roadYmd(roadTodayMs - 10 * roadDayMs);
+        const roadDue = roadYmd(roadTodayMs + 20 * roadDayMs);
+        const roadEpic = await api(tab, `/api/projects/${softwareProject.id}/tasks`, {
+            method: 'POST',
+            body: JSON.stringify({ title: `งานใหญ่แผนงาน ${STAMP}`, kind: 'epic', start_date: roadStart, due_date: roadDue })
+        });
+        check(roadEpic.status === 201, 'an epic with both dates is created', JSON.stringify(roadEpic.body));
+
+        await tab.eval(`selectProject(${softwareProject.id})`);
+        await sleep(1500);
+        check(await tab.eval(`document.getElementById('tabRoadmap').hidden === false`), 'software projects show the roadmap tab');
+        await click(tab, '#tabRoadmap');
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('roadmapPanel').hidden === false`), 'the roadmap tab opens its panel');
+        const roadBar = await tab.eval(`(() => {
+            const el = document.querySelector('.rm-bar[data-epic="${roadEpic.body.id}"]');
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width };
+        })()`);
+        check(!!roadBar, 'the roadmap draws a bar for the epic with dates');
+        check(await tab.eval(`!!document.querySelector('.rm-today')`), 'the roadmap marks today');
+
+        await tab.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: roadBar.x, y: roadBar.y, button: 'left', buttons: 1, clickCount: 1 });
+        await sleep(60);
+        for (const dx of [10, 20, 30, 40]) {
+            await tab.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: roadBar.x + dx, y: roadBar.y, button: 'left', buttons: 1 });
+            await sleep(30);
+        }
+        await tab.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: roadBar.x + 40, y: roadBar.y, button: 'left', buttons: 0, clickCount: 1 });
+        await sleep(2200);
+
+        const roadAfter = (await api(tab, `/api/projects/${softwareProject.id}/tasks`)).body.tasks
+            .find(task => Number(task.id) === Number(roadEpic.body.id));
+        const movedStart = Math.round((Date.parse(roadAfter.start_date + 'T00:00:00Z') - Date.parse(roadStart + 'T00:00:00Z')) / roadDayMs);
+        const movedDue = Math.round((Date.parse(roadAfter.due_date + 'T00:00:00Z') - Date.parse(roadDue + 'T00:00:00Z')) / roadDayMs);
+        check(movedStart > 0, 'dragging the bar forward moves start_date', String(movedStart));
+        check(movedStart === movedDue, 'both dates move by the same number of days', `${movedStart} vs ${movedDue}`);
+        check(await tab.eval(`document.getElementById('editTaskModal').classList.contains('active') === false`), 'a drag does not open the task panel');
+
+        await api(tab, `/api/projects/tasks/${roadEpic.body.id}`, { method: 'DELETE' });
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
+        // ---------- bug fields, components and links (REQ-S9, S10) ----------
+        console.log('Bugs, components, links');
+        const compRes = await api(tab, `/api/projects/${softwareProject.id}/components`, { method: 'POST', body: JSON.stringify({ name: `ส่วนเว็บ ${STAMP}` }) });
+        check(compRes.status === 201, 'a component is created', JSON.stringify(compRes.body));
+        const compId = compRes.body.id;
+        const dupComp = await api(tab, `/api/projects/${softwareProject.id}/components`, { method: 'POST', body: JSON.stringify({ name: `ส่วนเว็บ ${STAMP}` }) });
+        check(dupComp.status === 422, 'the same component name is refused');
+        const bugRes = await api(tab, `/api/projects/${softwareProject.id}/tasks`, {
+            method: 'POST',
+            body: JSON.stringify({ title: `บั๊กหน้าจอ ${STAMP}`, kind: 'bug', severity: 'critical', repro_steps: 'เปิดหน้าแล้วขาวจอ', column_id: Number(testingColumnId) })
+        });
+        check(bugRes.status === 201, 'a bug with a severity is created', JSON.stringify(bugRes.body));
+        const bugId = bugRes.body.id;
+        const plainRes = await api(tab, `/api/projects/${softwareProject.id}/tasks`, { method: 'POST', body: JSON.stringify({ title: `งานปกติ ${STAMP}`, kind: 'task', column_id: Number(testingColumnId) }) });
+        check(plainRes.status === 201, 'a plain task joins it');
+
+        await tab.eval(`selectProject(${softwareProject.id})`);
+        await sleep(1500);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"] .sev-critical')`), 'the bug card carries the critical badge');
+        check(await tab.eval(`document.querySelectorAll('.kanban-card .sev').length`) === 1, 'and no other card shows one');
+
+        await tab.eval(`openEditTask(${bugId})`);
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('taskBugSection').hidden === false`), 'the bug section opens for a bug');
+        check(await tab.eval(`document.getElementById('editTaskSeverity').value`) === 'critical', 'with the severity filled in');
+        check(await tab.eval(`document.getElementById('taskComponentsSection').hidden === false`), 'the components section shows too');
+        check(await tab.eval(`document.getElementById('taskLinksSection').hidden === false`), 'and the links section');
+
+        await fill(tab, '#taskLinkUrl', 'javascript:alert(1)');
+        await click(tab, '[data-act="addTaskLink"]');
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('taskLinkError').hidden === false && document.getElementById('taskLinkError').textContent.includes('http')`), 'a javascript: url is refused in place');
+        const goodUrl = 'https://example.test/pr/' + STAMP;
+        await fill(tab, '#taskLinkUrl', goodUrl);
+        await fill(tab, '#taskLinkLabel', 'PR');
+        await click(tab, '[data-act="addTaskLink"]');
+        await sleep(800);
+        check(await tab.eval(`document.querySelectorAll('#taskLinksList .link-row').length`) === 1, 'a good link is added at once');
+        check(await tab.eval(`document.querySelector('#taskLinksList .link-row a').href.startsWith(${JSON.stringify(goodUrl)})`), 'with the url as given');
+
+        await tab.eval(`document.getElementById('taskComponentPick').value = String(${compId})`);
+        await click(tab, '[data-act="addTaskComponent"]');
+        await sleep(200);
+        check(await tab.eval(`document.querySelectorAll('#taskComponentsList .comp-chip').length`) === 1, 'the component chip appears in the panel');
+        await click(tab, '#editTaskForm button[type="submit"]');
+        await sleep(1800);
+        const afterSave = (await api(tab, `/api/projects/${softwareProject.id}/tasks`)).body.tasks.find(t => t.id === bugId);
+        check(JSON.stringify((afterSave.component_ids || []).map(Number)) === JSON.stringify([compId]), 'saving the task stores the component');
+        await key(tab, 'Escape');
+        await sleep(300);
+
+        await fill(tab, '#taskFilterSeverity', 'critical');
+        await sleep(400);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"]')`), 'the severity filter keeps the critical bug');
+        check(await tab.eval(`!document.querySelector('.kanban-card[data-id="${plainRes.body.id}"]')`), 'and hides the plain task');
+        await fill(tab, '#taskFilterComponent', String(compId));
+        await sleep(400);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"]')`), 'the component filter keeps the task carrying it');
+        await fill(tab, '#taskFilterSeverity', '');
+        await fill(tab, '#taskFilterComponent', '');
+        await sleep(300);
+
+        await click(tab, '#tabSettings');
+        await sleep(300);
+        await click(tab, '#settingsNavSoftware');
+        await sleep(200);
+        await fill(tab, '#componentNameInput', `ส่วนจากหน้าต่าง ${STAMP}`);
+        await click(tab, '#componentAddForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`[...document.querySelectorAll('#componentsSettingsList .comp-chip')].some(c => c.textContent.includes('ส่วนจากหน้าต่าง ${STAMP}'))`), 'the settings form adds a component');
+        check(await tab.eval(`!!document.querySelector('#taskFilterComponent option')`), 'the filter fills with the components');
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
+        // a guest of the share link sees the badge and the chips but no bug details or links
+        const bugShare = await api(tab, `/api/projects/${softwareProject.id}/share`, { method: 'POST', body: JSON.stringify({ share_role: 'Editor' }) });
+        check(bugShare.status === 200, 'a share link of the software project exists', JSON.stringify(bugShare.body));
+        const bugCtx = await cdp.send('Target.createBrowserContext');
+        const bugTarget = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId: bugCtx.browserContextId });
+        const bugSession = (await cdp.send('Target.attachToTarget', { targetId: bugTarget.targetId, flatten: true })).sessionId;
+        await cdp.send('Page.enable', {}, bugSession);
+        await cdp.send('Runtime.enable', {}, bugSession);
+        const peek = new Tab(cdp, bugSession);
+        try {
+            await peek.goto(`${BASE}/project/shared/${bugShare.body.share_token}`);
+            await peek.settle();
+            await sleep(800);
+            check(await peek.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"] .sev-critical')`), 'a guest still sees the severity badge');
+            await peek.eval(`openEditTask(${bugId})`);
+            await sleep(400);
+            check(await peek.eval(`document.getElementById('taskBugSection').hidden === true`), 'the bug details section is hidden from a guest');
+            check(await peek.eval(`document.getElementById('taskLinksSection').hidden === true`), 'so are the external links');
+            check(await peek.eval(`document.getElementById('taskComponentsSection').hidden === true`), 'and the components, whose names stay inside the team');
+            const guestPut = await peek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/tasks/${bugId}', {
+                    method: 'PUT', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ severity: 'low' })
+                });
+                return res.status;
+            })()`);
+            check(guestPut === 403, 'the api refuses a guest\'s bug edit with 403');
+            const guestLink = await peek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/tasks/${bugId}/links', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ url: 'https://example.test/x' })
+                });
+                return res.status;
+            })()`);
+            check(guestLink === 403, 'and a guest\'s link');
+        } finally {
+            await cdp.send('Target.disposeBrowserContext', { browserContextId: bugCtx.browserContextId }).catch(() => {});
+        }
+
+        await api(tab, `/api/projects/components/${compId}`, { method: 'DELETE' });
+        for (const res of [bugRes, plainRes]) await api(tab, `/api/projects/tasks/${res.body.id}`, { method: 'DELETE' });
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
+        // ---------- marketing (การตลาด P2) ----------
+        console.log('Marketing');
+        const mktRes = await api(tab, '/api/projects', { method: 'POST', body: JSON.stringify({ name: `การตลาด ${STAMP}`, type: 'marketing' }) });
+        check(mktRes.status === 201, 'a marketing project is created', JSON.stringify(mktRes.body));
+        const mktId = mktRes.body.id;
+        made.projects.push(mktId);
+        await tab.goto(`${BASE}/projects?project=${mktId}`);
+        await tab.settle();
+        await sleep(1200);
+        check(await tab.eval(`document.getElementById('tabContent').hidden === false`), 'the content calendar tab shows for a marketing project');
+        check(await tab.eval(`document.getElementById('tabCampaigns').hidden === false`), 'so does the campaigns tab');
+        const mktBoard = await api(tab, `/api/projects/${mktId}/tasks`);
+        check(JSON.stringify((mktBoard.body.channels || []).map(c => c.name)) === JSON.stringify(['Facebook', 'Instagram', 'TikTok', 'LINE OA', 'YouTube', 'เว็บไซต์', 'อีเมล']), 'it gets the seven default channels in order');
+        const mktFb = mktBoard.body.channels[0];
+        const mktDone = mktBoard.body.columns.find(c => c.grp === 'done');
+
+        const mktPost = await api(tab, `/api/projects/${mktId}/tasks`, { method: 'POST', body: JSON.stringify({ title: `โพสต์ประกาศ ${STAMP}` }) });
+        check(mktPost.status === 201, 'a post is created');
+        const mktGate = await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'PUT', body: JSON.stringify({ column_id: Number(mktDone.id) }) });
+        check(mktGate.status === 422, 'an unapproved post cannot reach the last stage', JSON.stringify(mktGate.body));
+        const mktToday = await tab.eval(`document.documentElement.dataset.today`);
+        const mktSet = await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'PUT', body: JSON.stringify({ channel_ids: [Number(mktFb.id)], scheduled_at: `${mktToday} 09:30` }) });
+        check(mktSet.status === 200, 'channels and the schedule are set', JSON.stringify(mktSet.body));
+
+        await tab.eval(`selectProject(${mktId})`);
+        await sleep(1500);
+        await click(tab, '#tabContent');
+        await sleep(400);
+        check(await tab.eval(`document.querySelectorAll('#contentCalGrid .post-chip').length === 1`), 'the scheduled post appears on its day');
+        check(await tab.eval(`!!document.querySelector('#contentCalGrid .cal-cell.today .post-chip')`), 'on the today cell');
+        check(await tab.eval(`document.querySelector('#contentCalGrid .post-chip').textContent.includes('โพสต์ประกาศ')`), 'with its title');
+
+        await tab.eval(`openEditTask(${mktPost.body.id})`);
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('taskMarketingSection').hidden === false`), 'the marketing section opens in the panel');
+        check(await tab.eval(`document.getElementById('taskChannelsList').textContent.includes('Facebook')`), 'with the channel chip');
+        await click(tab, '[data-act="submitPostForApproval"]');
+        await sleep(2200);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${mktPost.body.id}"] .appr-pending')`), 'the pending badge lands on the card');
+        await click(tab, '[data-act="approvePostNow"]');
+        await sleep(2200);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${mktPost.body.id}"] .appr-approved')`), 'and the approved badge replaces it');
+        await key(tab, 'Escape');
+        await sleep(300);
+        const mktDoneOk = await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'PUT', body: JSON.stringify({ column_id: Number(mktDone.id) }) });
+        check(mktDoneOk.status === 200, 'an approved post reaches the last stage');
+
+        await click(tab, '#tabCampaigns');
+        await sleep(300);
+        await click(tab, '#btnAddCampaign');
+        await sleep(300);
+        await fill(tab, '#campaignName', `แคมเปญ ${STAMP}`);
+        await fill(tab, '#campaignBudget', '1000');
+        await fill(tab, '#campaignSpent', '250.5');
+        await fill(tab, '#campaignMetric', 'clicks');
+        await fill(tab, '#campaignClicks', '2');
+        await click(tab, '#campaignForm button[type="submit"]');
+        await sleep(1800);
+        check(await tab.eval(`document.querySelectorAll('.camp-card').length === 1`), 'the campaign card appears');
+        check(await tab.eval(`[...document.querySelectorAll('.camp-card b')].some(b => b.textContent.includes('125.25'))`), 'and computes 250.50 / 2 clicks = 125.25');
+        const mktCampId = (await api(tab, `/api/projects/${mktId}/tasks`)).body.campaigns?.[0]?.id;
+
+        const mktShare = await api(tab, `/api/projects/${mktId}/share`, { method: 'POST', body: JSON.stringify({ share_role: 'Editor' }) });
+        check(mktShare.status === 200, 'a share link of the marketing project exists');
+        const mktCtx = await cdp.send('Target.createBrowserContext');
+        const mktTarget = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId: mktCtx.browserContextId });
+        const mktSession = (await cdp.send('Target.attachToTarget', { targetId: mktTarget.targetId, flatten: true })).sessionId;
+        await cdp.send('Page.enable', {}, mktSession);
+        await cdp.send('Runtime.enable', {}, mktSession);
+        const mktPeek = new Tab(cdp, mktSession);
+        try {
+            await mktPeek.goto(`${BASE}/project/shared/${mktShare.body.share_token}`);
+            await mktPeek.settle();
+            await sleep(800);
+            check(await mktPeek.eval(`document.getElementById('tabContent').hidden === false && document.getElementById('tabCampaigns').hidden === true`), 'a guest sees the calendar but not the campaigns');
+            await mktPeek.eval(`openEditTask(${mktPost.body.id})`);
+            await sleep(400);
+            check(await mktPeek.eval(`document.getElementById('taskMarketingSection').hidden === false && document.getElementById('taskApprovalSection').hidden === true`), 'the post section opens without the approval flow');
+            check(await mktPeek.eval(`document.getElementById('editTaskCampaignGroup').hidden === true`), 'and without the campaign picker');
+            const mktDraft = await mktPeek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/${mktId}/tasks', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ title: 'โพสต์ร่างของแขก' })
+                });
+                return res.json();
+            })()`);
+            check(!!mktDraft.id, 'a guest of the edit link can create a post', JSON.stringify(mktDraft));
+            const guestDone = await mktPeek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/tasks/${mktDraft.id}', {
+                    method: 'PUT', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ column_id: ${mktDone.id} })
+                });
+                return res.status;
+            })()`);
+            check(guestDone === 422, 'the guest is stopped by the approval gate too', String(guestDone));
+            const guestCamp = await mktPeek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/campaigns/${mktCampId}', {
+                    method: 'PUT', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ name: 'x' })
+                });
+                return res.status;
+            })()`);
+            check(guestCamp === 404, 'a campaign looks missing to a guest', String(guestCamp));
+        } finally {
+            await cdp.send('Target.disposeBrowserContext', { browserContextId: mktCtx.browserContextId }).catch(() => {});
+        }
+
+        await api(tab, `/api/projects/campaigns/${mktCampId}`, { method: 'DELETE' });
+        await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'DELETE' });
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
+        // ---------- accounting (บัญชี P3) ----------
+        console.log('Accounting');
+        const finRes = await api(tab, '/api/projects', { method: 'POST', body: JSON.stringify({ name: `บัญชี ${STAMP}`, type: 'finance' }) });
+        check(finRes.status === 201, 'a finance project is created', JSON.stringify(finRes.body));
+        const finId = finRes.body.id;
+        made.projects.push(finId);
+        await tab.goto(`${BASE}/projects?project=${finId}`);
+        await tab.settle();
+        await sleep(1200);
+        check(await tab.eval(`document.getElementById('tabBudget').hidden === false && document.getElementById('tabExpenses').hidden === false`), 'the accounting tabs show for a finance project');
+        check(await tab.eval(`document.getElementById('tabDocs').hidden === false && document.getElementById('tabContacts').hidden === false`), 'all four of them');
+
+        await click(tab, '#tabContacts');
+        await sleep(300);
+        await click(tab, '#btnAddContact');
+        await sleep(300);
+        await fill(tab, '#contactNameInput', `ลูกค้า ${STAMP}`);
+        await fill(tab, '#contactTaxId', '1234567890123');
+        await click(tab, '#contactForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#contactList .fin-row').length === 1`), 'a contact is added through the dialog');
+
+        await click(tab, '#tabExpenses');
+        await sleep(300);
+        await click(tab, '#btnAddExpense');
+        await sleep(300);
+        await fill(tab, '#expenseTitleInput', `ค่าตกแต่ง ${STAMP}`);
+        await fill(tab, '#expenseAmount', '3500');
+        await click(tab, '#expenseForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#expenseList .fin-row').length === 1`), 'an expense draft is added');
+        await click(tab, '#expenseList [data-act="expenseSubmit"]');
+        await sleep(2200);
+        check(await tab.eval(`!!document.querySelector('#expenseList .appr-fin-pending')`), 'the pending badge shows after submit');
+        await click(tab, '#expenseList [data-act="expenseApprove"]');
+        await sleep(2200);
+        check(await tab.eval(`!!document.querySelector('#expenseList .appr-fin-approved')`), 'and the approved badge after approval');
+
+        await click(tab, '#tabDocs');
+        await sleep(300);
+        await click(tab, '#btnNewInvoice');
+        await sleep(300);
+        await fill(tab, '#docContact', String(1) === '0' ? '' : '');
+        const contactId = (await api(tab, `/api/projects/${finId}/finance`)).body.contacts[0].id;
+        await fill(tab, '#docContact', String(contactId));
+        await fill(tab, '#docItems input', 'ค่าตกแต่งร้าน');
+        const priceInputs = await tab.eval(`document.querySelectorAll('#docItems input').length`);
+        await fill(tab, '#docItems .doc-item-row input[placeholder="ราคา"]', '12000');
+        await click(tab, '#docForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#docList .doc-card').length === 1`), 'an invoice draft is created');
+        check(await tab.eval(`document.querySelector('#docList .doc-card').textContent.includes('(ร่าง)')`), 'a draft has no number yet');
+        await click(tab, '#docList [data-act="issueDoc"]');
+        await sleep(400);
+        check(await tab.eval(`!!document.querySelector('.df-dialog[open]')`), 'issuing asks first with the DayFlow dialog');
+        await click(tab, '.df-dialog[open] button[type="submit"]');
+        await sleep(2000);
+        check(await tab.eval(`document.querySelector('#docList .doc-card').textContent.includes('INV-')`), 'issuing assigns the run number');
+        check(await tab.eval(`document.querySelector('#docList .doc-totals').textContent.includes('12,000.00')`), 'and computes the totals');
+
+        await click(tab, '#docList [data-act="openPaymentModal"]');
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('paymentOutstanding').textContent.includes('12,840.00')`), 'the payment dialog shows the outstanding (12000 + VAT 840)');
+        await fill(tab, '#paymentAmount', '5000');
+        await click(tab, '#paymentForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelector('#docList .doc-card .appr-doc-partial')`) !== null, 'partial payment marks the document');
+        check(await tab.eval(`document.querySelector('#docList .doc-payments').textContent.includes('5,000.00')`), 'with the payment listed');
+        const finCtx = await cdp.send('Target.createBrowserContext');
+        const finTarget = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId: finCtx.browserContextId });
+        const finSession = (await cdp.send('Target.attachToTarget', { targetId: finTarget.targetId, flatten: true })).sessionId;
+        await cdp.send('Page.enable', {}, finSession);
+        await cdp.send('Runtime.enable', {}, finSession);
+        const finPeek = new Tab(cdp, finSession);
+        try {
+            const finShare = await api(tab, `/api/projects/${finId}/share`, { method: 'POST', body: JSON.stringify({ share_role: 'Editor' }) });
+            await finPeek.goto(`${BASE}/project/shared/${finShare.body.share_token}`);
+            await finPeek.settle();
+            await sleep(800);
+            check(await finPeek.eval(`document.getElementById('tabBudget').hidden === true`), 'a guest sees no accounting tabs by default (REQ-P11)');
+            const guestFin = await finPeek.eval(`fetch(BASE_URL + '/api/projects/${finId}/finance', {credentials: 'same-origin'}).then(r => r.status)`);
+            check(guestFin === 404, 'and the finance api says so too');
+            await api(tab, `/api/projects/${finId}/issuer`, { method: 'PUT', body: JSON.stringify({ share_show_money: 1 }) });
+            await finPeek.goto(`${BASE}/project/shared/${finShare.body.share_token}`);
+            await finPeek.settle();
+            await sleep(800);
+            check(await finPeek.eval(`document.getElementById('tabBudget').hidden === false`), 'after the owner opts in the tabs appear');
+            check(await finPeek.eval(`!document.getElementById('btnAddExpense') || document.getElementById('btnAddExpense').hidden`), 'but every button stays hidden');
+        } finally {
+            await cdp.send('Target.disposeBrowserContext', { browserContextId: finCtx.browserContextId }).catch(() => {});
+        }
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
+        await tab.goto(`${BASE}/projects?project=${newProject.id}`);
+        await tab.settle();
+        await sleep(1200);
+        await click(tab, '#tabOverview');
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('sprintReports').hidden === true`), 'a general project\'s overview has no reports');
+        check(await tab.eval(`document.getElementById('tabRoadmap').hidden === true`), 'a general project has no roadmap tab');
+
+        await tab.viewport({ width: 360, height: 800, mobile: true });
+        await tab.goto(BASE + '/projects');
+        await tab.settle();
+        await sleep(800);
+        check(await tab.eval(`document.documentElement.scrollWidth <= window.innerWidth`), 'at 360px the projects page does not scroll sideways');
+        check(await tab.eval(`document.getElementById('kanbanBoard').scrollWidth > document.getElementById('kanbanBoard').clientWidth`), 'the board scrolls its columns inside itself');
+        await click(tab, '#tabSettings');
+        await sleep(300);
+        check(await tab.eval(`document.documentElement.scrollWidth <= window.innerWidth`), 'at 360px the settings panel does not scroll sideways');
+        check(await tab.eval(`document.getElementById('settingsPanel').scrollWidth <= document.getElementById('settingsPanel').clientWidth`), 'the settings panel keeps its content inside itself');
+
+        // แผงรายละเอียดงาน (P0b): เปิดตรงจาก ?task= และปุ่มบันทึกต้องอยู่ในจอ ไม่หลุดใต้ขอบล่าง
+        const panelTaskId = await tab.eval(`fetch(BASE_URL + '/api/projects/${softwareProject?.id}/tasks').then(r => r.json()).then(d => (d.tasks || [])[0]?.id || 0)`);
+        await tab.goto(`${BASE}/projects?project=${softwareProject?.id}&task=${panelTaskId}`);
+        await tab.settle();
+        await sleep(800);
+        check(await tab.eval(`document.getElementById('editTaskModal').classList.contains('active')`), 'a ?task= link opens the task panel');
+        check(await tab.eval(`document.querySelector('#editTaskModal .modal-footer').getBoundingClientRect().bottom <= window.innerHeight`), 'at 360px the save button of the panel is on screen');
+        await key(tab, 'Escape');
+        await sleep(300);
+        check(await tab.eval(`!new URL(location.href).searchParams.has('task')`), 'closing the panel takes ?task= out of the address');
+        await tab.viewport({ width: 1366, height: 900, mobile: false });
 
         // ---------- outside the app ----------
         console.log('Outside the app');

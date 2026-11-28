@@ -1,11 +1,31 @@
 /* =====================================================
    projects.css — projects
 
-   The projects are ruled rows; the open one is a board of four columns. A task's
-   priority is a word and a left edge, a status segment is a word and a pattern
-   of weight; colour is a help, never the only sign. Progress is sized by --v and
-   the status bar by --w, set from the script.
+   The projects are ruled rows; the open one is a board whose columns come from
+   the project's type. A task's priority is a word and a left edge, a status
+   segment is a word and a pattern of weight; colour is a help, never the only
+   sign. Progress is sized by --v and the column bar by --w, set from the script.
 ===================================================== */
+
+/* The pastel of each project type: the theme's own colours, nothing new. */
+[data-ptype="general"]   { --type: var(--sky);   --type-2: var(--sky-2); }
+[data-ptype="software"]  { --type: var(--lilac); --type-2: var(--lilac-2); }
+[data-ptype="marketing"] { --type: var(--peach); --type-2: var(--peach-2); }
+[data-ptype="finance"]   { --type: var(--mint);  --type-2: var(--mint-2); }
+
+/* The coloured ear of a type: on a list row, the board head and a pick card. */
+.type-ear {
+    display: inline-block;
+    padding: 1px 10px 2px;
+    border: 1.5px solid var(--edge);
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    background: var(--type);
+    color: var(--ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
 
 .proj-filters {
     display: flex;
@@ -38,9 +58,9 @@
     gap: var(--space-3);
     width: 100%;
     min-height: 56px;
-    padding: 8px var(--space-3);
+    padding: 8px var(--space-3) 8px var(--space-2);
     border: 0;
-    border-left: 3px solid transparent;
+    border-left: 6px solid var(--type-2, var(--rule));
     border-bottom: 1px solid var(--rule);
     background: none;
     color: var(--ink);
@@ -59,7 +79,6 @@
 }
 
 .proj-row[aria-pressed="true"] {
-    border-left-color: var(--day);
     background: var(--paper-sunk);
 }
 
@@ -82,6 +101,12 @@
     color: var(--pencil);
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.proj-row-type {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--pencil);
 }
 
 .proj-row-status,
@@ -138,6 +163,194 @@
 }
 
 /* ---------------------------------------------------------------
+   The type picker (create a project, step 1)
+--------------------------------------------------------------- */
+.step-label {
+    margin: 0 0 var(--space-3);
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.step-label .btn-link {
+    padding: 0;
+    font-size: inherit;
+}
+
+.type-pick {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-4);
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.type-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: 22px;
+    cursor: pointer;
+}
+
+.type-card .type-ear {
+    position: absolute;
+    top: 0;
+    left: 14px;
+}
+
+.type-card .sheet {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1.5px solid var(--rule-strong);
+    border-top: 4px solid var(--type-2);
+    border-radius: 4px var(--r-card) var(--r-card) var(--r-card);
+    background: var(--paper);
+}
+
+.type-card input {
+    position: absolute;
+    opacity: 0;
+}
+
+.type-card input:checked ~ .sheet {
+    border-color: var(--edge);
+    box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+
+.type-card input:checked ~ .type-ear::after {
+    content: " ✓";
+}
+
+.type-card input:focus-visible ~ .sheet {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+.type-card h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.type-card p {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.type-card .defaults {
+    font-size: 0.75rem;
+    color: var(--pencil);
+}
+
+.type-card .defaults b {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+/* The look of each type, drawn with CSS: a board, a backlog, a calendar, a ledger. */
+.thumb {
+    height: 76px;
+    padding: 6px;
+    border-radius: 6px;
+    background: var(--paper-sunk);
+    display: grid;
+    gap: 3px;
+    overflow: hidden;
+}
+
+.thumb i {
+    display: block;
+    border-radius: 2px;
+    background: var(--type-2);
+}
+
+.thumb.t-board {
+    grid-template-columns: repeat(4, 1fr);
+    align-items: start;
+}
+
+.thumb.t-board span {
+    display: grid;
+    gap: 3px;
+}
+
+.thumb.t-board i {
+    height: 9px;
+}
+
+.thumb.t-backlog {
+    grid-template-rows: repeat(5, 1fr);
+}
+
+.thumb.t-backlog span {
+    display: grid;
+    grid-template-columns: 22px 1fr 10px;
+    gap: 4px;
+    align-items: center;
+    font: 600 7px/1 var(--font-mono);
+    color: var(--pencil);
+}
+
+.thumb.t-backlog i {
+    height: 5px;
+    background: var(--rule-strong);
+    opacity: 0.5;
+}
+
+.thumb.t-backlog i + i {
+    background: var(--type-2);
+    opacity: 1;
+}
+
+.thumb.t-cal {
+    grid-template-columns: repeat(7, 1fr);
+    grid-auto-rows: 1fr;
+}
+
+.thumb.t-cal i {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+}
+
+.thumb.t-cal i.on {
+    background: var(--type-2);
+    border-color: var(--type-2);
+}
+
+.thumb.t-ledger {
+    grid-template-rows: repeat(5, 1fr);
+}
+
+.thumb.t-ledger span {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--rule);
+    font: 7px/1 var(--font-num);
+    color: var(--pencil);
+}
+
+.thumb.t-ledger span::before {
+    content: "";
+    width: 40%;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--rule-strong);
+    opacity: 0.5;
+}
+
+.thumb.t-ledger span:last-child {
+    border-bottom: 1.5px solid var(--edge);
+    color: var(--ink);
+    font-weight: 600;
+}
+
+/* ---------------------------------------------------------------
    The board
 --------------------------------------------------------------- */
 .proj-board-label {
@@ -151,33 +364,107 @@
     gap: var(--space-2);
 }
 
+.proj-head {
+    position: relative;
+    margin-bottom: var(--space-2);
+    padding-top: 24px;
+}
+
+.proj-head .type-ear {
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+.proj-head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-top: var(--space-2);
+    border-top: 4px solid var(--type-2, var(--rule-strong));
+}
+
+.proj-head-title {
+    margin: 0;
+    font-size: 1.5rem;
+    overflow-wrap: anywhere;
+}
+
+.proj-head .me {
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.proj-head .me b {
+    color: var(--ink);
+}
+
 .kanban-board {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-5);
-    padding-top: var(--space-4);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(190px, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-4) 0 var(--space-3);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
 }
 
 .kanban-column {
     min-width: 0;
+    scroll-snap-align: start;
 }
 
 .kanban-column-header {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--rule-strong);
+    align-items: center;
+    gap: var(--space-2);
+    padding-bottom: var(--space-2);
+    border-bottom: 3px solid var(--g, var(--rule-strong));
 }
 
 .kanban-column-title {
-    font-size: 1rem;
+    flex: 1;
+    min-width: 0;
+    font-size: 0.9375rem;
     font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .kanban-column-count {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     color: var(--pencil);
+    font-variant-numeric: tabular-nums;
+}
+
+.grp {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.75rem;
+    color: var(--pencil);
+    white-space: nowrap;
+}
+
+.grp::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--g);
+}
+
+[data-g="todo"] {
+    --g: var(--rule-strong);
+}
+
+[data-g="doing"] {
+    --g: var(--caution);
+}
+
+[data-g="done"] {
+    --g: var(--ledger-green);
 }
 
 .kanban-cards-list {
@@ -306,7 +593,8 @@
     line-height: 1.7;
 }
 
-.proj-widgets .alert {
+.proj-widgets .alert,
+.ov-grid .alert {
     margin-top: var(--space-3);
 }
 
@@ -328,23 +616,18 @@
     width: var(--w, 0%);
 }
 
-.seg[data-status="to-do"],
-.proj-legend li[data-status="to-do"] .key {
+.seg[data-g="todo"],
+.proj-legend li[data-g="todo"] .key {
     background: var(--rule-strong);
 }
 
-.seg[data-status="in-progress"],
-.proj-legend li[data-status="in-progress"] .key {
+.seg[data-g="doing"],
+.proj-legend li[data-g="doing"] .key {
     background: var(--caution);
 }
 
-.seg[data-status="review"],
-.proj-legend li[data-status="review"] .key {
-    background: var(--ink);
-}
-
-.seg[data-status="done"],
-.proj-legend li[data-status="done"] .key {
+.seg[data-g="done"],
+.proj-legend li[data-g="done"] .key {
     background: var(--ledger-green);
 }
 
@@ -473,6 +756,75 @@
     max-width: 600px;
 }
 
+/* รายละเอียดงานเป็นแผงชิดขวาเต็มความสูง (mockup P0b แบบ A) บอร์ด/รายการยังเห็นอยู่ทางซ้าย */
+.task-panel {
+    justify-content: flex-end;
+    align-items: stretch;
+    padding: 0;
+}
+
+.task-panel .modal-task {
+    max-width: 480px;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    border-left: 1.5px solid var(--edge);
+}
+
+.task-panel .modal-header {
+    gap: var(--space-2);
+}
+
+/* form ครอบทั้งเนื้อหาและปุ่ม: ต้องเป็น flex ไม่งั้น .modal-body ไม่เลื่อนและปุ่มบันทึกหลุดใต้จอ */
+.task-panel .modal-task > form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.task-panel .modal-title {
+    flex: 1;
+}
+
+.task-history {
+    margin-top: var(--space-5);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--rule-strong);
+}
+
+.task-history h3 {
+    margin: 0 0 var(--space-2);
+    font-size: 0.9375rem;
+}
+
+.task-history-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+}
+
+.task-history-list li {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.task-history-list time {
+    margin-right: var(--space-2);
+    color: var(--pencil);
+    font-family: var(--font-num);
+}
+
+@media (max-width: 576px) {
+    /* มือถือ: เต็มจอ อยู่เหนือแถบแท็บล่าง (z-index ของ .modal-backdrop สูงกว่า) */
+    .task-panel .modal-task {
+        max-width: none;
+        border-left: 0;
+    }
+}
+
 .modal-checklist-container {
     padding-top: var(--space-3);
     border-top: 1px solid var(--rule-strong);
@@ -562,12 +914,6 @@
     margin-top: var(--space-5);
 }
 
-@media (max-width: 1023px) {
-    .kanban-board {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
 @media (max-width: 767px) {
     .proj-row {
         grid-template-columns: minmax(0, 1fr) auto;
@@ -587,10 +933,2474 @@
     }
 
     .kanban-board {
-        grid-template-columns: minmax(0, 1fr);
+        grid-auto-columns: 82%;
+    }
+
+    .kanban-quick-add-btn,
+    .proj-board-actions .btn,
+    .modal-footer .btn {
+        min-height: 44px;
     }
 
     .proj-search {
         max-width: none;
+    }
+}
+
+@media (max-width: 720px) {
+    .type-pick {
+        grid-template-columns: 1fr;
+    }
+
+    .type-card .sheet {
+        grid-template-columns: 88px minmax(0, 1fr);
+    }
+}
+
+/* ขั้นเลือกประเภทต้องกว้างพอให้การ์ด 2×2 อ่านได้ (mockup 760px) ส่วนขั้นกรอกชื่อใช้ความกว้างฟอร์มปกติ
+   ใช้ :has แทน .modal-wide เพราะใน components.css กฎ .modal มาทีหลังและทับ .modal-wide อยู่ */
+#createProjectModal .modal:has(#createProjectStep1:not([hidden])) {
+    max-width: 760px;
+}
+
+/* ---------------------------------------------------------------
+   The settings tab: sub-navigation, team, columns and type
+--------------------------------------------------------------- */
+.proj-subnav {
+    margin: var(--space-4) 0 var(--space-5);
+    padding: 0;
+}
+
+/* The sub-navigation is buttons here, not links: reset the button's own frame. */
+.proj-subnav .subnav-link {
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.proj-subnav .subnav-link[aria-current="page"] {
+    border-bottom-color: var(--place-2);
+    color: var(--ink);
+    font-weight: 600;
+}
+
+/* Team */
+.member {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) minmax(130px, auto) auto;
+    gap: var(--space-3);
+    align-items: center;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.avatar {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1.5px solid var(--rule-strong);
+    border-radius: 50%;
+    background: var(--paper-sunk);
+    font-weight: 600;
+}
+
+.member-name {
+    min-width: 0;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.member .sub {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--pencil);
+}
+
+.member .form-control {
+    max-width: 12rem;
+}
+
+.role-fixed {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.proj-invite {
+    margin-top: var(--space-5);
+}
+
+.perm-wrap {
+    overflow-x: auto;
+}
+
+.perm {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+
+.perm th,
+.perm td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--rule);
+    text-align: center;
+}
+
+.perm th:first-child,
+.perm td:first-child {
+    text-align: left;
+}
+
+.perm thead th {
+    font-weight: 600;
+    vertical-align: bottom;
+    white-space: nowrap;
+}
+
+/* The caller's own column is underlined, not just coloured. */
+.perm th.mine {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.perm .y {
+    font-weight: 700;
+    color: var(--ledger-green);
+}
+
+.perm .n {
+    color: var(--pencil);
+}
+
+/* Columns, variant A: one list per group */
+.col-group {
+    margin-top: var(--space-5);
+}
+
+.col-group h3 {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-2);
+    font-size: 1rem;
+}
+
+.col-group h3 small {
+    font-weight: 400;
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.col-line {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 26rem) 72px auto;
+    justify-content: start;
+    gap: var(--space-3);
+    align-items: center;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.col-line .n {
+    font-family: var(--font-num);
+    font-size: 0.8125rem;
+    text-align: right;
+    color: var(--pencil);
+}
+
+.col-line .why {
+    grid-column: 2 / -1;
+    margin: -4px 0 0;
+    font-size: 0.75rem;
+    color: var(--pencil);
+}
+
+.col-add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.col-add-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.col-add-form .form-control {
+    max-width: 20rem;
+}
+
+/* Type */
+.type-now {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+}
+
+.type-now .type-ear {
+    border-bottom: 1.5px solid var(--edge);
+    border-radius: 8px;
+}
+
+.proj-type-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+@media (max-width: 720px) {
+    .member {
+        grid-template-columns: 36px minmax(0, 1fr);
+    }
+
+    .member > select,
+    .member > .role-fixed,
+    .member > .btn {
+        grid-column: 2;
+        justify-self: start;
+    }
+
+    .col-line {
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+    }
+
+    /* A field line: the kind and its options drop under the name */
+    .field-line .field-type {
+        grid-column: 2;
+    }
+
+    .col-line .n {
+        display: none;
+    }
+
+    .col-line .why {
+        grid-column: 2 / -1;
+    }
+
+    .col-line .btn,
+    .col-add .btn,
+    .proj-invite .btn,
+    .proj-type-buttons .btn,
+    .member > .btn,
+    .member > select {
+        min-height: 44px;
+    }
+}
+
+/* ---------------------------------------------------------------
+   ความเห็นในแผงรายละเอียดงาน และตัวเลือก @กล่าวถึง (P0b)
+--------------------------------------------------------------- */
+.task-comments {
+    margin-top: var(--space-5);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--rule-strong);
+}
+
+.task-comments h3 {
+    margin: 0 0 var(--space-2);
+    font-size: 0.9375rem;
+}
+
+.task-comments h3 small {
+    margin-left: var(--space-1);
+    font-weight: 400;
+    color: var(--pencil);
+}
+
+.comment {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+
+.comment .avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 0.8125rem;
+}
+
+.comment-who {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    align-items: baseline;
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.comment-who time {
+    font-weight: 400;
+    color: var(--pencil);
+}
+
+.comment-who .btn-link {
+    margin-left: auto;
+    min-height: 0;
+    padding: 0;
+    font-weight: 400;
+}
+
+.comment p {
+    margin: 2px 0 0;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.mention {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--sky);
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.comment-composer {
+    position: relative;
+    display: grid;
+    gap: var(--space-2);
+}
+
+.comment-composer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+}
+
+.comment-composer-actions .proj-note {
+    margin: 0;
+}
+
+.mention-pop {
+    position: absolute;
+    left: var(--space-3);
+    bottom: 100%;
+    z-index: 5;
+    width: min(260px, 100%);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-control);
+    background: var(--paper);
+    box-shadow: var(--lift-2);
+}
+
+.mention-pop [role="option"] {
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.mention-pop [role="option"][aria-selected="true"] {
+    background: var(--paper-sunk);
+    font-weight: 600;
+}
+
+/* ---------------------------------------------------------------
+   ไฟล์แนบในแผงรายละเอียดงาน (P0b)
+--------------------------------------------------------------- */
+.task-files {
+    margin-top: var(--space-5);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--rule-strong);
+}
+
+.task-files h3 {
+    margin: 0 0 var(--space-2);
+    font-size: 0.9375rem;
+}
+
+.task-files h3 small {
+    margin-left: var(--space-1);
+    font-weight: 400;
+    color: var(--pencil);
+}
+
+.task-files .file-row {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.875rem;
+}
+
+.file-ico {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    background: var(--paper-sunk);
+    color: var(--pencil);
+    font: 600 0.625rem var(--font-mono);
+}
+
+.file-main a {
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+
+.file-sub {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--pencil);
+}
+
+.task-file-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.task-file-actions label.btn:focus-within {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+.task-file-picker {
+    margin-top: var(--space-2);
+    border: 1.5px solid var(--rule-strong);
+    border-radius: var(--r-control);
+    max-height: 260px;
+    overflow: auto;
+}
+
+.task-file-picker-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.8125rem;
+}
+
+.picker-row {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    background: none;
+    color: var(--ink);
+    text-align: left;
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.picker-row:hover,
+.picker-row:focus-visible {
+    background: var(--paper-sunk);
+}
+
+.task-files > .proj-note {
+    margin-top: var(--space-2);
+}
+
+/* ---------------------------------------------------------------
+   แถบตัวกรองที่ใช้ร่วมทุกมุมมอง
+--------------------------------------------------------------- */
+.view-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    margin: var(--space-3) 0;
+}
+
+.view-filters select.form-control,
+.view-filters input.form-control {
+    width: auto;
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.view-filters input.form-control.grow {
+    flex: 1 1 220px;
+}
+
+/* The custom-field filters sit in the same row as the fixed ones */
+.view-field-filters {
+    display: contents;
+}
+
+.view-filter-state {
+    font-size: .75rem;
+    color: var(--pencil);
+}
+
+
+/* ---------------------------------------------------------------
+   มุมมองรายการ
+--------------------------------------------------------------- */
+/* The list, calendar and overview sit a little below the index tabs */
+.proj-view {
+    padding-top: var(--space-3);
+}
+
+.task-list-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+
+.task-list-head .form-control {
+    width: auto;
+}
+
+.task-table-wrap {
+    overflow-x: auto;
+}
+
+.task-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .875rem;
+}
+
+.task-table th {
+    text-align: left;
+    font-weight: 600;
+    font-size: .8125rem;
+    color: var(--pencil);
+    padding: 6px 8px;
+    border-bottom: 1.5px solid var(--rule-strong);
+    white-space: nowrap;
+}
+
+.task-table .th-sort {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+.task-table .th-sort:focus-visible,
+.task-open:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+.task-table th[aria-sort="ascending"] .th-sort::after {
+    content: " ↑";
+}
+
+.task-table th[aria-sort="descending"] .th-sort::after {
+    content: " ↓";
+}
+
+.task-table td {
+    padding: 8px;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+}
+
+.task-table tr.grp-row > th {
+    padding-top: var(--space-4);
+    font-weight: 600;
+    text-align: left;
+    border-bottom: 3px solid var(--g);
+}
+
+.task-table .grp-n {
+    color: var(--pencil);
+    font-weight: 400;
+}
+
+.task-table tr.row:hover td {
+    background: var(--paper-sunk);
+    cursor: pointer;
+}
+
+.task-open {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: var(--ink);
+    text-align: inherit;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.task-open:hover {
+    text-decoration: underline;
+}
+
+.task-table .c-due {
+    white-space: nowrap;
+}
+
+.task-table .over {
+    color: var(--stamp-red);
+    font-weight: 600;
+}
+
+.task-table .c-col {
+    white-space: nowrap;
+}
+
+.task-table .c-title .tag {
+    margin-left: 6px;
+}
+
+.gdot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--g);
+    margin-right: 6px;
+}
+
+/* ---------------------------------------------------------------
+   ปฏิทิน
+--------------------------------------------------------------- */
+.cal-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: var(--space-4);
+}
+
+.cal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-2);
+}
+
+.cal-head h3 {
+    margin: 0;
+    font-size: 1.0625rem;
+}
+
+.cal-nav {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.cal-nav button:focus-visible,
+.cal-chip:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-top: 1px solid var(--rule);
+    border-left: 1px solid var(--rule);
+}
+
+.cal-grid .dow {
+    padding: 4px 6px;
+    font-size: .75rem;
+    color: var(--pencil);
+    border-right: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+}
+
+.cal-cell {
+    min-height: 96px;
+    padding: 4px;
+    border-right: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+}
+
+.cal-cell .d {
+    font-size: .75rem;
+    font-family: var(--font-num);
+    color: var(--pencil);
+}
+
+.cal-cell.other .d {
+    opacity: .45;
+}
+
+.cal-cell.today {
+    background: var(--butter);
+}
+
+/* --butter is dark in the dark theme, so the day takes the theme's ink, not a fixed dark one */
+.cal-cell.today .d {
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.cal-chip {
+    display: block;
+    width: 100%;
+    margin-top: 3px;
+    padding: 2px 6px;
+    border: 0;
+    border-left: 3px solid var(--g);
+    border-radius: 3px;
+    background: var(--paper-sunk);
+    font: inherit;
+    font-size: .75rem;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.cal-chip.done {
+    text-decoration: line-through;
+    color: var(--pencil);
+}
+
+.unscheduled {
+    border-left: 1.5px dashed var(--rule-strong);
+    padding-left: var(--space-3);
+}
+
+.unscheduled h4 {
+    margin: 0 0 var(--space-2);
+    font-size: .875rem;
+}
+
+.agenda {
+    display: none;
+}
+
+/* ---------------------------------------------------------------
+   แท็บภาพรวม
+--------------------------------------------------------------- */
+.ov-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
+.ov-grid > .sec {
+    margin-top: 0;
+}
+
+/* ---------------------------------------------------------------
+   กราฟในแท็บภาพรวม (burndown / velocity)
+--------------------------------------------------------------- */
+.rep-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+}
+
+.chart-card {
+    min-width: 0;
+    padding: var(--space-4);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-card);
+    background: var(--paper);
+}
+
+.chart-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+}
+
+.chart-card h3 {
+    margin: 0;
+    font-size: 0.9375rem;
+}
+
+.chart-card .sub {
+    margin: 2px 0 var(--space-3);
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.chart-pick {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: 0.75rem;
+    color: var(--pencil);
+}
+
+.chart-pick select.form-control {
+    width: auto;
+    max-width: 12rem;
+}
+
+.chart {
+    display: block;
+    width: 100%;
+    height: auto;
+    font: 11px var(--font-num);
+}
+
+.chart .grid line {
+    stroke: var(--rule);
+}
+
+.chart .axis text {
+    fill: var(--pencil);
+}
+
+.chart .ideal {
+    stroke: var(--rule-strong);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 4;
+    fill: none;
+}
+
+.chart .actual {
+    stroke: var(--place-2);
+    stroke-width: 2.5;
+    fill: none;
+}
+
+.chart .dot {
+    fill: var(--place-2);
+}
+
+.chart .today line {
+    stroke: var(--ink);
+    stroke-dasharray: 2 3;
+}
+
+.chart .today text,
+.chart .lbl {
+    fill: var(--ink);
+    font-weight: 600;
+}
+
+.chart .bar-plan {
+    fill: var(--paper-sunk);
+    stroke: var(--rule-strong);
+}
+
+.chart .bar-done {
+    fill: var(--ledger-green);
+}
+
+.chart .avg {
+    stroke: var(--ink);
+    stroke-dasharray: 5 4;
+}
+
+.chart-card .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+    font-size: 0.75rem;
+    color: var(--pencil);
+}
+
+.chart-card .legend i {
+    display: inline-block;
+    width: 14px;
+    height: 3px;
+    margin-right: 4px;
+    vertical-align: middle;
+}
+
+.chart-card .legend .sw-actual {
+    background: var(--place-2);
+}
+
+.chart-card .legend .sw-ideal {
+    background: var(--rule-strong);
+}
+
+.chart-card .legend .sw-plan {
+    height: 10px;
+    border: 1px solid var(--rule-strong);
+    background: var(--paper-sunk);
+}
+
+.chart-card .legend .sw-done {
+    background: var(--ledger-green);
+}
+
+.chart-card .legend .sw-avg {
+    background: var(--ink);
+}
+
+.chart-card details {
+    margin-top: var(--space-3);
+}
+
+.chart-card summary {
+    cursor: pointer;
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.chart-card .data-table {
+    width: 100%;
+    margin-top: var(--space-2);
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+
+.chart-card .data-table th,
+.chart-card .data-table td {
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--rule);
+    text-align: right;
+    font-family: var(--font-num);
+    overflow-wrap: anywhere;
+}
+
+.chart-card .data-table th:first-child,
+.chart-card .data-table td:first-child {
+    text-align: left;
+    font-family: inherit;
+}
+
+/* ---------------------------------------------------------------
+   มือถือ
+--------------------------------------------------------------- */
+@media (max-width: 720px) {
+    .cal-wrap {
+        grid-template-columns: 1fr;
+    }
+
+    .cal-grid-wrap {
+        display: none;
+    }
+
+    .agenda {
+        display: block;
+    }
+
+    .agenda h4 {
+        margin: var(--space-3) 0 var(--space-1);
+        font-size: .8125rem;
+        color: var(--pencil);
+    }
+
+    .unscheduled {
+        border-left: 0;
+        padding-left: 0;
+        border-top: 1.5px dashed var(--rule-strong);
+        padding-top: var(--space-3);
+    }
+
+    .task-table thead {
+        display: none;
+    }
+
+    .task-table,
+    .task-table tbody,
+    .task-table tr,
+    .task-table td {
+        display: block;
+    }
+
+    .task-table tr.row {
+        padding: var(--space-2) 0;
+        border-bottom: 1px solid var(--rule);
+    }
+
+    .task-table tr.row td {
+        display: inline-block;
+        border: 0;
+        padding: 0 var(--space-3) 0 0;
+        font-size: .8125rem;
+        color: var(--pencil);
+    }
+
+    .task-table tr.row td.c-title {
+        display: block;
+        padding-bottom: 2px;
+        font-size: .9375rem;
+        color: var(--ink);
+    }
+
+    .task-table tr.row td.c-col,
+    .task-table tr.row td.c-field {
+        display: none;
+    }
+
+    /* เลยกำหนดต้องแดงบนมือถือด้วย (กฎสีเทาข้างบนหนักกว่า .over) */
+    .task-table tr.row td.over {
+        color: var(--stamp-red);
+    }
+
+    .ov-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .rep-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ---------------------------------------------------------------
+   Custom fields: the settings lines and the cells in the list
+--------------------------------------------------------------- */
+.col-line.field-line {
+    grid-template-columns: 28px minmax(0, 18rem) minmax(0, 16rem) auto;
+}
+
+.field-type {
+    font-size: .8125rem;
+    color: var(--pencil);
+}
+
+.field-actions {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.task-table .c-field {
+    white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+    .col-line.field-line {
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+    }
+
+    .field-line .field-actions {
+        grid-column: 2 / -1;
+    }
+}
+
+/* ---------------------------------------------------------------
+   งานชนิดซอฟต์แวร์: ไอคอนชนิดงาน เลขงาน แต้ม งานใหญ่ และงานย่อย
+--------------------------------------------------------------- */
+.ticon {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    flex: none;
+    vertical-align: -3px;
+}
+
+.ticon svg {
+    width: 16px;
+    height: 16px;
+}
+
+.ticon[data-type="epic"] {
+    color: var(--place-2);
+}
+
+.ticon[data-type="story"] {
+    color: var(--ledger-green);
+}
+
+.ticon[data-type="task"] {
+    color: var(--ink);
+}
+
+.ticon[data-type="bug"] {
+    color: var(--stamp-red);
+}
+
+.ticon[data-type="sub"] {
+    color: var(--pencil);
+}
+
+.key {
+    font: 0.75rem var(--font-mono);
+    color: var(--pencil);
+    white-space: nowrap;
+}
+
+.pts {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    border: 1px solid var(--rule);
+    background: var(--paper-sunk);
+    font: 600 0.75rem/1 var(--font-num);
+    color: var(--ink);
+}
+
+.pts.empty {
+    color: var(--pencil);
+    font-weight: 400;
+}
+
+.epic-tag {
+    display: inline-block;
+    max-width: 11rem;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: var(--lilac);
+    color: var(--ink);
+    font-size: 0.6875rem;
+    line-height: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+
+.kcard-top {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.kcard-foot {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.kcard-top .sp,
+.kcard-foot .sp {
+    flex: 1;
+}
+
+.kcard-parent {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 0.6875rem;
+    color: var(--pencil);
+}
+
+.kanban-card.is-sub {
+    margin-left: var(--space-3);
+    border-style: dashed;
+}
+
+/* แผงรายละเอียดงาน: งานย่อยและงานในงานใหญ่ */
+.dsec h3 {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 0 0 var(--space-2);
+    font-size: 0.9375rem;
+}
+
+.dsec h3 small {
+    font-weight: 400;
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.child-row,
+.dep-row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.875rem;
+}
+
+.child-row .title,
+.dep-row .title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ป้าย "ติด" ของการ์ดที่ยังมีงานขวางไม่เสร็จ รูปทรงและคำบอก ไม่พึ่งสีอย่างเดียว */
+.stuck {
+    display: inline-flex;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: var(--stamp-red);
+    color: var(--paper);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.6;
+}
+
+/* ส่วนงานขวางอยู่ระหว่างงานย่อยกับเช็กลิสต์ ต้องมีระยะแยกจากทั้งสองฝั่ง */
+#taskBlocksSection {
+    margin: var(--space-4) 0;
+}
+
+.dep-row .rel {
+    width: 4.5rem;
+    flex: none;
+    font-size: 0.75rem;
+    color: var(--pencil);
+}
+
+.dep-add {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.dep-add select {
+    width: auto;
+}
+
+.dep-add input {
+    flex: 1;
+    min-width: 10rem;
+}
+
+.dep-err {
+    margin: var(--space-2) 0 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--r-control);
+    background: var(--rose);
+    color: var(--ink);
+    font-size: 0.8125rem;
+}
+
+.state {
+    padding: 0 6px;
+    border-radius: 4px;
+    background: var(--paper-sunk);
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.task-epic-meter {
+    display: block;
+    width: 100%;
+    height: 8px;
+    margin: 0 0 var(--space-2);
+    accent-color: var(--ledger-green);
+}
+
+/* ตั้งค่า: ตัวย่อเลขงานและชุดแต้ม */
+.set-row {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.set-row h4 {
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+.set-row p {
+    margin: 4px 0 0;
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.software-prefix-row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.software-prefix-row .form-control {
+    max-width: 10rem;
+}
+
+#softwarePointScale {
+    max-width: 20rem;
+}
+
+.prefix-demo {
+    font: 600 1rem var(--font-mono);
+}
+
+@media (max-width: 720px) {
+    .set-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* ---------------------------------------------------------------
+   รอบงาน: แถบเหนือบอร์ด คลังงาน และกล่องปิดรอบ
+   พื้นพาสเทลใช้ตัวอักษร var(--ink) เสมอ
+--------------------------------------------------------------- */
+.sprint-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+    margin: var(--space-3) 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-card);
+    background: var(--paper);
+    color: var(--ink);
+}
+
+.sprint-bar h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.sprint-bar .goal {
+    margin: 2px 0 0;
+    font-size: 0.875rem;
+    color: var(--pencil);
+}
+
+.sprint-meta {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+    font-size: 0.8125rem;
+}
+
+.sprint-meta b {
+    font-family: var(--font-num);
+}
+
+.sprint-meter {
+    width: 120px;
+    height: 8px;
+    accent-color: var(--ledger-green);
+    vertical-align: middle;
+}
+
+.bl-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--space-3);
+}
+
+.bl-block {
+    margin-bottom: var(--space-4);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-card);
+    background: var(--paper);
+    color: var(--ink);
+}
+
+.bl-block.backlog {
+    border-style: dashed;
+}
+
+.bl-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--rule);
+}
+
+.bl-head h3 {
+    margin: 0;
+    font-size: 0.9375rem;
+}
+
+.bl-head .sub {
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.bl-head .sp {
+    flex: 1;
+}
+
+.bl-list {
+    min-height: 2.5rem;
+}
+
+.bl-row {
+    display: grid;
+    grid-template-columns: 14px 18px auto minmax(0, 1fr) auto 22px 30px;
+    gap: var(--space-2);
+    align-items: center;
+    padding: 7px var(--space-4);
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.875rem;
+    background: var(--paper);
+    color: var(--ink);
+}
+
+.bl-row:last-child {
+    border-bottom: 0;
+}
+
+.bl-row:hover {
+    background: var(--paper-sunk);
+}
+
+.bl-grip {
+    color: var(--rule-strong);
+    cursor: grab;
+    font-size: 0.75rem;
+    letter-spacing: -2px;
+    touch-action: none;
+}
+
+.bl-grip.is-hidden {
+    visibility: hidden;
+}
+
+.bl-title {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.bl-row.done .bl-title {
+    color: var(--pencil);
+    text-decoration: line-through;
+}
+
+.bl-epic {
+    min-width: 0;
+}
+
+.bl-row .pts {
+    justify-self: end;
+}
+
+.avatar-xs {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 50%;
+    background: var(--paper-sunk);
+    color: var(--ink);
+    font-size: 0.6875rem;
+}
+
+.bl-empty {
+    margin: 0;
+    padding: var(--space-4);
+    color: var(--pencil);
+    font-size: 0.875rem;
+    text-align: center;
+}
+
+.bl-add {
+    padding: var(--space-2) var(--space-4);
+}
+
+.bl-edit {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--rule);
+}
+
+.bl-edit .form-group {
+    margin-bottom: var(--space-2);
+}
+
+.bl-edit-dates {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.bl-edit-actions {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.switch-row {
+    display: inline-flex;
+    gap: var(--space-2);
+    align-items: center;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.close-sum {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+    text-align: center;
+}
+
+.close-sum div {
+    padding: var(--space-2);
+    border-radius: var(--r-control);
+    background: var(--paper-sunk);
+    color: var(--ink);
+}
+
+.close-sum b {
+    display: block;
+    font: 700 1.25rem var(--font-num);
+}
+
+.close-left-heading {
+    margin: 0 0 var(--space-2);
+}
+
+.left-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-control);
+}
+
+.left-list li {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--rule);
+}
+
+.left-list li:last-child {
+    border-bottom: 0;
+}
+
+.left-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.close-choices {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.close-choices legend {
+    margin-bottom: var(--space-2);
+    font-size: 0.875rem;
+}
+
+.close-choices > div {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.choice {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: start;
+    padding: var(--space-2) var(--space-3);
+    border: 1.5px solid var(--rule);
+    border-radius: var(--r-control);
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.choice:has(input:checked) {
+    border-color: var(--edge);
+    background: var(--highlighter);
+    color: var(--ink);
+}
+
+.choice small {
+    display: block;
+    color: inherit;
+    opacity: 0.75;
+}
+
+.bl-title:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+    .sprint-bar {
+        grid-template-columns: 1fr;
+    }
+
+    .sprint-bar > .btn {
+        justify-self: start;
+    }
+
+    .bl-row {
+        grid-template-columns: 14px 18px auto minmax(0, 1fr) 22px 30px;
+    }
+
+    .bl-row .bl-epic {
+        display: none;
+    }
+
+    .bl-edit-dates {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ---------- เวอร์ชัน (projects-releases.js) ---------- */
+/* รายการทางซ้าย รายละเอียดทางขวา จอแคบเรียงบนลงล่าง */
+.rel-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--space-4);
+    align-items: start;
+}
+
+.rel-wrap .bl-block {
+    margin-bottom: 0;
+}
+
+/* แถวเวอร์ชันเป็นปุ่ม จึงล้างหน้าตาปุ่มเดิมออก */
+.rel-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px var(--space-3);
+    align-items: center;
+    width: 100%;
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.rel-row:last-child {
+    border-bottom: 0;
+}
+
+.rel-row:hover,
+.rel-row[aria-current="true"] {
+    background: var(--paper-sunk);
+}
+
+.rel-row[aria-current="true"] {
+    box-shadow: inset 3px 0 0 var(--place-2);
+}
+
+.rel-row .rel-name {
+    display: block;
+    font-weight: 600;
+    font-size: 0.9375rem;
+}
+
+.rel-row .sub,
+.rel-detail .sub {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.rel-wrap #releaseList > .proj-note {
+    padding: var(--space-3) var(--space-4);
+}
+
+.rel-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+    justify-content: space-between;
+}
+
+.rel-detail-head h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.rel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.rel-detail .task-epic-meter {
+    margin: var(--space-2) 0;
+}
+
+.changelog h4 {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: 0.875rem;
+}
+
+.changelog ul {
+    margin: 0;
+    padding-left: 1.2em;
+    list-style: disc;   /* base.css ล้างจุดของ ul ทิ้ง แต่ changelog ต้องอ่านเป็นรายการ */
+    font-size: 0.875rem;
+}
+
+.changelog li {
+    margin-bottom: 4px;
+    overflow-wrap: anywhere;
+}
+
+.copy-box {
+    width: 100%;
+    min-height: 150px;
+    font: 0.75rem/1.5 var(--font-mono);
+}
+
+@media (max-width: 767px) {
+    .rel-wrap {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ---------- แผนงาน (projects-roadmap.js, REQ-S7) ---------- */
+/* ตารางรายเดือน: ชื่องานใหญ่ค้างซ้าย แถบเวลาอยู่เลนขวา มือถือเลื่อนแนวนอนใน .rm-scroll */
+.rm-scroll {
+    overflow-x: auto;
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-card);
+    background: var(--paper);
+}
+
+.rm {
+    display: grid;
+    grid-template-columns: 200px repeat(var(--rm-months, 5), minmax(120px, 1fr));
+    min-width: calc(200px + var(--rm-months, 5) * 120px);
+    position: relative;
+}
+
+.rm-month {
+    padding: 8px;
+    border-left: 1px solid var(--rule);
+    border-bottom: 1.5px solid var(--rule-strong);
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.rm-month.now {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.rm-name {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--paper);
+    font-size: 0.875rem;
+}
+
+.rm-name.rm-head {
+    border-bottom: 1.5px solid var(--rule-strong);
+}
+
+.rm-name .rm-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rm-name .pct {
+    margin-left: auto;
+    font: 0.75rem var(--font-num);
+    color: var(--pencil);
+}
+
+.rm-lane {
+    grid-column: 2 / -1;
+    position: relative;
+    border-bottom: 1px solid var(--rule);
+    background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 1px), var(--rule) calc(20% - 1px) 20%);
+}
+
+.rm-bar {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    border-radius: 6px;
+    border: 1.5px solid var(--place-2);
+    background: var(--lilac);
+    color: var(--ink);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;   /* ลากแถบบนมือถือไม่เลื่อนจอ */
+}
+
+.rm-bar .fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--lilac-2);
+    z-index: 0;
+}
+
+.rm-bar span {
+    position: relative;
+}
+
+.rm-bar::before,
+.rm-bar::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    width: 4px;
+    border-radius: 2px;
+    background: var(--place-2);
+    cursor: ew-resize;
+    z-index: 1;
+}
+
+.rm-bar::before { left: 2px; }
+.rm-bar::after { right: 2px; }
+
+.rm-bar.dragging {
+    box-shadow: 0 6px 18px var(--rule-strong);
+    cursor: grabbing;
+}
+
+.rm-today {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: 2px solid var(--stamp-red);
+    z-index: 1;
+    pointer-events: none;
+}
+
+.rm-tip {
+    position: absolute;
+    top: -26px;
+    z-index: 3;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.rm-undated {
+    margin-top: var(--space-3);
+    font-size: 0.875rem;
+}
+
+.rm-undated .sub {
+    color: var(--pencil);
+}
+
+.rm-undated-item {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline dotted;
+    cursor: pointer;
+}
+
+@media (max-width: 720px) {
+    .rm {
+        grid-template-columns: 128px repeat(var(--rm-months, 5), minmax(110px, 1fr));
+        min-width: calc(128px + var(--rm-months, 5) * 110px);
+    }
+
+    .rm-name {
+        font-size: 0.8125rem;
+    }
+
+    .rm-name .key {
+        display: none;
+    }
+}
+
+/* ── ข้อมูลบั๊ก ส่วนของระบบ และลิงก์ภายนอกของงาน (REQ-S9, REQ-S10) ── */
+
+/* ป้ายความรุนแรง: ข้อความบอกความรุนแรงเอง สีเป็นแค่เสริม แม้ไม่เห็นสีก็แยกได้ */
+.sev {
+    display: inline-flex;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.sev-critical {
+    background: var(--stamp-red);
+    color: var(--paper);
+}
+
+.sev-high {
+    background: var(--rose);
+    color: var(--stamp-red);
+}
+
+.sev-medium {
+    background: var(--peach);
+    color: var(--caution);
+}
+
+.sev-low {
+    border: 1px solid var(--rule);
+    background: var(--paper-sunk);
+    color: var(--pencil);
+}
+
+/* ชิปส่วนของระบบ: ในหน้าตั้งค่าและในแผงรายละเอียดงาน */
+.comp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.comp-chip {
+    display: inline-flex;
+    gap: var(--space-1);
+    align-items: center;
+    padding: 2px 4px 2px 8px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--paper-sunk);
+    font-size: 0.8125rem;
+    color: var(--ink);
+}
+
+.comp-chip .icon-btn {
+    width: 20px;
+    height: 20px;
+}
+
+.comp-add {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    max-width: 24rem;
+}
+
+.comp-add .form-control {
+    flex: 1;
+    min-width: 0;
+}
+
+/* ลิงก์ภายนอกของงานในแผงรายละเอียด */
+.link-row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.875rem;
+}
+
+.link-row a {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+}
+
+/* ── โปรเจกต์การตลาด (P2): ช่องทาง ปฏิทินคอนเทนต์ อนุมัติโพสต์ แคมเปญ ── */
+
+/* สีช่องทาง: หมุนจากพาสเทลของธีมตามลำดับที่ตั้ง ชื่อช่องทางบอกช่องทางเองจึงไม่พึ่งสี */
+.ch {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 0 7px;
+    border-radius: 9px;
+    border: 1px solid var(--rule);
+    background: var(--paper-sunk);
+    font-size: 0.75rem;
+    line-height: 18px;
+    white-space: nowrap;
+    color: var(--ink);
+}
+
+.ch i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ch, var(--pencil));
+    flex: none;
+}
+
+.ch-dot {
+    display: inline-flex;
+    padding: 1px 4px;
+    border-radius: 8px;
+    border: 1px solid var(--rule);
+    background: var(--paper-sunk);
+    vertical-align: middle;
+}
+
+.ch-dot i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: block;
+}
+
+.ch-fb { --ch: var(--sky-2); } .ch-ig { --ch: var(--blush-2); } .ch-tt { --ch: var(--ink); }
+.ch-line { --ch: var(--mint-2); } .ch-yt { --ch: var(--stamp-red); } .ch-web { --ch: var(--lilac-2); }
+.ch-mail { --ch: var(--peach-2); }
+
+/* ป้ายสถานะอนุมัติบนการ์ด: ข้อความบอกสถานะเอง สีเป็นแค่เสริม */
+.appr {
+    display: inline-flex;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.appr-pending { background: var(--butter-2); color: var(--ink); }
+.appr-approved { background: var(--mint); color: var(--ink); }
+.appr-changes_requested { background: var(--rose); color: var(--ink); }
+
+.kcard-note {
+    font-size: 0.75rem;
+    color: var(--pencil);
+}
+
+/* หัวแท็บปฏิทินคอนเทนต์ */
+.content-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+    margin-bottom: var(--space-3);
+}
+
+.content-head .cal-nav {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+}
+
+.content-head h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.content-tools {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    margin-left: auto;
+    flex-wrap: wrap;
+}
+
+/* ปฏิทินคอนเทนต์ใช้กรอบของปฏิทินงานเดิม (.cal-grid) ชิปโพสต์พื้นตามช่องทาง */
+.content-grid.cal-grid {
+    border-top: 1px solid var(--rule);
+}
+
+.post-chip {
+    display: block;
+    margin: 2px 0;
+    padding: 3px 6px;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--chbg, var(--paper-sunk));
+    font-size: 0.75rem;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+}
+
+.post-chip small {
+    display: block;
+    color: var(--pencil);
+    font-size: 0.6875rem;
+}
+
+.post-chip.pending {
+    border-style: dashed;
+}
+
+.post-chip.chip-fb { --chbg: var(--sky); }
+.post-chip.chip-ig { --chbg: var(--blush); }
+.post-chip.chip-tt { --chbg: var(--paper-sunk); }
+.post-chip.chip-line { --chbg: var(--mint); }
+.post-chip.chip-yt { --chbg: var(--rose); }
+.post-chip.chip-web { --chbg: var(--lilac); }
+.post-chip.chip-none { --chbg: var(--paper-sunk); }
+
+.cal-cell.drop-ok {
+    outline: 2px dashed var(--place-2);
+    outline-offset: -3px;
+}
+
+.content-unscheduled {
+    margin-top: var(--space-4);
+}
+
+.content-unscheduled h4 {
+    margin: 0 0 var(--space-2);
+    font-size: 0.875rem;
+}
+
+.unscheduled-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.unscheduled-chips .post-chip {
+    display: inline-block;
+    max-width: 16rem;
+}
+
+/* แคมเปญ */
+.campaigns-head {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    margin-bottom: var(--space-3);
+}
+
+.campaigns-head h3 {
+    margin: 0;
+}
+
+.campaign-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: var(--space-3);
+}
+
+.camp-card {
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-card);
+    background: var(--paper);
+    padding: var(--space-4);
+}
+
+.camp-top {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+}
+
+.camp-top h4 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.9375rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.camp-goal,
+.camp-dates {
+    margin: 2px 0 var(--space-3);
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.camp-nums {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+
+.camp-nums > div {
+    border: 1px solid var(--rule);
+    border-radius: var(--r-control);
+    padding: var(--space-2);
+    text-align: center;
+    min-width: 0;
+}
+
+.camp-nums b {
+    display: block;
+    font: 600 0.9375rem var(--font-num);
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.camp-nums span {
+    font-size: 0.6875rem;
+    color: var(--pencil);
+}
+
+.camp-nums .over b {
+    color: var(--stamp-red);
+}
+
+.camp-bar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--paper-sunk);
+    overflow: hidden;
+}
+
+.camp-bar i {
+    display: block;
+    height: 100%;
+    background: var(--ledger-green);
+}
+
+.camp-bar.over i {
+    background: var(--stamp-red);
+}
+
+.camp-cost {
+    margin: var(--space-3) 0 0;
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+/* ช่องทางในหน้าตั้งค่า */
+.ch-manage {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.ch-chip {
+    gap: 4px;
+    padding: 2px 4px 2px 8px;
+}
+
+.ch-add {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    max-width: 24rem;
+}
+
+.ch-add .form-control {
+    flex: 1;
+    min-width: 0;
+}
+
+@media (max-width: 720px) {
+    .camp-nums {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .content-tools {
+        margin-left: 0;
+    }
+}
+
+/* ── โปรเจกต์บัญชี (P3): งบ ค่าใช้จ่าย เอกสารขาย รายชื่อติดต่อ ── */
+
+/* ป้ายขั้นค่าใช้จ่าย: ข้อความบอกขั้นเอง สีเป็นเสริม */
+.appr-fin-draft { background: var(--paper-sunk); color: var(--pencil); border: 1px solid var(--rule); }
+.appr-fin-pending { background: var(--butter-2); color: var(--ink); }
+.appr-fin-approved { background: var(--mint); color: var(--ink); }
+.appr-fin-rejected { background: var(--rose); color: var(--ink); }
+.appr-fin-paid { background: var(--mint-2); color: var(--ink); }
+
+.appr-doc-draft { background: var(--paper-sunk); color: var(--pencil); border: 1px solid var(--rule); }
+.appr-doc-issued { background: var(--sky); color: var(--ink); }
+.appr-doc-sent { background: var(--sky-2); color: var(--paper); }
+.appr-doc-partial { background: var(--butter-2); color: var(--ink); }
+.appr-doc-paid { background: var(--mint); color: var(--ink); }
+.appr-doc-overdue { background: var(--stamp-red); color: var(--paper); }
+.appr-doc-cancelled { background: var(--rose); color: var(--ink); }
+
+/* แถวค่าใช้จ่ายและรายชื่อ */
+.fin-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.fin-row-main {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+}
+
+.fin-row-main b {
+    font-weight: 600;
+}
+
+.fin-amount {
+    font: 600 0.9375rem var(--font-num);
+    color: var(--ink);
+}
+
+.fin-note {
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.fin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: flex-end;
+}
+
+/* การ์ดหมวดงบใช้ต้นแบบ camp-card เดิม */
+.budget-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: var(--space-3);
+}
+
+/* เอกสารขาย */
+.doc-list {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.doc-card {
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-card);
+    background: var(--paper);
+    padding: var(--space-4);
+}
+
+.doc-items-list {
+    margin: var(--space-3) 0 0;
+    padding: var(--space-3) 0 0;
+    border-top: 1px solid var(--rule);
+    list-style: none;
+}
+
+.doc-items-list li {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    padding: 4px 0;
+    font-size: 0.875rem;
+}
+
+.doc-items-list li span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.doc-items-list li b {
+    font: 600 0.875rem var(--font-num);
+    white-space: nowrap;
+}
+
+.doc-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    justify-content: flex-end;
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1.5px solid var(--rule-strong);
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.doc-totals b {
+    color: var(--ink);
+    font-family: var(--font-num);
+    margin-left: 4px;
+}
+
+.doc-totals .doc-net b {
+    font-size: 1rem;
+    color: var(--ink);
+}
+
+/* ตัวแก้รายการในกล่องเอกสาร: คำอธิบายกว้าง อีกสามช่องแคบ */
+.doc-item-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5rem 6.5rem 5.5rem 5rem 2rem;
+    gap: var(--space-1);
+    align-items: center;
+    margin-bottom: var(--space-1);
+}
+
+.doc-item-row b {
+    text-align: right;
+    font: 600 0.8125rem var(--font-num);
+}
+
+.issuer-logo-row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.issuer-logo-row img {
+    max-height: 48px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-control);
+    padding: 2px;
+    background: var(--paper);
+}
+
+@media (max-width: 720px) {
+    .doc-item-row {
+        grid-template-columns: minmax(0, 1fr) 4rem 4.5rem 4rem 2rem;
+    }
+
+    .doc-item-row b {
+        display: none;
     }
 }

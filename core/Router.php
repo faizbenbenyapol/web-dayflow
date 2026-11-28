@@ -66,6 +66,10 @@ class Router
         $this->add('GET',  '/api/review',              'ReviewController',    'apiSummary', true);
 
         // --- API: Browser notifications ---
+        // --- API: กระดิ่งแจ้งเตือน (ทุกเมนู) ---
+        $this->add('GET',    '/api/notifications',        'NotificationController', 'apiList',   true);
+        $this->add('GET',    '/api/notifications/unread', 'NotificationController', 'apiUnread', true);
+        $this->add('POST',   '/api/notifications/read',   'NotificationController', 'apiRead',   true);
         $this->add('GET',    '/api/push/config',      'PushController', 'apiConfig',      true);
         $this->add('POST',   '/api/push/subscribe',   'PushController', 'apiSubscribe',   true);
         $this->add('POST',   '/api/push/unsubscribe', 'PushController', 'apiUnsubscribe', true);
@@ -319,11 +323,91 @@ class Router
         $this->add('POST',   '/api/projects/{id}/tasks',   'ProjectTaskController', 'apiTaskCreate',  true);
         $this->add('PUT',    '/api/projects/tasks/{tid}',  'ProjectTaskController', 'apiTaskUpdate',  true);
         $this->add('DELETE', '/api/projects/tasks/{tid}',  'ProjectTaskController', 'apiTaskDelete',  true);
+        $this->add('GET',    '/api/projects/tasks/{tid}/history', 'ProjectTaskController', 'apiTaskHistory', true);
+        $this->add('POST',   '/api/projects/tasks/{tid}/blocks',  'ProjectTaskController', 'apiBlockCreate', true);
+        $this->add('DELETE', '/api/projects/tasks/{tid}/blocks/{oid}', 'ProjectTaskController', 'apiBlockDelete', true);
+        $this->add('POST',   '/api/projects/tasks/{tid}/links',   'ProjectTaskController', 'apiLinkCreate',  true);
+        $this->add('DELETE', '/api/projects/tasks/{tid}/links/{lid}', 'ProjectTaskController', 'apiLinkDelete', true);
+        $this->add('POST',   '/api/projects/{id}/components',     'ProjectComponentController', 'apiCreate', true);
+        $this->add('PUT',    '/api/projects/components/{cid}',    'ProjectComponentController', 'apiUpdate', true);
+        $this->add('DELETE', '/api/projects/components/{cid}',    'ProjectComponentController', 'apiDelete', true);
+        // การตลาด (P2): ช่องทาง แคมเปญ และสถานะอนุมัติของโพสต์
+        $this->add('POST',   '/api/projects/{id}/channels',       'ProjectChannelController', 'apiCreate', true);
+        $this->add('PUT',    '/api/projects/channels/{cid}',      'ProjectChannelController', 'apiUpdate', true);
+        $this->add('DELETE', '/api/projects/channels/{cid}',      'ProjectChannelController', 'apiDelete', true);
+        $this->add('POST',   '/api/projects/{id}/campaigns',      'ProjectCampaignController', 'apiCreate', true);
+        $this->add('PUT',    '/api/projects/campaigns/{cid}',     'ProjectCampaignController', 'apiUpdate', true);
+        $this->add('DELETE', '/api/projects/campaigns/{cid}',     'ProjectCampaignController', 'apiDelete', true);
+        $this->add('POST',   '/api/projects/tasks/{tid}/approval', 'ProjectTaskController', 'apiApproval', true);
+        // บัญชี (P3): งบ ค่าใช้จ่าย ใบเสร็จ สมุดรายชื่อ เอกสารขาย การรับเงิน ผู้ออกเอกสาร หน้าพิมพ์
+        $this->add('GET',    '/api/projects/{id}/finance',              'ProjectFinanceController', 'apiSummary', true);
+        $this->add('POST',   '/api/projects/{id}/budgets',              'ProjectFinanceController', 'apiBudgetCreate', true);
+        $this->add('PUT',    '/api/projects/budgets/{bid}',             'ProjectFinanceController', 'apiBudgetUpdate', true);
+        $this->add('DELETE', '/api/projects/budgets/{bid}',             'ProjectFinanceController', 'apiBudgetDelete', true);
+        $this->add('POST',   '/api/projects/{id}/expenses',             'ProjectFinanceController', 'apiExpenseCreate', true);
+        $this->add('PUT',    '/api/projects/expenses/{eid}',            'ProjectFinanceController', 'apiExpenseUpdate', true);
+        $this->add('DELETE', '/api/projects/expenses/{eid}',            'ProjectFinanceController', 'apiExpenseDelete', true);
+        $this->add('POST',   '/api/projects/expenses/{eid}/state',      'ProjectFinanceController', 'apiExpenseState', true);
+        $this->add('POST',   '/api/projects/expenses/{eid}/receipts',   'ProjectFinanceController', 'apiReceiptUpload', true);
+        $this->add('GET',    '/api/projects/expenses/{eid}/receipts/{fid}', 'ProjectFinanceController', 'apiReceiptDownload', true);
+        $this->add('DELETE', '/api/projects/expenses/{eid}/receipts/{fid}', 'ProjectFinanceController', 'apiReceiptDelete', true);
+        $this->add('POST',   '/api/projects/{id}/contacts',             'ProjectFinanceController', 'apiContactCreate', true);
+        $this->add('PUT',    '/api/projects/contacts/{cid}',            'ProjectFinanceController', 'apiContactUpdate', true);
+        $this->add('DELETE', '/api/projects/contacts/{cid}',            'ProjectFinanceController', 'apiContactDelete', true);
+        $this->add('POST',   '/api/projects/{id}/documents',            'ProjectFinanceController', 'apiDocumentCreate', true);
+        $this->add('PUT',    '/api/projects/documents/{did}',           'ProjectFinanceController', 'apiDocumentUpdate', true);
+        $this->add('DELETE', '/api/projects/documents/{did}',           'ProjectFinanceController', 'apiDocumentDelete', true);
+        $this->add('POST',   '/api/projects/documents/{did}/issue',     'ProjectFinanceController', 'apiDocumentIssue', true);
+        $this->add('POST',   '/api/projects/documents/{did}/sent',      'ProjectFinanceController', 'apiDocumentSent', true);
+        $this->add('POST',   '/api/projects/documents/{did}/cancel',    'ProjectFinanceController', 'apiDocumentCancel', true);
+        $this->add('POST',   '/api/projects/documents/{did}/convert',   'ProjectFinanceController', 'apiDocumentConvert', true);
+        $this->add('POST',   '/api/projects/documents/{did}/payments',  'ProjectFinanceController', 'apiPaymentCreate', true);
+        $this->add('DELETE', '/api/projects/documents/{did}/payments/{pid}', 'ProjectFinanceController', 'apiPaymentDelete', true);
+        $this->add('PUT',    '/api/projects/{id}/issuer',               'ProjectFinanceController', 'apiIssuerUpdate', true);
+        $this->add('POST',   '/api/projects/{id}/logo',                 'ProjectFinanceController', 'apiLogoUpload', true);
+        $this->add('GET',    '/api/projects/{id}/logo',                 'ProjectFinanceController', 'apiLogoDownload', true);
+        $this->add('GET',    '/projects/print/{did}',                   'ProjectFinanceController', 'printView', true);
+        $this->add('GET',    '/api/projects/tasks/{tid}/comments', 'ProjectCommentController', 'apiList',   true);
+        $this->add('POST',   '/api/projects/tasks/{tid}/comments', 'ProjectCommentController', 'apiCreate', true);
+        $this->add('DELETE', '/api/projects/comments/{cid}',       'ProjectCommentController', 'apiDelete', true);
+        $this->add('GET',    '/api/projects/tasks/{tid}/files',       'ProjectAttachmentController', 'apiList',     true);
+        $this->add('POST',   '/api/projects/tasks/{tid}/files',       'ProjectAttachmentController', 'apiUpload',   true);
+        $this->add('POST',   '/api/projects/tasks/{tid}/files/link',  'ProjectAttachmentController', 'apiLink',     true);
+        $this->add('GET',    '/api/projects/tasks/{tid}/files/{fid}', 'ProjectAttachmentController', 'apiDownload', true);
+        $this->add('DELETE', '/api/projects/tasks/{tid}/files/{fid}', 'ProjectAttachmentController', 'apiUnlink',   true);
         $this->add('POST',   '/api/projects/tasks/reorder','ProjectTaskController', 'apiTaskReorder', true);
+
+        // --- API: Projects Sprints & Backlog Planning ---
+        $this->add('GET',    '/api/projects/{id}/sprints',              'ProjectSprintController', 'apiList',   true);
+        $this->add('POST',   '/api/projects/{id}/sprints',              'ProjectSprintController', 'apiCreate', true);
+        $this->add('PUT',    '/api/projects/sprints/{sid}',             'ProjectSprintController', 'apiUpdate', true);
+        $this->add('DELETE', '/api/projects/sprints/{sid}',             'ProjectSprintController', 'apiDelete', true);
+        $this->add('POST',   '/api/projects/sprints/{sid}/start',       'ProjectSprintController', 'apiStart',  true);
+        $this->add('POST',   '/api/projects/sprints/{sid}/close',       'ProjectSprintController', 'apiClose',  true);
+        $this->add('GET',    '/api/projects/{id}/releases',             'ProjectReleaseController', 'apiList',    true);
+        $this->add('POST',   '/api/projects/{id}/releases',             'ProjectReleaseController', 'apiCreate',  true);
+        $this->add('PUT',    '/api/projects/releases/{rid}',            'ProjectReleaseController', 'apiUpdate',  true);
+        $this->add('DELETE', '/api/projects/releases/{rid}',            'ProjectReleaseController', 'apiDelete',  true);
+        $this->add('POST',   '/api/projects/releases/{rid}/release',    'ProjectReleaseController', 'apiRelease', true);
+        $this->add('POST',   '/api/projects/{id}/plan',                 'ProjectSprintController', 'apiPlan',   true);
+        $this->add('GET',    '/api/projects/{id}/reports',              'ProjectSprintController', 'apiReports', true);
+
+        // --- API: Projects Board Columns ---
+        $this->add('POST',   '/api/projects/{id}/columns',         'ProjectColumnController', 'apiCreate',  true);
+        $this->add('POST',   '/api/projects/{id}/columns/reorder', 'ProjectColumnController', 'apiReorder', true);
+        $this->add('PUT',    '/api/projects/columns/{cid}',        'ProjectColumnController', 'apiUpdate',  true);
+        $this->add('DELETE', '/api/projects/columns/{cid}',        'ProjectColumnController', 'apiDelete',  true);
+
+        // --- API: Projects custom fields (REQ-P6) ---
+        $this->add('POST',   '/api/projects/{id}/fields',          'ProjectFieldController', 'apiCreate',  true);
+        $this->add('POST',   '/api/projects/{id}/fields/reorder',  'ProjectFieldController', 'apiReorder', true);
+        $this->add('PUT',    '/api/projects/fields/{fid}',         'ProjectFieldController', 'apiUpdate',  true);
+        $this->add('DELETE', '/api/projects/fields/{fid}',         'ProjectFieldController', 'apiDelete',  true);
 
         // --- API: Projects Collaboration & Chat ---
         $this->add('GET',    '/api/projects/{id}/members',      'ProjectTeamController', 'apiMemberList',   true);
         $this->add('POST',   '/api/projects/{id}/members',      'ProjectTeamController', 'apiMemberAdd',    true);
+        $this->add('PUT',    '/api/projects/{id}/members/{mid}', 'ProjectTeamController', 'apiMemberRole',   true);
         $this->add('DELETE', '/api/projects/{id}/members/{mid}', 'ProjectTeamController', 'apiMemberRemove', true);
         $this->add('GET',    '/api/projects/{id}/chat',         'ProjectTeamController', 'apiChatList',     true);
         $this->add('POST',   '/api/projects/{id}/chat',         'ProjectTeamController', 'apiChatSend',     true);
@@ -475,6 +559,8 @@ class Router
         '#^/api/ai/keys(/|$)#',
         '#^/api/push(/|$)#',
         '#^/api/projects/[^/]+/(share|members)(/|$)#',
+        // ไฟล์แนบของงานเก็บไฟล์ลงคลังเหมือน /api/files บัญชีทดลองจึงแนบไม่ได้
+        '#^/api/projects/tasks/[^/]+/files(/|$)#',
     ];
 
     private function isDemoRestricted(string $path): bool

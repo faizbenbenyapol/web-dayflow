@@ -14,6 +14,16 @@ class ProjectController
     private const PROJECT_STATUSES = ['Planning', 'In Progress', 'Review', 'Completed'];
     private const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
 
+    /**
+     * ตรวจและปรับค่าฟิลด์โปรเจคที่ผู้ใช้แก้ (ชื่อ สถานะ ความสำคัญ วันครบกำหนด
+     * ตัวย่อเลขงาน และชุดแต้ม)
+     *
+     * ค่าที่ไม่ผ่านปิดคำขอด้วย 422 ทันที เพราะ Response::json ไม่คืนค่า
+     *
+     * @param array<string, mixed> $data ฟิลด์ที่จะบันทึก
+     * @param bool $create true เมื่อสร้างโปรเจคใหม่ (ชื่อบังคับ)
+     * @return array<string, mixed> ฟิลด์ที่ตรวจแล้ว
+     */
     private function validateProjectData(array $data, bool $create = false): array
     {
         if ($create || array_key_exists('name', $data)) {
@@ -26,6 +36,14 @@ class ProjectController
         if (array_key_exists('due_date', $data) && $data['due_date'] !== '') {
             $date = DateTime::createFromFormat('Y-m-d', (string)$data['due_date']);
             if (!$date || $date->format('Y-m-d') !== $data['due_date']) Response::json(['error' => 'วันครบกำหนดไม่ถูกต้อง'], 422);
+        }
+        if (array_key_exists('key_prefix', $data)) {
+            $prefix = strtoupper(trim((string)$data['key_prefix']));
+            if (preg_match('/^[A-Z]{2,6}$/', $prefix) !== 1) Response::json(['error' => 'ตัวย่อเลขงานต้องเป็นตัวอักษรอังกฤษ 2–6 ตัว'], 422);
+            $data['key_prefix'] = $prefix;
+        }
+        if (array_key_exists('point_scale', $data) && !in_array($data['point_scale'], ['fib', 'ten'], true)) {
+            Response::json(['error' => 'ชุดแต้มไม่ถูกต้อง'], 422);
         }
         return $data;
     }
@@ -74,9 +92,15 @@ class ProjectController
 
         $status  = Request::input('status', 'Planning');
         $priority = Request::input('priority', 'Medium');
+        $type = (string)Request::input('type', 'general');
+        if (!in_array($type, Project::TYPES, true)) {
+            Response::json(['error' => 'ประเภทโปรเจคไม่ถูกต้อง'], 422);
+        }
+
         $data = $this->validateProjectData([
             'name'        => $name,
             'description' => Request::input('description', ''),
+            'type'        => $type,
             'status'      => $status,
             'priority'    => $priority,
             'due_date'    => Request::input('due_date', '')
@@ -99,7 +123,31 @@ class ProjectController
     }
 
     /**
+     * แปลงประเภทโปรเจคเป็นชื่อไทยสำหรับบันทึกกิจกรรม
+     *
+     * รับค่าประเภทจาก Project::TYPES และคืนชื่อไทย ไม่มีผลข้างเคียง
+     *
+     * @param string $type ประเภทโปรเจค
+     * @return string ชื่อไทย
+     */
+    private static function typeLabel(string $type): string
+    {
+        return match ($type) {
+            'general'   => 'ทั่วไป',
+            'software'  => 'ซอฟต์แวร์',
+            'marketing' => 'การตลาด',
+            'finance'   => 'บัญชีและการเงิน',
+            default     => $type,
+        };
+    }
+
+    /**
      * PUT /api/projects/{id}
+     *
+     * ฟิลด์ทั่วไปแก้ได้ตั้งแต่ผู้ดูแลขึ้นไป ส่วนการเปลี่ยนประเภทเป็นของเจ้าของ
+     * และการเปลี่ยนประเภทไม่แตะคอลัมน์หรืองาน (ข้อมูลเฉพาะประเภทซ่อนไว้ ไม่ลบ)
+     * ตัวย่อเลขงาน ชุดแต้ม และสวิตช์ใช้รอบงานเป็นฟิลด์ทั่วไปของผู้ดูแล
+     * การปิดสวิตช์ไม่ลบรอบงานหรืองานใด ๆ
      */
     public function apiUpdate(string $id): void
     {
@@ -107,12 +155,25 @@ class ProjectController
         $projectId = (int)$id;
 
         $project = $this->loadProject($projectId);
-        $this->requireOwner($project, 'แก้ไขรายละเอียดโครงการ');
+
+        $typeInput = Request::input('type');
+        if ($typeInput !== null && !in_array($typeInput, Project::TYPES, true)) {
+            Response::json(['error' => 'ประเภทโปรเจคไม่ถูกต้อง'], 422);
+        }
+        $typeChange = $typeInput !== null && (string)$typeInput !== (string)$project['type'];
+        $this->requireRole($project, $typeChange ? 'owner' : 'admin', 'แก้ไขรายละเอียดโครงการ');
 
         $data = [];
-        $allowed = ['name', 'description', 'status', 'priority', 'due_date'];
         $changes = [];
 
+        if ($typeInput !== null) {
+            $data['type'] = $typeInput;
+            if ($typeChange) {
+                $changes[] = 'ประเภท เปลี่ยนเป็น "' . self::typeLabel((string)$typeInput) . '"';
+            }
+        }
+
+        $allowed = ['name', 'description', 'status', 'priority', 'due_date'];
         foreach ($allowed as $field) {
             $val = Request::input($field);
             if ($val !== null) {
@@ -123,12 +184,48 @@ class ProjectController
             }
         }
 
+        // ตัวย่อเลขงานและชุดแต้มเป็นฟิลด์ทั่วไปของผู้ดูแล ค่าถูกตรวจ/ปรับใน validateProjectData
+        $settings = ['key_prefix' => 'ตัวย่อเลขงาน', 'point_scale' => 'ชุดแต้ม'];
+        foreach (array_keys($settings) as $field) {
+            $val = Request::input($field);
+            if ($val !== null) {
+                $data[$field] = $val;
+            }
+        }
+
+        // สวิตช์ใช้รอบงานเก็บตรงในตาราง เพราะ Project::update รับเฉพาะฟิลด์ทั่วไป
+        // การปิดสวิตช์ไม่ลบรอบงานหรืองานใด ๆ
+        $useSprints = null;
+        $rawUseSprints = Request::input('use_sprints');
+        if ($rawUseSprints !== null) {
+            if (is_bool($rawUseSprints)) {
+                $rawUseSprints = $rawUseSprints ? 1 : 0;
+            }
+            if (!in_array((string)$rawUseSprints, ['0', '1'], true)) {
+                Response::json(['error' => 'ค่าการใช้รอบงานไม่ถูกต้อง'], 422);
+            }
+            $useSprints = (int)$rawUseSprints;
+        }
+
         $data = $this->validateProjectData($data);
-        if (empty($data)) {
+        if (empty($data) && $useSprints === null) {
             Response::json(['error' => 'ไม่มีข้อมูลสำหรับแก้ไข'], 400);
         }
 
-        if (Project::update($projectId, $userId, $data)) {
+        foreach ($settings as $field => $label) {
+            if (array_key_exists($field, $data) && (string)($project[$field] ?? '') !== (string)$data[$field]) {
+                $changes[] = $label . " เปลี่ยนจาก '" . (($project[$field] ?? '') ?: 'ไม่มี') . "' เป็น '" . $data[$field] . "'";
+            }
+        }
+
+        $updated = Project::update($projectId, $data);
+        if ($useSprints !== null && (int)($project['use_sprints'] ?? 1) !== $useSprints) {
+            DB::run('UPDATE projects SET use_sprints = ? WHERE id = ?', [$useSprints, $projectId]);
+            $changes[] = 'ใช้รอบงาน เปลี่ยนเป็น ' . ($useSprints === 1 ? 'เปิด' : 'ปิด');
+            $updated = true;
+        }
+
+        if ($updated) {
             if (!empty($changes)) {
                 ProjectActivity::log($projectId, $userId, 'อัปเดตข้อมูลโปรเจค: ' . implode(', ', $changes));
             }
@@ -140,6 +237,8 @@ class ProjectController
 
     /**
      * DELETE /api/projects/{id}
+     *
+     * การลบโครงการเป็นของเจ้าของเท่านั้น
      */
     public function apiDelete(string $id): void
     {
@@ -147,7 +246,7 @@ class ProjectController
         $projectId = (int)$id;
 
         $project = $this->loadProject($projectId);
-        $this->requireOwner($project, 'ลบโครงการ');
+        $this->requireRole($project, 'owner', 'ลบโครงการ');
 
         if (Project::delete($projectId, $userId)) {
             Response::json(['ok' => true]);

@@ -5,6 +5,9 @@
 
 class Project
 {
+    /** ประเภทโปรเจคที่รับได้ (คอลัมน์ตั้งต้นขึ้นกับค่านี้) */
+    public const TYPES = ['general', 'software', 'marketing', 'finance'];
+
     /**
      * ดึงโครงการทั้งหมดของผู้ใช้ พร้อมสรุปสถิติจำนวนงานย่อย (รวมโปรเจคที่ผู้อื่นแชร์มาด้วย หรือบอร์ดสาธารณะของแขก)
      */
@@ -79,34 +82,78 @@ class Project
     }
 
     /**
-     * สร้างโครงการใหม่
+     * สร้างคำนำหน้ารหัสงานจากชื่อโปรเจค (ตัวพิมพ์ใหญ่ เอาเฉพาะ A–Z สี่ตัวแรก)
+     *
+     * ตัวอักษรที่ไม่ใช่ A–Z (เช่นอักษรไทย) ถูกตัดออก ถ้าเหลือไม่ถึงสองตัวใช้ PRJ
+     * เพื่อให้รหัสงานอ่านออกเสมอ ตรงกับ backfill ของ migration 042
+     *
+     * @param string $name ชื่อโปรเจค
+     * @return string คำนำหน้า 2–4 ตัว
+     */
+    public static function defaultKeyPrefix(string $name): string
+    {
+        $letters = (string)preg_replace('/[^A-Z]/', '', strtoupper($name));
+        return strlen($letters) < 2 ? 'PRJ' : substr($letters, 0, 4);
+    }
+
+    /**
+     * สร้างโครงการใหม่พร้อมคอลัมน์ตั้งต้นตามประเภท ใน transaction เดียว
+     *
+     * @param int $userId เจ้าของโปรเจค
+     * @param array<string, mixed> $data ข้อมูลโปรเจค (name, description, type, ...)
+     * @return int รหัสโปรเจคใหม่
      */
     public static function create(int $userId, array $data): int
     {
-        DB::run(
-            'INSERT INTO projects (user_id, name, description, status, priority, due_date)
-             VALUES (?, ?, ?, ?, ?, ?)',
-            [
-                $userId,
-                $data['name'],
-                $data['description'] ?? null,
-                $data['status'] ?? 'Planning',
-                $data['priority'] ?? 'Medium',
-                !empty($data['due_date']) ? $data['due_date'] : null
-            ]
-        );
-        return (int)DB::conn()->lastInsertId();
+        $type = (string)($data['type'] ?? 'general');
+        $db = DB::conn();
+        $db->beginTransaction();
+        try {
+            DB::run(
+                'INSERT INTO projects (user_id, name, description, type, status, priority, due_date, key_prefix)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [
+                    $userId,
+                    $data['name'],
+                    $data['description'] ?? null,
+                    $type,
+                    $data['status'] ?? 'Planning',
+                    $data['priority'] ?? 'Medium',
+                    !empty($data['due_date']) ? $data['due_date'] : null,
+                    self::defaultKeyPrefix((string)$data['name'])
+                ]
+            );
+            $projectId = (int)$db->lastInsertId();
+            ProjectColumn::createDefaults($projectId, $type);
+            // โปรเจกต์การตลาดได้ช่องทางตั้งต้น 7 ช่องตาม mockup ที่อนุมัติ (P2, REQ-M1)
+            if ($type === 'marketing') {
+                ProjectChannel::seedDefaults($projectId);
+            }
+            $db->commit();
+            return $projectId;
+        } catch (Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
     }
 
     /**
      * อัปเดตโครงการ
+     *
+     * รับรหัสโปรเจคและฟิลด์ที่อนุญาต (ชื่อ คำอธิบาย ประเภท สถานะ ความสำคัญ วันครบกำหนด
+     * ตัวย่อเลขงาน และชุดแต้ม)
+     * ผู้เรียกต้องตรวจสิทธิ์มาก่อนแล้ว (ผู้ดูแลแก้ฟิลด์ทั่วไป เจ้าของเปลี่ยนประเภท)
+     * คืน true เมื่อมีแถวที่ตรงรหัส ไม่มีผลข้างเคียงอื่น
+     *
+     * @param int $id รหัสโปรเจค
+     * @param array<string, mixed> $data ฟิลด์ที่จะเขียน
      */
-    public static function update(int $id, int $userId, array $data): bool
+    public static function update(int $id, array $data): bool
     {
         $fields = [];
         $params = [];
 
-        $allowed = ['name', 'description', 'status', 'priority', 'due_date'];
+        $allowed = ['name', 'description', 'type', 'status', 'priority', 'due_date', 'key_prefix', 'point_scale'];
         foreach ($allowed as $field) {
             if (array_key_exists($field, $data)) {
                 $fields[] = "`$field` = ?";
@@ -117,10 +164,9 @@ class Project
         if (empty($fields)) return false;
 
         $params[] = $id;
-        $params[] = $userId;
 
         return DB::run(
-            'UPDATE projects SET ' . implode(', ', $fields) . ' WHERE id = ? AND user_id = ?',
+            'UPDATE projects SET ' . implode(', ', $fields) . ' WHERE id = ?',
             $params
         )->rowCount() > 0;
     }

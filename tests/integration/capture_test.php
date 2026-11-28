@@ -84,55 +84,6 @@ test('a bookmark can be deleted only by its owner', function (TestClient $_c): v
     assertSame(404, $owner->request('DELETE', '/api/bookmarks/' . $id, [])['status'], 'already gone');
 });
 
-// --- Quick notes ---
-
-test('a quick note is added, ticked, unticked and removed', function (TestClient $_c): void {
-    $client = captureClient('quick');
-    $id = $client->json($client->post('/api/quick-items', ['content' => 'ซื้อนม']))['id'];
-
-    $item = $client->json($client->get('/api/quick-items'))['items'][0];
-    assertSame('ซื้อนม', $item['content']);
-    assertSame(0, (int)$item['is_done']);
-
-    $client->post('/api/quick-items/' . $id . '/toggle', []);
-    assertSame(1, (int)$client->json($client->get('/api/quick-items'))['items'][0]['is_done']);
-    $client->post('/api/quick-items/' . $id . '/toggle', []);
-    assertSame(0, (int)$client->json($client->get('/api/quick-items'))['items'][0]['is_done'], 'toggling twice returns to open');
-
-    assertSame(200, $client->request('DELETE', '/api/quick-items/' . $id, [])['status']);
-    assertSame(0, count($client->json($client->get('/api/quick-items'))['items']));
-});
-
-test('a quick note is 1 to 500 characters', function (TestClient $_c): void {
-    $client = captureClient('quicklimit');
-
-    assertSame(422, $client->post('/api/quick-items', ['content' => ''])['status'], 'empty');
-    assertSame(422, $client->post('/api/quick-items', ['content' => "  \n "])['status'], 'blank');
-    assertSame(422, $client->post('/api/quick-items', ['content' => str_repeat('ก', 501)])['status'], 'too long');
-    assertSame(201, $client->post('/api/quick-items', ['content' => str_repeat('ก', 500)])['status'], 'exactly the limit');
-});
-
-test('open quick notes are listed before finished ones', function (TestClient $_c): void {
-    $client = captureClient('quickorder');
-    $first = $client->json($client->post('/api/quick-items', ['content' => 'first']))['id'];
-    $client->post('/api/quick-items', ['content' => 'second']);
-    $client->post('/api/quick-items/' . $first . '/toggle', []);
-
-    $contents = array_column($client->json($client->get('/api/quick-items'))['items'], 'content');
-    assertSame(['second', 'first'], $contents);
-});
-
-test('one account cannot tick or delete another account\'s quick notes', function (TestClient $_c): void {
-    $owner = captureClient('quickowner');
-    $other = captureClient('quickother');
-    $id = $owner->json($owner->post('/api/quick-items', ['content' => 'private']))['id'];
-
-    assertSame(404, $other->post('/api/quick-items/' . $id . '/toggle', [])['status'], 'toggle');
-    assertSame(404, $other->request('DELETE', '/api/quick-items/' . $id, [])['status'], 'delete');
-    $item = $owner->json($owner->get('/api/quick-items'))['items'][0];
-    assertSame(0, (int)$item['is_done'], 'the owner\'s note is untouched');
-});
-
 // --- Focus statistics ---
 
 test('only work sessions count towards today\'s focus time', function (TestClient $_c): void {
@@ -159,7 +110,7 @@ test('a long title is trimmed to fit and a missing one is named for its type', f
 
 test('these endpoints answer only to a signed-in session', function (TestClient $_c): void {
     $anonymous = new TestClient(TEST_BASE_URL);
-    foreach (['/api/bookmarks', '/api/quick-items', '/api/focus'] as $path) {
+    foreach (['/api/bookmarks', '/api/notes', '/api/focus'] as $path) {
         assertTrue(in_array($anonymous->get($path)['status'], [401, 302], true), $path);
     }
 });

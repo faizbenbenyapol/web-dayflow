@@ -30,9 +30,10 @@ test('text with angle brackets is stored exactly as typed', function (TestClient
     $note = $client->json($client->post('/api/notes', ['title' => AWKWARD_TEXT, 'is_encrypted' => false]))['note'] ?? null;
     assertSame(AWKWARD_TEXT, $note['title'] ?? null, 'note title');
 
-    $client->post('/api/quick-items', ['content' => AWKWARD_TEXT]);
-    $items = $client->json($client->get('/api/quick-items'))['items'] ?? [];
-    assertContains(AWKWARD_TEXT, array_column($items, 'content'), 'quick item');
+    // จดด่วน (โน้ต v2): ข้อความก้อนเดียวกลายเป็นโน้ต — เก็บตรงตามที่พิมพ์เหมือนเดิม
+    $client->post('/api/notes/quick', ['text' => AWKWARD_TEXT]);
+    $quick = $client->json($client->get('/api/notes?search=' . rawurlencode(AWKWARD_TEXT)))['notes'] ?? [];
+    assertContains(AWKWARD_TEXT, array_column($quick, 'title'), 'quick capture note');
 });
 
 test('a page never echoes stored text as markup', function (TestClient $_c): void {
@@ -67,6 +68,8 @@ test('every app page loads the shared escaper before its own script', function (
 });
 
 test('every menu, habits included, is in the sidebar', function (TestClient $_c): void {
+    // ชุดนี้รันได้ทั้งเดี่ยว (TEST_ONLY) และรวมชุด จึงโหลดคลาสเอง ไม่พึ่ง suite ก่อนหน้า
+    require_once ROOT . '/core/AppMenus.php';
     $body = fidelityClient()->get('/tasks')['body'];
 
     foreach (AppMenus::KEYS as $menu) {

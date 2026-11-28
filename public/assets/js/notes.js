@@ -306,6 +306,7 @@ async function loadBlocks() {
         blocks = data.blocks || [];
         container.removeAttribute('aria-busy');
         renderBlocks();
+        loadLinksPanel();
     } catch {
         container.removeAttribute('aria-busy');
         container.innerHTML = '<div class="alert alert-danger" role="alert">โหลดเนื้อหาโน้ตไม่สำเร็จ '
@@ -333,6 +334,7 @@ async function unlockNote() {
         document.getElementById('editorBody').hidden = false;
         document.getElementById('blocksContainer').removeAttribute('aria-busy');
         renderBlocks();
+        loadLinksPanel();
         autoResize(document.getElementById('noteTitle'));
     } catch (err) {
         notePass = '';
@@ -473,12 +475,22 @@ function renderBlockContent(block) {
     wrap.className = 'block-' + block.type;
 
     if (block.type === 'text') {
-        const ta = field('textarea', 'block-textarea', 'ข้อความ', { rows: 1, placeholder: 'พิมพ์ข้อความ', value: block.content || '' });
+        const ta = field('textarea', 'block-textarea', 'ข้อความ', { rows: 1, placeholder: 'พิมพ์ข้อความ ([[ เพื่อโยงโน้ตอื่น)', value: block.content || '' });
         ta.addEventListener('input', function () {
             autoResize(this);
             block.content = this.value;
             queueBlockSave(block.id, 'text', this.value);
+            acOnInput(this);
         });
+        // ปุ่มลูกศร/Enter/Esc ใช้เลือกใน popup เมื่อกำลังพิมพ์ [[ อยู่
+        ta.addEventListener('keydown', function (e) {
+            if (!acState || acState.textarea !== this) return;
+            if (e.key === 'ArrowDown') { e.preventDefault(); acState.index = (acState.index + 1) % acState.items.length; acDraw(); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); acState.index = (acState.index - 1 + acState.items.length) % acState.items.length; acDraw(); }
+            else if (e.key === 'Enter') { e.preventDefault(); acPick(this, acState.items[acState.index].title); }
+            else if (e.key === 'Escape') { e.preventDefault(); acClose(); }
+        });
+        ta.addEventListener('blur', () => setTimeout(acClose, 150));
         wrap.appendChild(ta);
         // Sized once it is in the page and has a width to wrap to.
         requestAnimationFrame(() => autoResize(ta));
@@ -704,3 +716,158 @@ function autoResizeAndSave(el) {
     autoResize(el);
     queueTitleSave();
 }
+
+/* ── การโยง (โน้ต v2 REQ-N4–N6) ──
+   การโยงโน้ต↔โน้ตมาจากข้อความ [[ชื่อโน้ต]] ที่พิมพ์ในบล็อก — เซิร์ฟเวอร์คำนวณ
+   ตารางโยงใหม่ทุกครั้งที่บล็อกถูกบันทึก แผงด้านล่างโน้ตแสดงทั้งโยงออก โยงมาจาก
+   และงานที่ผูกไว้ การโยงเข้าโน้ตเข้ารหัสทำได้ (ชื่อไม่ได้ถูกเข้ารหัส) แต่โน้ตเข้า
+   รหัสเองไม่มีการโยงที่ได้จากข้อความ */
+let noteTitleIndex = null;   // [{id, title}] ของบัญชี โหลดครั้งแรกที่พิมพ์ [[
+let acState = null;          // { textarea, pop, items, index, start } เมื่อ popup เปิดอยู่
+
+async function noteTitleIndexLoad() {
+    if (noteTitleIndex) return noteTitleIndex;
+    const data = await apiFetch(BASE_URL + '/api/notes');
+    noteTitleIndex = (data.notes || []).map(n => ({ id: Number(n.id), title: n.title }));
+    return noteTitleIndex;
+}
+
+function acClose() {
+    if (acState) { acState.pop.remove(); acState = null; }
+}
+
+function acDraw() {
+    if (!acState) return;
+    const list = acState.pop.querySelector('.ac-list');
+    list.innerHTML = acState.items.map((n, i) =>
+        '<button type="button" class="ac-item' + (i === acState.index ? ' active' : '') + '" data-title="' + escHtml(n.title) + '">' + escHtml(n.title) + '</button>'
+    ).join('');
+    const active = list.querySelector('.ac-item.active');
+    if (active) active.scrollIntoView({ block: 'nearest' });
+}
+
+// ช่วง [[query ที่กำลังพิมพ์ก่อนเคอร์เซอร์ หรือ null เมื่อไม่ได้พิมพ์
+function acMatch(value, caret) {
+    const before = value.slice(0, caret);
+    const m = before.match(/\[\[([^\[\]\n]*)$/);
+    return m ? { start: caret - m[1].length - 2, query: m[1] } : null;
+}
+
+async function acOnInput(ta) {
+    const match = acMatch(ta.value, ta.selectionStart);
+    if (!match) { acClose(); return; }
+    const all = await noteTitleIndexLoad();
+    const query = match.query.toLowerCase();
+    const items = all
+        .filter(n => n.id !== noteId && (query === '' || n.title.toLowerCase().includes(query)))
+        .slice(0, 8);
+    if (!items.length) { acClose(); return; }
+    if (acState && acState.textarea !== ta) acClose();
+    if (!acState) {
+        const pop = document.createElement('div');
+        pop.className = 'ac-pop';
+        pop.innerHTML = '<div class="ac-head">โยงไปยังโน้ต · ↑↓ เลือก · Enter โยง · Esc ปิด</div><div class="ac-list"></div>';
+        ta.after(pop);
+        // mousedown เพื่อเลือกก่อน blur ของ textarea และ click ยึกยือ (เช่น automation) ก็เลือกได้
+        const pickFrom = function (e) {
+            const item = e.target.closest('.ac-item');
+            if (item) { e.preventDefault(); acPick(ta, item.dataset.title); }
+        };
+        pop.addEventListener('mousedown', pickFrom);
+        pop.addEventListener('click', pickFrom);
+        acState = { textarea: ta, pop, items, index: 0, start: match.start };
+    } else {
+        acState.items = items;
+        acState.index = 0;
+        acState.start = match.start;
+    }
+    acDraw();
+}
+
+// แทน [[query ก่อนเคอร์เซอร์ด้วย [[ชื่อเต็ม]] แล้วส่ง input ให้บันทึกตามปกติ
+function acPick(ta, title) {
+    const st = acState;
+    if (!st) return;
+    const caret = ta.selectionStart;
+    ta.value = ta.value.slice(0, st.start) + '[[' + title + ']]' + ta.value.slice(caret);
+    const pos = st.start + title.length + 4;
+    ta.setSelectionRange(pos, pos);
+    acClose();
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.focus();
+}
+
+// แผงการโยงใต้โน้ต: โยงออก / โยงมาจาก / งานที่โยง (โน้ตเข้ารหัสแสดงหลังปลดล็อก
+// เพราะโหลดพร้อม loadBlocks/unlockNote เท่านั้น — REQ-N5)
+async function loadLinksPanel() {
+    const panel = document.getElementById('noteLinksPanel');
+    if (!panel) return;
+    try {
+        const data = await apiFetch(BASE_URL + '/api/notes/' + noteId + '/links');
+        const out = data.outgoing || [];
+        const inc = data.incoming || [];
+        const tasks = data.tasks || [];
+        const chip = (href, label) => '<a class="nlink-chip" href="' + href + '">' + escHtml(label) + '</a>';
+        panel.innerHTML = '<h3>การโยง</h3>'
+            + '<div class="nlink-group"><span class="nlink-label">โยงออก ([[ชื่อโน้ต]])</span>'
+            + (out.length ? out.map(n => chip(BASE_URL + '/notes/' + n.id, n.title)).join('') : '<span class="nlink-empty">ยังไม่มี — พิมพ์ [[ ในบล็อกข้อความเพื่อโยงไปโน้ตอื่น</span>')
+            + '</div>'
+            + '<div class="nlink-group"><span class="nlink-label">โยงมาจาก</span>'
+            + (inc.length ? inc.map(n => chip(BASE_URL + '/notes/' + n.id, n.title)).join('') : '<span class="nlink-empty">ยังไม่มีอะไรโยงมาที่นี่ — พิมพ์ [[ ในโน้ตอื่นเพื่อโยงมาที่นี่</span>')
+            + '</div>'
+            + '<div class="nlink-group"><span class="nlink-label">งานที่โยง</span>'
+            + (tasks.length ? tasks.map(t => chip(BASE_URL + '/projects?task=' + t.id, t.title + (t.project_name ? ' · ' + t.project_name : ''))).join('') : '<span class="nlink-empty">ยังไม่มี — กด "+ เลือกงาน" เพื่อโยงโน้ตนี้เข้ากับงานในโปรเจค</span>')
+            + (!IS_READ_ONLY ? '<button type="button" class="btn btn-sm" data-act="openTaskLinkPicker">+ เลือกงาน</button>' : '')
+            + '</div>';
+        panel.removeAttribute('aria-busy');
+    } catch {
+        panel.removeAttribute('aria-busy');
+        panel.innerHTML = '';
+    }
+}
+
+// หน้าต่างเลือกงาน: คลิกงาน = โยง คลิกงานที่โยงอยู่แล้ว = ถอด
+async function openTaskLinkPicker() {
+    const listEl = document.getElementById('taskLinkList');
+    if (!listEl) return;
+    try {
+        const [taskData, linkData] = await Promise.all([
+            apiFetch(BASE_URL + '/api/tasks'),
+            apiFetch(BASE_URL + '/api/notes/' + noteId + '/links'),
+        ]);
+        const linked = new Set((linkData.tasks || []).map(t => t.id));
+        const rows = [];
+        Object.entries(taskData.quadrants || {}).forEach(([q, list]) => {
+            (list || []).forEach(t => rows.push({ id: Number(t.id), title: t.title, q: Number(q) }));
+        });
+        const qlabel = { 0: 'ยังไม่จัด', 1: 'สำคัญ + เร่งด่วน', 2: 'สำคัญ + ไม่เร่งด่วน', 3: 'ไม่สำคัญ + เร่งด่วน', 4: 'ไม่สำคัญ + ไม่เร่งด่วน' };
+        listEl.innerHTML = rows.length
+            ? rows.map(t =>
+                '<button type="button" class="ac-item' + (linked.has(t.id) ? ' linked' : '') + '" data-id="' + t.id + '">'
+                + (linked.has(t.id) ? '✓ ' : '+ ') + escHtml(t.title)
+                + ' <span class="ac-q">' + (qlabel[t.q] || '') + '</span></button>'
+            ).join('')
+            : '<p class="quadrant-empty">ยังไม่มีงานในระบบ — สร้างงานในหน้างานหรือโปรเจคก่อน แล้วกลับมาโยงที่นี่</p>';
+
+        listEl.onclick = async function (e) {
+            const btn = e.target.closest('.ac-item');
+            if (!btn || !btn.dataset.id) return;
+            const taskId = Number(btn.dataset.id);
+            const wasLinked = btn.classList.contains('linked');
+            try {
+                await apiFetch(BASE_URL + '/api/notes/' + noteId + '/tasks/' + taskId, {
+                    method: wasLinked ? 'DELETE' : 'POST',
+                    body: wasLinked ? undefined : JSON.stringify({ task_id: taskId })
+                });
+                await loadLinksPanel();
+                openTaskLinkPicker();   // วาดรายการใหม่เพื่อเห็นเครื่องหมาย ✓ ล่าสุด
+            } catch (err) {
+                toast(err.message || 'โยงงานไม่สำเร็จ ลองอีกครั้ง', 'danger');
+            }
+        };
+        openModal('taskLinkSheet');
+    } catch (err) {
+        toast(err.message || 'โหลดงานไม่สำเร็จ ลองอีกครั้ง', 'danger');
+    }
+}
+window.openTaskLinkPicker = openTaskLinkPicker;

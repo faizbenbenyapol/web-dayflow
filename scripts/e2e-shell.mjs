@@ -1796,6 +1796,33 @@ async function main() {
         check(!!qnTodayFound, 'the box capture arrived too');
         made.notes.push(qnTodayFound.id);
 
+        // ---------- linking with [[ (โน้ต v2 REQ-N4–N5) ----------
+        await tab.goto(BASE + '/notes/' + qnFound.id);
+        await tab.settle();
+        await click(tab, '[data-act="addBlock"][data-args=\'["text"]\']');
+        await sleep(400);
+        const linkTarget = 'โน้ตเป้าหมาย ' + STAMP;
+        const target = await api(tab, '/api/notes', { method: 'POST', body: JSON.stringify({ title: linkTarget }) });
+        made.notes.push(target.body?.note?.id);
+        // พิมพ์ [[โน้ ในบล็อกใหม่ (ตั้งเคอร์เซอร์ท้ายข้อความก่อนยิง input ให้ autocomplete เห็น)
+        await tab.eval(`(() => { const el = document.querySelector('#blocksContainer .block:last-child .block-textarea');
+            el.value = 'ดูเพิ่มที่ [[โน้';
+            el.setSelectionRange(el.value.length, el.value.length);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            return true; })()`);
+        await sleep(600);
+        check(await tab.eval(`!!document.querySelector('.ac-pop .ac-item')`), 'typing [[ offers the other note');
+        await click(tab, '.ac-pop .ac-item');
+        await sleep(400);
+        check(await tab.eval(`document.querySelector('#blocksContainer .block:last-child .block-textarea').value.includes(${JSON.stringify('[[' + linkTarget + ']]')})`), 'picking fills the full [[title]]');
+        await sleep(1800); // รอบันทึกอัตโนมัติส่งขึ้นเซิร์ฟเวอร์
+        const targetLinks = await api(tab, `/api/notes/${target.body?.note?.id}/links`);
+        check((targetLinks.body?.incoming || []).some(n => n.title === 'จดด่วนจาก e2e ' + STAMP), 'the target note sees the backlink');
+        await tab.goto(BASE + '/notes/' + target.body?.note?.id);
+        await tab.settle();
+        check(await tab.eval(`document.getElementById('noteLinksPanel').textContent.includes('โยงมาจาก')`), 'the links panel renders');
+        check(await tab.eval(`document.getElementById('noteLinksPanel').textContent.includes('จดด่วนจาก e2e ' + ${JSON.stringify(STAMP)})`), 'and names the note that linked here');
+
         // ---------- phone ----------
         console.log('Phone');
         await tab.viewport({ width: 390, height: 844, mobile: true });

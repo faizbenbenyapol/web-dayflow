@@ -2852,3 +2852,20 @@
         display: none;
     }
 }
+
+/* ---------- โน้ตที่โยงมาในแผนงาน (โน้ต v2, REQ-N6) ---------- */
+.task-notes { margin-top: var(--space-4); }
+.task-notes h3 { margin: 0 0 var(--space-2); font-size: 0.9375rem; }
+.task-notes-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.task-note-link {
+    display: inline-flex;
+    padding: 2px 10px;
+    border: 1.5px solid var(--ink);
+    border-radius: 12px;
+    background: var(--highlighter);
+    font-size: 0.8125rem;
+    color: var(--ink);
+    text-decoration: none;
+}
+.task-note-link:hover { background: var(--butter); }
+.task-note-empty { margin: 0; font-size: 0.8125rem; color: var(--pencil); }

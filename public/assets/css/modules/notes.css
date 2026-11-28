@@ -476,3 +476,70 @@
         display: flex;
     }
 }
+
+/* ---------- การโยงและ autocomplete [[ (โน้ต v2, REQ-N4–N6) ---------- */
+.ac-pop {
+    margin: var(--space-2) 0 0;
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-card);
+    background: var(--paper);
+    box-shadow: 0 8px 20px rgb(0 0 0 / .14);
+    overflow: hidden;
+    max-width: 420px;
+    position: relative;
+    z-index: 5;
+}
+.ac-head {
+    padding: 4px 12px;
+    font-size: 0.75rem;
+    color: var(--pencil);
+    background: var(--paper-sunk);
+    border-bottom: 1px solid var(--rule);
+}
+.ac-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 0.875rem;
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+.ac-item.active,
+.ac-item:hover { background: var(--butter); }
+.ac-item.linked { color: var(--pencil); }
+.ac-q { font-size: 0.75rem; color: var(--pencil); }
+.note-links {
+    margin-top: var(--space-5);
+    border-top: 1.5px solid var(--rule-strong);
+    padding-top: var(--space-3);
+}
+.note-links h3 { margin: 0 0 var(--space-2); font-size: 0.9375rem; }
+.nlink-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: baseline;
+    margin-bottom: var(--space-2);
+}
+.nlink-label {
+    flex: none;
+    font-size: 0.75rem;
+    color: var(--pencil);
+    min-width: 120px;
+}
+.nlink-empty { font-size: 0.8125rem; color: var(--pencil); }
+.nlink-chip {
+    display: inline-flex;
+    padding: 2px 10px;
+    border: 1.5px solid var(--ink);
+    border-radius: 12px;
+    background: var(--highlighter);
+    font-size: 0.8125rem;
+    color: var(--ink);
+    text-decoration: none;
+}
+.nlink-chip:hover { background: var(--butter); }

@@ -5,6 +5,7 @@
 
 require_once ROOT . '/models/Note.php';
 require_once ROOT . '/models/NoteBlock.php';
+require_once ROOT . '/models/NoteLink.php';
 require_once ROOT . '/core/TelegramService.php';
 
 class NoteController
@@ -288,6 +289,8 @@ class NoteController
         }
 
         $bid = NoteBlock::create($noteId, $type, $content);
+        // เนื้อหาเปลี่ยน ชุดการโยง [[ ]] ของโน้ตต้องคำนวณใหม่ (โน้ตเข้ารหัสข้ามใน model)
+        NoteLink::syncFromContent($userId, $noteId);
         Response::json(['ok' => true, 'id' => $bid], 201);
     }
 
@@ -311,6 +314,7 @@ class NoteController
         }
 
         NoteBlock::update($blockId, $noteId, $type, $content);
+        NoteLink::syncFromContent($userId, $noteId);
         Response::json(['ok' => true]);
     }
 
@@ -323,6 +327,7 @@ class NoteController
         if (!$note) Response::json(['error' => 'ไม่พบโน้ต'], 404);
 
         NoteBlock::delete($blockId, $noteId);
+        NoteLink::syncFromContent($userId, $noteId);
         Response::json(['ok' => true]);
     }
 
@@ -336,5 +341,78 @@ class NoteController
         $items = Request::json()['items'] ?? [];
         NoteBlock::reorder($noteId, $items);
         Response::json(['ok' => true]);
+    }
+
+    /**
+     * GET /api/notes/{id}/links — ข้อมูลการโยงทั้งหมดของโน้ต (REQ-N4–N6)
+     *
+     * outgoing = โน้ตที่โน้ตนี้โยงออกไปหา, incoming = โน้ตที่โยงมาหา (backlinks),
+     * tasks = งานที่ผูกไว้ คืนให้เฉพาะเจ้าของโน้ต แผงหน้าจอแสดงเฉพาะหลังปลดล็อก
+     * โน้ตเข้ารหัส (REQ-N5) — ฝั่ง client กับข้อมูลของตัวเองเท่านั้น
+     */
+    public function apiLinks(string $id): void
+    {
+        $userId = Auth::userId();
+        $noteId = (int)$id;
+        if (!Note::getById($noteId, $userId)) Response::json(['error' => 'ไม่พบโน้ต'], 404);
+
+        Response::json([
+            'outgoing' => NoteLink::outgoing($userId, $noteId),
+            'incoming' => NoteLink::incoming($userId, $noteId),
+            'tasks'    => NoteLink::linkedTasks($userId, $noteId),
+        ]);
+    }
+
+    /**
+     * POST /api/notes/{id}/tasks — โยงงานเข้ากับโน้ต (REQ-N6)
+     *
+     * รับ task_id งานต้องอยู่ในโปรเจคที่ผู้เรียกมองเห็น ผูกซ้ำได้เงียบ ๆ
+     * id ของงานอื่น/ที่ลบแล้วตอบ 404 ข้อความเดียวกัน (EDGE-N8)
+     */
+    public function apiTaskLinkCreate(string $id): void
+    {
+        $userId = Auth::userId();
+        $noteId = (int)$id;
+        if (!Note::getById($noteId, $userId)) Response::json(['error' => 'ไม่พบโน้ต'], 404);
+
+        $taskId = (int)Request::input('task_id', 0);
+        if ($taskId <= 0) Response::json(['error' => 'รหัสงานไม่ถูกต้อง'], 422);
+
+        try {
+            NoteLink::linkTask($userId, $noteId, $taskId);
+        } catch (ProjectColumnException $e) {
+            Response::json(['error' => $e->getMessage()], $e->httpStatus);
+        }
+        Response::json(['ok' => true]);
+    }
+
+    /**
+     * DELETE /api/notes/{id}/tasks/{tid} — ถอดการโยงงานออกจากโน้ต
+     */
+    public function apiTaskLinkDelete(string $id, string $tid): void
+    {
+        $userId = Auth::userId();
+        $noteId = (int)$id;
+        if (!Note::getById($noteId, $userId)) Response::json(['error' => 'ไม่พบโน้ต'], 404);
+
+        try {
+            NoteLink::unlinkTask($userId, $noteId, (int)$tid);
+        } catch (ProjectColumnException $e) {
+            Response::json(['error' => $e->getMessage()], $e->httpStatus);
+        }
+        Response::json(['ok' => true]);
+    }
+
+    /**
+     * GET /api/notes/by-task/{tid} — โน้ตของผู้เรียกที่โยงกับงานหนึ่ง
+     *
+     * ใช้ในแผงงานของโปรเจค (REQ-N6 อีกฝั่ง) กรองด้วย user_id ของผู้เรียกเสมอ
+     * จึงเห็นเฉพาะโน้ตของตัวเอง งานของคนอื่นคืนรายการว่าง ไม่รั่วอะไร
+     */
+    public function apiNotesByTask(string $tid): void
+    {
+        $userId = Auth::userId();
+        if ($userId <= 0) Response::json(['notes' => []]);
+        Response::json(['notes' => NoteLink::notesForTask($userId, (int)$tid)]);
     }
 }

@@ -415,6 +415,7 @@ class ProjectFinance
 
     /**
      * เปลี่ยนขั้นของค่าใช้จ่าย พร้อมบันทึกว่าใครทำเมื่อไหร่ (REQ-F2)
+     * ตรวจและเขียนภายใน lock ของโปรเจกต์ (กันสองคนกดพร้อมกัน last-write-wins)
      *
      * @param int $projectId รหัสโปรเจกต์
      * @param int $id รหัสค่าใช้จ่าย
@@ -430,50 +431,54 @@ class ProjectFinance
         if (!in_array($toState, self::EXPENSE_STATES, true)) {
             throw new ProjectColumnException(422, 'ขั้นของค่าใช้จ่ายไม่ถูกต้อง');
         }
-        $expense = self::findExpense($projectId, $id);
-        if (!$expense) {
-            throw new ProjectColumnException(404, 'ไม่พบค่าใช้จ่าย');
-        }
-        $state = (string)$expense['state'];
 
-        if ($toState === 'pending') {
-            if ($state !== 'draft' && $state !== 'rejected') {
-                throw new ProjectColumnException(422, 'ค่าใช้จ่ายนี้ส่งขออนุมัติไปแล้ว');
+        /** @var array{state: string, finance_entry_id: int|null} $result */
+        $result = ProjectColumn::locked($projectId, static function () use ($projectId, $id, $toState, $userId, $project, $personalEntry): array {
+            $expense = self::findExpense($projectId, $id);
+            if (!$expense) {
+                throw new ProjectColumnException(404, 'ไม่พบค่าใช้จ่าย');
             }
-            DB::run('UPDATE project_expenses SET state = ? WHERE id = ?', ['pending', $id]);
-        } elseif ($toState === 'approved' || $toState === 'rejected') {
-            self::assertCanApprove($project, $userId, $expense['created_by'] === null ? null : (int)$expense['created_by'], 'อนุมัติค่าใช้จ่าย');
-            if ($state !== 'pending') {
-                throw new ProjectColumnException(422, 'ค่าใช้จ่ายนี้ไม่ได้อยู่ระหว่างรออนุมัติ');
-            }
-            DB::run(
-                'UPDATE project_expenses SET state = ?, approval_by = ?, approval_at = CURRENT_TIMESTAMP WHERE id = ?',
-                [$toState, $userId > 0 ? $userId : null, $id]
-            );
-        } elseif ($toState === 'paid') {
-            self::assertCanApprove($project, $userId, $expense['created_by'] === null ? null : (int)$expense['created_by'], 'บันทึกจ่ายแล้ว');
-            if ($state !== 'approved') {
-                throw new ProjectColumnException(422, 'จ่ายได้เฉพาะค่าใช้จ่ายที่อนุมัติแล้ว');
-            }
-            DB::run(
-                'UPDATE project_expenses SET state = ?, paid_by = ?, paid_at = CURRENT_TIMESTAMP WHERE id = ?',
-                ['paid', $userId > 0 ? $userId : null, $id]
-            );
-        }
+            $state = (string)$expense['state'];
 
-        $financeEntryId = null;
-        if ($toState === 'paid' && $personalEntry && $userId > 0) {
-            $financeEntryId = Finance::create($userId, [
-                'type' => 'expense',
-                'amount' => (string)$expense['amount'],
-                'category_id' => null,
-                'description' => 'ค่าใช้จ่ายโปรเจกต์ "' . $expense['title'] . '"',
-                'txn_date' => date('Y-m-d'),
-            ]);
-            DB::run('UPDATE project_expenses SET paid_by = ? WHERE id = ?', [$userId, $id]);
-        }
+            if ($toState === 'pending') {
+                if ($state !== 'draft' && $state !== 'rejected') {
+                    throw new ProjectColumnException(422, 'ค่าใช้จ่ายนี้ส่งขออนุมัติไปแล้ว');
+                }
+                DB::run('UPDATE project_expenses SET state = ? WHERE id = ?', ['pending', $id]);
+            } elseif ($toState === 'approved' || $toState === 'rejected') {
+                self::assertCanApprove($project, $userId, $expense['created_by'] === null ? null : (int)$expense['created_by'], 'อนุมัติค่าใช้จ่าย');
+                if ($state !== 'pending') {
+                    throw new ProjectColumnException(422, 'ค่าใช้จ่ายนี้ไม่ได้อยู่ระหว่างรออนุมัติ');
+                }
+                DB::run(
+                    'UPDATE project_expenses SET state = ?, approval_by = ?, approval_at = CURRENT_TIMESTAMP WHERE id = ?',
+                    [$toState, $userId > 0 ? $userId : null, $id]
+                );
+            } elseif ($toState === 'paid') {
+                self::assertCanApprove($project, $userId, $expense['created_by'] === null ? null : (int)$expense['created_by'], 'บันทึกจ่ายแล้ว');
+                if ($state !== 'approved') {
+                    throw new ProjectColumnException(422, 'จ่ายได้เฉพาะค่าใช้จ่ายที่อนุมัติแล้ว');
+                }
+                DB::run(
+                    'UPDATE project_expenses SET state = ?, paid_by = ?, paid_at = CURRENT_TIMESTAMP WHERE id = ?',
+                    ['paid', $userId > 0 ? $userId : null, $id]
+                );
+            }
 
-        return ['state' => $toState, 'finance_entry_id' => $financeEntryId];
+            $financeEntryId = null;
+            if ($toState === 'paid' && $personalEntry && $userId > 0) {
+                $financeEntryId = Finance::create($userId, [
+                    'type' => 'expense',
+                    'amount' => (string)$expense['amount'],
+                    'category_id' => null,
+                    'description' => 'ค่าใช้จ่ายโปรเจกต์ "' . $expense['title'] . '"',
+                    'txn_date' => date('Y-m-d'),
+                ]);
+            }
+
+            return ['state' => $toState, 'finance_entry_id' => $financeEntryId];
+        });
+        return $result;
     }
 
     /**
@@ -495,7 +500,8 @@ class ProjectFinance
         if (!in_array($expense['state'], ['draft', 'rejected'], true)) {
             throw new ProjectColumnException(422, 'ค่าใช้จ่ายที่อนุมัติหรือจ่ายแล้วลบไม่ได้ เป็นประวัติเงินของโปรเจกต์');
         }
-        if (!$isAdmin && (int)($expense['created_by'] ?? 0) !== $userId) {
+        // created_by เป็น NULL เมื่อผู้สร้างถูกลบไปแล้ว (FK SET NULL) — ไม่ใช่ของใคร ผู้ดูแลเท่านั้นลบได้
+        if (!$isAdmin && ($expense['created_by'] === null || (int)$expense['created_by'] !== $userId)) {
             throw new ProjectColumnException(403, 'คุณไม่มีสิทธิ์ลบค่าใช้จ่ายนี้');
         }
         DB::run('DELETE FROM project_expenses WHERE id = ?', [$id]);

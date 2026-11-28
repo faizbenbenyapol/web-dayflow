@@ -187,8 +187,9 @@ test('expenses run draft, pending, approved, paid and every step is logged', fun
         'an expense waiting for approval cannot change money');
     assertSame(422, $f['member']->post("/api/projects/expenses/{$exp}/state", ['action' => 'submit'])['status'], 'submitting twice is refused');
     assertSame(403, $f['member']->post("/api/projects/expenses/{$exp}/state", ['action' => 'approve'])['status'], 'a member cannot approve');
-    assertSame(422, $f['viewer']->post("/api/projects/expenses/{$exp}/state", ['action' => 'submit'])['status'],
-        'submitting again while pending says so (the viewer never writes)');
+    // ผู้ดูส่งขออนุมัติไม่ได้เลย — gate สิทธิ์ (สมาชิกขึ้นไป) ตอบก่อนตรวจขั้น (ผลตรวจอิสระ P3 ข้อ 3)
+    assertSame(403, $f['viewer']->post("/api/projects/expenses/{$exp}/state", ['action' => 'submit'])['status'],
+        'a viewer cannot submit an expense (the role gate answers first)');
     // REQ-P11: แขกไม่เห็นข้อมูลเงินเลยก่อนเจ้าของเปิด "แชร์ตัวเลขเงินด้วย"
     assertSame(404, finGuest($f['owner'], $pid)['client']->post("/api/projects/expenses/{$exp}/state", ['action' => 'submit'])['status']);
 
@@ -450,4 +451,117 @@ test('an issued quotation converts into an invoice draft that copies everything'
     // ใบเสนอราคาต้นทางไม่เปลี่ยน และแปลงซ้ำได้ (เกิดร่างใหม่อีกใบ)
     assertSame('issued', finDoc($f['owner'], $pid, $q)['state']);
     assertSame(201, $f['owner']->post("/api/projects/documents/{$q}/convert", [])['status']);
+});
+
+/* ── ผลตรวจอิสระ P3 (2026-11-28): ปิดช่องแขกเขียนเงิน รั่วสมุดรายชื่อ ฯลฯ ── */
+
+/**
+ * ค่าใช้จ่ายหนึ่งจาก payload บัญชี
+ *
+ * @return array<string, mixed>
+ */
+function finExpense(TestClient $client, int $projectId, int $expenseId): array
+{
+    $found = array_values(array_filter(
+        finPayload($client, $projectId)['expenses'],
+        static fn(array $e): bool => (int)$e['id'] === $expenseId
+    ));
+    return $found[0] ?? [];
+}
+
+test('guests read shared money but cannot write anything and never get the contact book', function (TestClient $_c): void {
+    $pid = finProject('แขกเขียนเงินไม่ได้');
+    $f = finFixture();
+
+    $draft = (int)($f['member']->json($f['member']->post("/api/projects/{$pid}/expenses", ['title' => 'ร่างของสมาชิก', 'amount' => '900']))['id'] ?? 0);
+    $contact = (int)($f['owner']->json($f['owner']->post("/api/projects/{$pid}/contacts", ['name' => 'บริษัท ลูกค้าจริง จำกัด', 'address' => '888 ถนนสุขุมวิท', 'tax_id' => '1234567890123', 'phone' => '0812345678']))['id'] ?? 0);
+    $doc = finInvoice($f['member'], $pid, ['contact_id' => $contact]);
+    $receipt = $f['member']->upload("/api/projects/expenses/{$draft}/receipts", 'file', 'receipt.txt', 'ใบเสร็จทดสอบ');
+    assertSame(201, $receipt['status'], $receipt['body']);
+    $fid = (int)($f['member']->json($receipt)['file_id'] ?? 0);
+
+    $guest = finGuest($f['owner'], $pid);
+    $g = $guest['client'];
+    assertSame(200, $f['owner']->request('PUT', "/api/projects/{$pid}/issuer", ['share_show_money' => 1])['status']);
+
+    // ข้อ 1: สมุดรายชื่อ (ข้อมูลส่วนบุคคล) ไม่ออกทางลิงก์แชร์แม้เปิดแชร์ตัวเลขเงิน
+    $res = $g->get("/api/projects/{$pid}/finance");
+    assertSame(200, $res['status'], 'the owner opted in, guests read money');
+    $payload = $g->json($res);
+    assertFalse(array_key_exists('contacts', $payload), 'the contact book never leaves via a share link');
+    assertFalse($payload['documents'] === [], 'documents are still shared with the guest');
+
+    // ข้อ 2: แขก Editor เขียนโมดูลเงินไม่ได้ทุก endpoint — อ่านอย่างเดียว
+    assertSame(403, $g->post("/api/projects/{$pid}/expenses", ['title' => 'จากแขก', 'amount' => '1'])['status'], 'a guest cannot create an expense');
+    assertSame(403, $g->request('PUT', "/api/projects/expenses/{$draft}", ['amount' => '77777'])['status'], 'a guest cannot edit a member draft');
+    assertSame(403, $g->request('DELETE', "/api/projects/expenses/{$draft}", [])['status'], 'a guest cannot delete an expense');
+    assertSame(403, $g->upload("/api/projects/expenses/{$draft}/receipts", 'file', 'from-guest.txt', 'แขก')['status'], 'a guest cannot attach receipts');
+    assertSame(403, $g->get("/api/projects/expenses/{$draft}/receipts/{$fid}")['status'], 'guests never open receipts');
+    assertSame(403, $g->request('DELETE', "/api/projects/expenses/{$draft}/receipts/{$fid}", [])['status'], 'a guest cannot remove receipts');
+    assertSame(403, $g->post("/api/projects/{$pid}/documents", ['doc_type' => 'invoice', 'items' => [
+        ['description' => 'จากแขก', 'quantity' => '1', 'unit_price' => '888888', 'line_discount' => '0'],
+    ]])['status'], 'a guest cannot create a document');
+    assertSame(403, $g->request('PUT', "/api/projects/documents/{$doc}", ['note' => 'แก้จากแขก'])['status'], 'a guest cannot edit a document');
+    assertSame(403, $g->request('DELETE', "/api/projects/documents/{$doc}", [])['status'], 'a guest cannot delete a document');
+
+    // ทีมยังใช้ได้ตามเดิม — กันเกิน
+    assertSame(200, $f['member']->get("/api/projects/expenses/{$draft}/receipts/{$fid}")['status'], 'members still open receipts');
+    assertSame(200, $f['owner']->request('PUT', "/api/projects/documents/{$doc}", ['note' => 'ทีมแก้ได้'])['status']);
+});
+
+test('a viewer cannot submit an expense for approval', function (TestClient $_c): void {
+    $pid = finProject('ผู้ดูส่งขออนุมัติ');
+    $f = finFixture();
+    $exp = (int)($f['owner']->json($f['owner']->post("/api/projects/{$pid}/expenses", ['title' => 'ร่าง', 'amount' => '100']))['id'] ?? 0);
+
+    // ข้อ 3: ส่งขออนุมัติ = สมาชิกขึ้นไป (ผู้ดูดูอย่างเดียว ตารางหัวข้อ 6)
+    assertSame(403, $f['viewer']->post("/api/projects/expenses/{$exp}/state", ['action' => 'submit'])['status'], 'a viewer only reads');
+    assertSame('draft', finExpense($f['owner'], $pid, $exp)['state'], 'nothing changed by the viewer');
+    assertSame(200, $f['member']->post("/api/projects/expenses/{$exp}/state", ['action' => 'submit'])['status'], 'members still submit');
+    assertSame('pending', finExpense($f['owner'], $pid, $exp)['state']);
+});
+
+test('money is received only on issued invoices, never zero, and issued documents refuse frozen fields', function (TestClient $_c): void {
+    $pid = finProject('กันรับเงินผิดทาง');
+    $f = finFixture();
+
+    // ข้อ 4: ใบเสนอราคาที่ออกแล้วรับเงินไม่ได้ (REQ-F9 — การรับเงินเป็นของใบแจ้งหนี้)
+    $q = finInvoice($f['owner'], $pid, ['doc_type' => 'quotation']);
+    assertSame(200, $f['owner']->post("/api/projects/documents/{$q}/issue", [])['status']);
+    assertSame(422, $f['owner']->post("/api/projects/documents/{$q}/payments", ['amount' => '50'])['status'], 'a quotation never receives money');
+
+    // ข้อ 6: รับเงิน 0.00 บาทไม่ยอม
+    $inv = finInvoice($f['owner'], $pid);
+    assertSame(200, $f['owner']->post("/api/projects/documents/{$inv}/issue", [])['status']);
+    assertSame(422, $f['owner']->post("/api/projects/documents/{$inv}/payments", ['amount' => '0'])['status'], 'a zero payment is nonsense');
+    assertSame(422, $f['owner']->post("/api/projects/documents/{$inv}/payments", ['amount' => '0.00'])['status']);
+    assertSame(422, $f['owner']->post("/api/projects/documents/{$inv}/payments", ['amount' => '-5'])['status']);
+    assertSame(200, $f['owner']->post("/api/projects/documents/{$inv}/payments", ['amount' => '50'])['status']);
+
+    // ข้อ 8: เอกสารที่ออกแล้วส่งช่อง freeze มาตอบ 422 ชัดเจน ไม่เงียบผ่าน (EDGE-F2)
+    assertSame(422, $f['owner']->request('PUT', "/api/projects/documents/{$inv}", ['contact_id' => null])['status']);
+    assertSame(422, $f['owner']->request('PUT', "/api/projects/documents/{$inv}", ['issue_date' => '2027-01-05'])['status']);
+    assertSame(422, $f['owner']->request('PUT', "/api/projects/documents/{$inv}", ['vat_mode' => 'included'])['status']);
+    assertSame(422, $f['owner']->request('PUT', "/api/projects/documents/{$inv}", ['withholding_rate' => '1'])['status']);
+    assertSame(422, $f['owner']->request('PUT', "/api/projects/documents/{$inv}", ['items' => [
+        ['description' => 'ลองแก้หลังออก', 'quantity' => '1', 'unit_price' => '1', 'line_discount' => '0'],
+    ]])['status']);
+    assertSame(422, $f['owner']->request('PUT', "/api/projects/documents/{$inv}", [])['status'], 'nothing to change is a 422 too');
+    assertSame(200, $f['owner']->request('PUT', "/api/projects/documents/{$inv}", ['note' => 'โอนภายใน 7 วัน'])['status']);
+    assertSame('โอนภายใน 7 วัน', finDoc($f['owner'], $pid, $inv)['note']);
+    assertSame('50.00', finDoc($f['owner'], $pid, $inv)['paid_amount']);
+});
+
+test('the print page is team-only even when money is shared', function (TestClient $_c): void {
+    $pid = finProject('พิมพ์เฉพาะทีม');
+    $f = finFixture();
+    $inv = finInvoice($f['owner'], $pid);
+    assertSame(200, $f['owner']->post("/api/projects/documents/{$inv}/issue", [])['status']);
+
+    $guest = finGuest($f['owner'], $pid);
+    assertSame(404, $guest['client']->get("/projects/print/{$inv}")['status'], 'guests see no money by default');
+    assertSame(200, $f['owner']->request('PUT', "/api/projects/{$pid}/issuer", ['share_show_money' => 1])['status']);
+    // ข้อ 5: หน้าพิมพ์แขกเข้าไม่ได้แม้เปิดแชร์ตัวเลขเงิน
+    assertSame(403, $guest['client']->get("/projects/print/{$inv}")['status'], 'the print page is team-only');
+    assertSame(200, $f['owner']->get("/projects/print/{$inv}")['status'], 'the team still prints');
 });

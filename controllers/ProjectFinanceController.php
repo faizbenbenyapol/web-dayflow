@@ -45,7 +45,21 @@ class ProjectFinanceController
     }
 
     /**
+     * ปิดทุกทางเขียนของแขกลิงก์แชร์ในโมดูลเงิน (REQ-P11 + กฎ D-5 ของเฟสนี้):
+     * แขกอ่านได้อย่างเดียวเมื่อเจ้าของเปิด "แชร์ตัวเลขเงินด้วย" เขียนไม่ได้ทุก endpoint
+     *
+     * @param string $message ข้อความบอกแขกว่าทำสิ่งนี้ไม่ได้
+     */
+    private function denyGuestWrites(string $message): void
+    {
+        if (Auth::userId() <= 0) {
+            Response::json(['error' => $message], 403);
+        }
+    }
+
+    /**
      * GET /api/projects/{id}/finance — ข้อมูลบัญชีทั้งก้อนของโปรเจกต์
+     * สมุดรายชื่อลูกค้าไม่ออกทางลิงก์แชร์ทุกกรณี (ข้อมูลส่วนบุคคล — สเปกหัวข้อ 6)
      *
      * @param string $id รหัสโปรเจกต์จาก URL
      */
@@ -54,10 +68,9 @@ class ProjectFinanceController
         $project = $this->loadFinanceProject($id);
         $projectId = (int)$project['id'];
 
-        Response::json([
+        $data = [
             'budgets' => ProjectFinance::listBudgets($projectId),
             'expenses' => ProjectFinance::listExpenses($projectId),
-            'contacts' => ProjectFinance::listContacts($projectId),
             'documents' => ProjectDocument::listForProject($projectId),
             'issuer' => [
                 'name' => $project['issuer_name'] ?? null,
@@ -67,7 +80,11 @@ class ProjectFinanceController
                 'has_logo' => !empty($project['issuer_logo_file_id']),
             ],
             'share_show_money' => (bool)($project['share_show_money'] ?? false),
-        ]);
+        ];
+        if (Auth::userId() > 0) {
+            $data['contacts'] = ProjectFinance::listContacts($projectId);
+        }
+        Response::json($data);
     }
 
     /* ── หมวดงบประมาณ (REQ-F1) ── */
@@ -155,6 +172,7 @@ class ProjectFinanceController
     public function apiExpenseCreate(string $id): void
     {
         $project = $this->loadProject((int)$id);
+        $this->denyGuestWrites('ลิงก์แชร์เพิ่มค่าใช้จ่ายไม่ได้');
         $this->requireRole($project, 'member', 'เพิ่มค่าใช้จ่าย');
         $projectId = (int)$project['id'];
         $userId = Auth::userId();
@@ -175,6 +193,7 @@ class ProjectFinanceController
     public function apiExpenseUpdate(string $eid): void
     {
         [$project, $expense] = $this->loadExpense((int)$eid);
+        $this->denyGuestWrites('ลิงก์แชร์แก้ค่าใช้จ่ายไม่ได้');
         $this->requireRole($project, 'member', 'แก้ค่าใช้จ่าย');
 
         try {
@@ -196,9 +215,7 @@ class ProjectFinanceController
     {
         [$project, $expense] = $this->loadExpense((int)$eid);
         $userId = Auth::userId();
-        if ($userId <= 0) {
-            Response::json(['error' => 'ลิงก์แชร์เปลี่ยนขั้นค่าใช้จ่ายไม่ได้'], 403);
-        }
+        $this->denyGuestWrites('ลิงก์แชร์เปลี่ยนขั้นค่าใช้จ่ายไม่ได้');
 
         $action = (string)(Request::json()['action'] ?? '');
         $toState = match ($action) {
@@ -211,8 +228,11 @@ class ProjectFinanceController
         if ($toState === '') {
             Response::json(['error' => 'การกระทำไม่ถูกต้อง'], 422);
         }
-        if ($toState !== 'pending') {
-            // อนุมัติ/ไม่อนุมัติ/จ่าย = ผู้ดูแลขึ้นไป (gate ของตัวเองอยู่ใน model)
+        if ($toState === 'pending') {
+            // ส่งขออนุมัติ = สมาชิกขึ้นไป ผู้ดูดูอย่างเดียว (ตารางหัวข้อ 6 ของสเปก)
+            $this->requireRole($project, 'member', 'ส่งขออนุมัติค่าใช้จ่าย');
+        } else {
+            // อนุมัติ/ไม่อนุมัติ/จ่าย = ผู้ดูแลขึ้นไป (gate อนุมัติของตัวเองอยู่ใน model)
             $this->requireRole($project, 'admin', 'อนุมัติค่าใช้จ่าย');
         }
 
@@ -249,6 +269,7 @@ class ProjectFinanceController
     public function apiExpenseDelete(string $eid): void
     {
         [$project, $expense] = $this->loadExpense((int)$eid);
+        $this->denyGuestWrites('ลิงก์แชร์ลบค่าใช้จ่ายไม่ได้');
         $userId = Auth::userId();
         $isAdmin = !empty($project['is_owner']) || ($project['user_role'] ?? '') === 'Admin';
 
@@ -291,6 +312,7 @@ class ProjectFinanceController
     public function apiReceiptUpload(string $eid): void
     {
         [$project, $expense] = $this->loadExpense((int)$eid);
+        $this->denyGuestWrites('ลิงก์แชร์แนบใบเสร็จไม่ได้');
         $this->requireRole($project, 'member', 'แนบใบเสร็จ');
         $upload = FileStore::acceptUpload($_FILES['file'] ?? null);
 
@@ -312,7 +334,7 @@ class ProjectFinanceController
 
     /**
      * GET /api/projects/expenses/{eid}/receipts/{fid} — ดู/ดาวน์โหลดใบเสร็จ
-     * ทีมในโปรเจกต์เท่านั้น แขกไม่เห็น (ข้อมูลเงินตาม REQ-P11)
+     * ทีมในโปรเจกต์เท่านั้น แขกไม่เห็นแม้เปิดแชร์ตัวเลขเงิน (REQ-P11)
      *
      * @param string $eid รหัสค่าใช้จ่ายจาก URL
      * @param string $fid รหัสไฟล์จาก URL
@@ -320,6 +342,7 @@ class ProjectFinanceController
     public function apiReceiptDownload(string $eid, string $fid): never
     {
         [$project, $expense] = $this->loadExpense((int)$eid);
+        $this->denyGuestWrites('ลิงก์แชร์ไม่เปิดใบเสร็จ');
         $this->requireRole($project, 'member', 'ดูใบเสร็จ');
         $file = ProjectFinance::findReceiptFile((int)$expense['id'], (int)$fid);
         if (!$file || (!$file['file_path'] && !$file['drive_id'])) {
@@ -344,6 +367,7 @@ class ProjectFinanceController
     {
         [$project, $expense] = $this->loadExpense((int)$eid);
         $userId = Auth::userId();
+        $this->denyGuestWrites('ลิงก์แชร์ถอดใบเสร็จไม่ได้');
         $this->requireRole($project, 'member', 'แนบใบเสร็จ');
         $file = ProjectFinance::findReceiptFile((int)$expense['id'], (int)$fid);
         if (!$file) {
@@ -386,9 +410,7 @@ class ProjectFinanceController
     public function apiContactCreate(string $id): void
     {
         $project = $this->loadProject((int)$id);
-        if (Auth::userId() <= 0) {
-            Response::json(['error' => 'ลิงก์แชร์จัดการรายชื่อไม่ได้'], 403);
-        }
+        $this->denyGuestWrites('ลิงก์แชร์จัดการรายชื่อไม่ได้');
         $this->requireRole($project, 'member', 'จัดการรายชื่อ');
         $projectId = (int)$project['id'];
 
@@ -408,9 +430,7 @@ class ProjectFinanceController
     public function apiContactUpdate(string $cid): void
     {
         [$project] = $this->loadContact((int)$cid);
-        if (Auth::userId() <= 0) {
-            Response::json(['error' => 'ลิงก์แชร์จัดการรายชื่อไม่ได้'], 403);
-        }
+        $this->denyGuestWrites('ลิงก์แชร์จัดการรายชื่อไม่ได้');
         $this->requireRole($project, 'member', 'จัดการรายชื่อ');
 
         try {
@@ -430,9 +450,7 @@ class ProjectFinanceController
     public function apiContactDelete(string $cid): void
     {
         [$project] = $this->loadContact((int)$cid);
-        if (Auth::userId() <= 0) {
-            Response::json(['error' => 'ลิงก์แชร์จัดการรายชื่อไม่ได้'], 403);
-        }
+        $this->denyGuestWrites('ลิงก์แชร์จัดการรายชื่อไม่ได้');
         $this->requireRole($project, 'member', 'จัดการรายชื่อ');
 
         try {
@@ -470,6 +488,7 @@ class ProjectFinanceController
     public function apiDocumentCreate(string $id): void
     {
         $project = $this->loadFinanceProject($id);
+        $this->denyGuestWrites('ลิงก์แชร์สร้างเอกสารไม่ได้');
         $this->requireRole($project, 'member', 'สร้างเอกสาร');
         $projectId = (int)$project['id'];
         $userId = Auth::userId();
@@ -491,6 +510,7 @@ class ProjectFinanceController
     public function apiDocumentUpdate(string $did): void
     {
         [$project, $document] = $this->loadDocument((int)$did);
+        $this->denyGuestWrites('ลิงก์แชร์แก้เอกสารไม่ได้');
         $this->requireRole($project, 'member', 'แก้เอกสาร');
 
         try {
@@ -509,6 +529,7 @@ class ProjectFinanceController
     public function apiDocumentDelete(string $did): void
     {
         [$project, $document] = $this->loadDocument((int)$did);
+        $this->denyGuestWrites('ลิงก์แชร์ลบเอกสารไม่ได้');
         $this->requireRole($project, 'member', 'ลบเอกสาร');
 
         try {
@@ -528,10 +549,8 @@ class ProjectFinanceController
     public function apiDocumentIssue(string $did): void
     {
         [$project, $document] = $this->loadDocument((int)$did);
+        $this->denyGuestWrites('ลิงก์แชร์ออกเอกสารไม่ได้');
         $userId = Auth::userId();
-        if ($userId <= 0) {
-            Response::json(['error' => 'ลิงก์แชร์ออกเอกสารไม่ได้'], 403);
-        }
         $this->requireRole($project, 'admin', 'ออกเอกสาร');
 
         try {
@@ -551,10 +570,7 @@ class ProjectFinanceController
     public function apiDocumentSent(string $did): void
     {
         [$project, $document] = $this->loadDocument((int)$did);
-        $userId = Auth::userId();
-        if ($userId <= 0) {
-            Response::json(['error' => 'ลิงก์แชร์เปลี่ยนสถานะเอกสารไม่ได้'], 403);
-        }
+        $this->denyGuestWrites('ลิงก์แชร์เปลี่ยนสถานะเอกสารไม่ได้');
         $this->requireRole($project, 'admin', 'เปลี่ยนสถานะเอกสาร');
 
         try {
@@ -574,10 +590,8 @@ class ProjectFinanceController
     public function apiDocumentCancel(string $did): void
     {
         [$project, $document] = $this->loadDocument((int)$did);
+        $this->denyGuestWrites('ลิงก์แชร์ยกเลิกเอกสารไม่ได้');
         $userId = Auth::userId();
-        if ($userId <= 0) {
-            Response::json(['error' => 'ลิงก์แชร์ยกเลิกเอกสารไม่ได้'], 403);
-        }
         $this->requireRole($project, 'admin', 'ยกเลิกเอกสาร');
 
         try {
@@ -598,10 +612,8 @@ class ProjectFinanceController
     public function apiDocumentConvert(string $did): void
     {
         [$project, $document] = $this->loadDocument((int)$did);
+        $this->denyGuestWrites('ลิงก์แชร์แปลงเอกสารไม่ได้');
         $userId = Auth::userId();
-        if ($userId <= 0) {
-            Response::json(['error' => 'ลิงก์แชร์แปลงเอกสารไม่ได้'], 403);
-        }
         $this->requireRole($project, 'member', 'แปลงเอกสาร');
 
         try {
@@ -621,11 +633,9 @@ class ProjectFinanceController
     public function apiPaymentCreate(string $did): void
     {
         [$project, $document] = $this->loadDocument((int)$did);
-        $userId = Auth::userId();
-        if ($userId <= 0) {
-            Response::json(['error' => 'ลิงก์แชร์รับเงินไม่ได้'], 403);
-        }
+        $this->denyGuestWrites('ลิงก์แชร์รับเงินไม่ได้');
         $this->requireRole($project, 'admin', 'รับเงิน');
+        $userId = Auth::userId();
 
         try {
             $result = ProjectDocument::addPayment(
@@ -651,10 +661,7 @@ class ProjectFinanceController
     public function apiPaymentDelete(string $did, string $pid): void
     {
         [$project, $document] = $this->loadDocument((int)$did);
-        $userId = Auth::userId();
-        if ($userId <= 0) {
-            Response::json(['error' => 'ลิงก์แชร์ยกเลิกการรับเงินไม่ได้'], 403);
-        }
+        $this->denyGuestWrites('ลิงก์แชร์ยกเลิกการรับเงินไม่ได้');
         $this->requireRole($project, 'admin', 'ยกเลิกการรับเงิน');
 
         try {
@@ -811,19 +818,17 @@ class ProjectFinanceController
     public function printView(string $did): void
     {
         [$project, $document] = $this->loadDocument((int)$did);
+        $this->denyGuestWrites('หน้าพิมพ์เปิดเฉพาะทีมในโปรเจกต์');
         if ((string)$document['state'] === 'draft') {
             // ร่างยังไม่มีเลขและยอด freeze ให้พิมพ์จากเอกสารที่ออกแล้ว
             Response::json(['error' => 'ร่างเอกสารยังพิมพ์ไม่ได้ กด "ออกเอกสาร" ก่อน'], 422);
         }
         $projectId = (int)$project['id'];
-        $doc = ProjectDocument::listForProject($projectId);
-        $doc = array_values(array_filter($doc, static fn(array $d): bool => (int)$d['id'] === (int)$document['id']));
-        if ($doc === []) {
-            Response::json(['error' => 'MARK404-' . __LINE__], 404);
+        $document = ProjectDocument::findShaped($projectId, (int)$document['id']);
+        if ($document === null) {
+            Response::json(['error' => 'ไม่พบเอกสาร'], 404);
         }
-        $document = $doc[0];
 
-        require_once ROOT . '/models/ProjectDocument.php';
         $issuer = [
             'name' => $project['issuer_name'] ?? null,
             'address' => $project['issuer_address'] ?? null,

@@ -101,7 +101,9 @@ class ProjectDocument
 
     /**
      * ยอดเป็นตัวอักษรไทย (REQ-F6) เช่น "1505.25" → "หนึ่งพันห้าร้อยห้าบาทยี่สิบห้าสตางค์"
-     * กฎเอ็ด: หลักหน่วยเป็น 1 เมื่อทั้งยอดมากกว่า 1 อ่านว่า "เอ็ด" (สิบเอ็ด ยี่สิบเอ็ด)
+     * กฎเอ็ด: เลข 1 หลักหน่วยอ่านว่า "เอ็ด" เมื่อไม่ได้อยู่หน้าสุดของการอ่าน —
+     * มีหลักสูงกว่าในกลุ่มเดียวกัน (สิบเอ็ด ยี่สิบเอ็ด ร้อยเอ็ด) หรือมีกลุ่มล้าน
+     * ที่อ่านไปแล้ว (สิบเอ็ดล้าน หนึ่งล้านเอ็ด) เว้นแต่ทั้งยอดเท่ากับ 1 อ่านว่า "หนึ่ง"
      *
      * @param string $amount จำนวนเงินรูปแบบ "0.00"
      * @return string ยอดเป็นตัวอักษรไทย
@@ -141,6 +143,7 @@ class ProjectDocument
         }
         $wholeOverOne = count($millions) > 1 || $millions[0] > 1;
         $parts = [];
+        $spokenAbove = false; // มีกลุ่มล้านที่ไม่ใช่ศูนย์อ่านไปแล้ว (กลุ่มสูงกว่ากลุ่มปัจจุบัน)
         for ($i = count($millions) - 1; $i >= 0; $i--) {
             $group = $millions[$i];
             if ($group === 0) {
@@ -155,14 +158,16 @@ class ProjectDocument
                 if ($place === 1) {
                     $word .= $d === 1 ? 'สิบ' : ($d === 2 ? 'ยี่สิบ' : self::THAI_DIGITS[$d] . 'สิบ');
                 } elseif ($place === 0) {
-                    // เอ็ดใช้เฉพาะหลักหน่วยของทั้งยอด (กลุ่มสุดท้าย) เมื่อทั้งยอดมากกว่า 1
-                    $isUnitsOfWhole = $i === 0;
+                    // เอ็ด: หน่วย 1 ที่มีหลักสูงก่อนหน้าในกลุ่มเดียวกัน (สิบเอ็ดล้าน)
+                    // หรือมีกลุ่มล้านอ่านไปแล้ว (หนึ่งล้านเอ็ด) — 1 เดี่ยวอ่าน "หนึ่ง"
+                    $isUnitsOfWhole = $group >= 10 || $spokenAbove;
                     $word .= ($d === 1 && $isUnitsOfWhole && $wholeOverOne) ? 'เอ็ด' : self::THAI_DIGITS[$d];
                 } else {
                     $word .= self::THAI_DIGITS[$d] . self::THAI_PLACES[$place];
                 }
             }
             $parts[] = $word . ($i > 0 ? 'ล้าน' : '');
+            $spokenAbove = true;
         }
         return implode('', $parts);
     }
@@ -174,12 +179,12 @@ class ProjectDocument
      * (ชำระบางส่วน/ชำระแล้ว/เกินกำหนดคำนวณจากการรับเงินและวันครบกำหนด — REQ-F9)
      *
      * @param int $projectId รหัสโปรเจกต์
+     * @param int|null $onlyId เจาะจงเอกสารใบเดียว (ใช้กับ findShaped)
      * @return list<array<string, mixed>>
      */
-    public static function listForProject(int $projectId): array
+    public static function listForProject(int $projectId, ?int $onlyId = null): array
     {
-        $rows = DB::run(
-            "SELECT d.*, v.name AS contact_name,
+        $sql = "SELECT d.*, v.name AS contact_name,
                     COALESCE(NULLIF(u1.display_name, ''), u1.username, 'ผู้ใช้ที่ลบแล้ว') AS created_by_name,
                     COALESCE(NULLIF(u2.display_name, ''), u2.username, 'ผู้ใช้ที่ลบแล้ว') AS issued_by_name,
                     (SELECT COALESCE(SUM(p.amount), 0) FROM project_document_payments p WHERE p.document_id = d.id) AS paid_amount
@@ -187,10 +192,14 @@ class ProjectDocument
              LEFT JOIN project_contacts v ON v.id = d.contact_id
              LEFT JOIN users u1 ON u1.id = d.created_by
              LEFT JOIN users u2 ON u2.id = d.issued_by
-             WHERE d.project_id = ?
-             ORDER BY d.created_at DESC, d.id DESC",
-            [$projectId]
-        )->fetchAll();
+             WHERE d.project_id = ?";
+        $params = [$projectId];
+        if ($onlyId !== null) {
+            $sql .= ' AND d.id = ?';
+            $params[] = $onlyId;
+        }
+        $sql .= ' ORDER BY d.created_at DESC, d.id DESC';
+        $rows = DB::run($sql, $params)->fetchAll();
 
         $documents = [];
         foreach ($rows as $row) {
@@ -198,6 +207,20 @@ class ProjectDocument
             $documents[] = self::shapeDocument($row, self::itemsOf($id), self::paymentsOf($id));
         }
         return $documents;
+    }
+
+    /**
+     * เอกสารใบเดียวแบบ payload เดียวกับ listForProject (ใช้กับหน้าพิมพ์
+     * จะได้ไม่ต้องโหลดเอกสารทั้งโปรเจกต์)
+     *
+     * @param int $projectId รหัสโปรเจกต์
+     * @param int $id รหัสเอกสาร
+     * @return array<string, mixed>|null payload เอกสาร หรือ null เมื่อไม่พบ
+     */
+    public static function findShaped(int $projectId, int $id): ?array
+    {
+        $found = self::listForProject($projectId, $id);
+        return $found[0] ?? null;
     }
 
     /**
@@ -562,20 +585,24 @@ class ProjectDocument
         }
 
         // เอกสารที่ออกแล้ว (issued/sent): แก้ได้เฉพาะหมายเหตุและวันครบกำหนด (EDGE-F2)
-        $allowed = false;
+        // ช่องอื่นที่ส่งมาตอบ 422 ทันที ไม่เงียบผ่าน (กัน client เข้าใจว่าบันทึกแล้ว)
+        $frozen = ['contact_id', 'issue_date', 'vat_mode', 'withholding_rate', 'items'];
+        foreach ($frozen as $key) {
+            if ($has($key)) {
+                throw new ProjectColumnException(422, 'เอกสารที่ออกแล้วแก้ได้เฉพาะหมายเหตุและวันครบกำหนด ตัวเลขเงินแก้ไม่ได้');
+            }
+        }
         $sets = [];
         $params = [];
         if ($has('note')) {
             $sets[] = 'note = ?';
             $params[] = self::checkedNote($input['note']);
-            $allowed = true;
         }
         if ($has('due_date')) {
             $sets[] = 'due_date = ?';
             $params[] = self::checkedDate($input['due_date'], 'วันครบกำหนด');
-            $allowed = true;
         }
-        if (!$allowed) {
+        if ($sets === []) {
             throw new ProjectColumnException(422, 'เอกสารที่ออกแล้วแก้ได้เฉพาะหมายเหตุและวันครบกำหนด ตัวเลขเงินแก้ไม่ได้');
         }
         $params[] = $id;
@@ -826,7 +853,8 @@ class ProjectDocument
     /* ── การรับเงิน (REQ-F9, F11, EDGE-F3) ── */
 
     /**
-     * บันทึกรับเงิน (ผู้ดูแลขึ้นไป) ยอดเกินค้างไม่รับ (EDGE-F3)
+     * บันทึกรับเงิน (ผู้ดูแลขึ้นไป) รับเงินได้เฉพาะใบแจ้งหนี้ที่ออกเอกสารแล้ว
+     * (REQ-F9) ยอดเกินค้างไม่รับ (EDGE-F3) ยอดต้องมากกว่าศูนย์
      * ติ๊ก "ลงรายรับรายจ่ายของฉันด้วย" สร้างรายรับส่วนตัวของผู้กด (REQ-F11)
      *
      * @param int $projectId รหัสโปรเจกต์
@@ -840,6 +868,9 @@ class ProjectDocument
     public static function addPayment(int $projectId, int $id, int $userId, mixed $rawAmount, bool $personalEntry): array
     {
         $amount = ProjectCampaign::checkedMoney($rawAmount, 'จำนวนเงินที่รับ');
+        if ((float)$amount <= 0) {
+            throw new ProjectColumnException(422, 'จำนวนเงินที่รับต้องมากกว่าศูนย์');
+        }
 
         /** @var array{paid_amount: string, outstanding: string, finance_entry_id: int|null} $result */
         $result = ProjectColumn::locked($projectId, static function () use ($projectId, $id, $userId, $amount, $personalEntry): array {
@@ -847,7 +878,8 @@ class ProjectDocument
             if (!$document) {
                 throw new ProjectColumnException(404, 'ไม่พบเอกสาร');
             }
-            if (!in_array((string)$document['state'], ['issued', 'sent'], true)) {
+            // การรับเงินเป็นสถานะของใบแจ้งหนี้เท่านั้น (REQ-F9) ใบเสนอราคารับเงินไม่ได้
+            if ((string)$document['doc_type'] !== 'invoice' || !in_array((string)$document['state'], ['issued', 'sent'], true)) {
                 throw new ProjectColumnException(422, 'รับเงินได้เฉพาะใบแจ้งหนี้ที่ออกเอกสารแล้ว');
             }
             $net = (float)($document['net_total'] ?? 0);

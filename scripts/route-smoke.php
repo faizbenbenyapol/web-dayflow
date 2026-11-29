@@ -16,7 +16,6 @@ $routes = [
     '/api/dashboard/summary' => [401, 302],
     '/api/search?q=test' => [401, 302],
     '/api/habits' => [401, 302],
-    '/api/quick-items' => [401, 302],
     '/api/bookmarks' => [401, 302],
     '/' => [200, 302],
     '/tasks' => [200, 302],

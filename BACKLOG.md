@@ -6,10 +6,10 @@
 
 ## 1. ต้องทำตอน deploy ครั้งถัดไป
 
-- [ ] Rebuild image (`docker compose ... build app cron`) เพราะ config ของ Apache อยู่ใน image
-- [ ] รัน `php scripts/migrate.php` บนเซิร์ฟเวอร์ (มี migration ใหม่ 024–026 และแอปไม่สร้างตารางเองแล้ว)
-- [ ] รัน `php scripts/migrate.php` กับฐานข้อมูล XAMPP ในเครื่อง (`mylife_db`) ด้วย
-- [ ] หลัง deploy: ตั้งข้อมูล demo ให้เรียบร้อยแล้วรัน `php scripts/demo-reset.php --snapshot` หนึ่งครั้ง ไม่งั้นการรีเซ็ตรายคืนจะไม่ทำงาน
+- [ ] Rebuild image บนเซิร์ฟเวอร์ (`$COMPOSE build app cron`) เพราะ config ของ Apache อยู่ใน image — เครื่องทดสอบ rebuild แล้ว (2026-11-29, health ตอบ ok)
+- [ ] รัน `php scripts/migrate.php` บนเซิร์ฟเวอร์ (ค้าง 038–045: projects v2 + โน้ต v2 — เดิมจด 024–026 ซึ่งเก่าแล้ว) และแอปไม่สร้างตารางเองแล้ว
+- [x] รัน `php scripts/migrate.php` กับฐานข้อมูล XAMPP ในเครื่อง (`mylife_db`) — รันแล้ว 2026-11-29 ได้ 032–044 เหลือ 045_notes_v2 ที่รันบน XAMPP ไม่ได้เพราะ MariaDB 10.4 ไม่มี `JSON_ARRAYAGG` (สเปกของระบบคือ 11.4) ถ้าจะใช้โน้ตผ่าน XAMPP ต้องอัปเกรด XAMPP หรือใช้ Docker แทน
+- [ ] หลัง deploy บนเซิร์ฟเวอร์: ตั้งข้อมูล demo ให้เรียบร้อยแล้วรัน `php scripts/demo-reset.php --snapshot` หนึ่งครั้ง ไม่งั้นการรีเซ็ตรายคืนจะไม่ทำงาน (ฝั่งเครื่องนี้บันทึกแล้ว 2026-11-29: 51 แถว 30 ตาราง)
 
 ## 2. ทดสอบบนเว็บจริงด้วยมือ (เทสต์อัตโนมัติทำไม่ได้)
 

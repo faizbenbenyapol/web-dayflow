@@ -117,6 +117,10 @@ function taskChecklist(task) {
  */
 function renderKanbanCardItem(task) {
     if (isSoftwareProject()) return renderSoftwareKanbanCard(task);
+    // โปรเจกต์การตลาด: การ์ดโพสต์มีป้ายช่องทาง วันนัดโพสต์ และป้ายอนุมัติ (projects-marketing.js)
+    if (typeof isMarketingProject === 'function' && isMarketingProject() && typeof renderMarketingKanbanCard === 'function') {
+        return renderMarketingKanbanCard(task);
+    }
     const viewer = isViewer();
     const title = escHtml(task.title);
     const priority = (task.priority || 'Medium');
@@ -339,6 +343,8 @@ function openEditTask(id) {
     renderSoftwareTaskSections(task);
     // ข้อมูลบั๊ก ส่วนของระบบ และลิงก์ภายนอก (projects-tasklinks.js)
     if (typeof renderTaskExtras === 'function') renderTaskExtras(task);
+    // ช่องทาง วันนัดโพสต์ แคมเปญ และการอนุมัติของโปรเจกต์การตลาด (projects-marketing.js)
+    if (typeof renderTaskMarketingExtras === 'function') renderTaskMarketingExtras(task);
     openModal('editTaskModal');
     setTaskParam(task.id);
     loadTaskHistory(task.id);
@@ -930,6 +936,11 @@ async function submitEditTask(e) {
             if (releaseId !== loadedRelease) payload.release_id = releaseId;
         }
     }
+
+    // ข้อมูลบั๊กและส่วนของระบบ: เซิร์ฟเวอร์เขียนเฉพาะค่าที่เปลี่ยน (projects-tasklinks.js)
+    Object.assign(payload, collectTaskExtrasPayload());
+    // ช่องทาง วันนัดโพสต์ และแคมเปญของโปรเจกต์การตลาด (projects-marketing.js)
+    Object.assign(payload, typeof collectMarketingPayload === 'function' ? collectMarketingPayload() : {});
 
     try {
         await apiFetch(BASE_URL + '/api/projects/tasks/' + id, {

@@ -79,10 +79,12 @@ class ProjectTaskController
         $activities = ProjectActivity::getRecent($projectId, 8, $userId > 0);
         $aiInsight  = Project::getAiInsight($projectId, $userId);
 
-        // ส่วนของระบบของแต่ละงาน (รหัสเท่านั้น) อ่านครั้งเดียวแล้วแปะให้ทุกงาน
+        // ส่วนของระบบและช่องทางของแต่ละงาน (รหัสเท่านั้น) อ่านครั้งเดียวแล้วแปะให้ทุกงาน
         $componentIds = ProjectComponent::idsForProject($projectId);
-        $tasks = array_map(static function (array $task) use ($componentIds): array {
+        $channelIds = ProjectChannel::idsForProject($projectId);
+        $tasks = array_map(static function (array $task) use ($componentIds, $channelIds): array {
             $task['component_ids'] = $componentIds[(int)$task['id']] ?? [];
+            $task['channel_ids'] = $channelIds[(int)$task['id']] ?? [];
             return $task;
         }, $tasks);
 
@@ -95,17 +97,22 @@ class ProjectTaskController
             'releases'   => ProjectRelease::listForProject($projectId),
             // ขอบงานที่ต้องรอกัน: มีเพียงรหัสงาน แขกลิงก์แชร์จึงเห็นได้ (D-5)
             'blocks'     => ProjectTaskBlock::listForProject($projectId),
-            // ชื่อส่วนของระบบ: แขกลิงก์แชร์เห็นได้ (D-5) รหัสของแต่ละงานอยู่ใน component_ids
-            'components' => ProjectComponent::listForProject($projectId),
+            // ช่องทางของโปรเจค: แขกลิงก์แชร์เห็นได้ (ชื่อช่องทางไม่ใช่ข้อมูลภายใน)
+            'channels'   => ProjectChannel::listForProject($projectId),
             'activities' => $activities,
             'ai'         => $aiInsight
         ];
-        // ลิงก์ภายนอกและรายละเอียดบั๊กเป็นข้อมูลภายใน: แขกลิงก์แชร์ไม่เห็น (D-5)
+        // ลิงก์ภายนอก ส่วนของระบบ รายละเอียดบั๊ก และแคมเปญ (มีตัวเลขเงินและผลลัพธ์)
+        // เป็นข้อมูลภายใน: แขกลิงก์แชร์ไม่เห็น (D-5) ส่วนของระบบไม่อยู่ในรายการสิ่งที่
+        // D-5 ให้แขกเห็น ชื่อมักเป็นโครงสร้างภายในของระบบ
         if ($userId > 0) {
             $payload['fields'] = ProjectField::listForProject($projectId);
             $payload['links'] = ProjectTaskLink::listForProject($projectId);
+            $payload['components'] = ProjectComponent::listForProject($projectId);
+            $payload['campaigns'] = ProjectCampaign::listForProject($projectId);
         } else {
-            $hidden = ['repro_steps', 'expected', 'actual', 'environment'];
+            $hidden = ['repro_steps', 'expected', 'actual', 'environment', 'component_ids',
+                'approval_note', 'approval_by', 'approval_at', 'campaign_id'];
             $payload['tasks'] = array_map(static function (array $task) use ($hidden): array {
                 foreach ($hidden as $field) {
                     unset($task[$field]);
@@ -272,7 +279,8 @@ class ProjectTaskController
 
         $json = Request::json();
 
-        // แขกลิงก์แชร์เขียนช่องของซอฟต์แวร์ไม่ได้ แม้ลิงก์จะแก้ไขงานได้ (D-5)
+        // แขกลิงก์แชร์เขียนช่องของซอฟต์แวร์และแคมเปญไม่ได้ แม้ลิงก์จะแก้ไขงานได้ (D-5)
+        // ส่วนช่องทางและวันนัดโพสต์เป็นการแก้โพสต์ปกติ แขกที่ลิงก์ให้แก้แตะได้
         if ($userId <= 0) {
             foreach (ProjectTask::BUG_FIELDS as $field) {
                 if (array_key_exists($field, $json)) {
@@ -281,6 +289,33 @@ class ProjectTaskController
             }
             if (array_key_exists('component_ids', $json)) {
                 Response::json(['error' => 'ลิงก์แชร์แก้ส่วนของระบบไม่ได้'], 403);
+            }
+            if (array_key_exists('campaign_id', $json)) {
+                Response::json(['error' => 'ลิงก์แชร์แก้แคมเปญไม่ได้'], 403);
+            }
+        }
+
+        // วันเวลานัดโพสต์: ค่าว่างคือยังไม่ลงวัน รูปแบบ "Y-m-d H:i" ตรวจที่ model
+        // (แขกที่ลิงก์ให้แก้แตะได้ เพราะเป็นการแก้โพสต์ปกติ)
+        if (array_key_exists('scheduled_at', $json)) {
+            $data['scheduled_at'] = $json['scheduled_at'];
+        }
+
+        // แคมเปญของโพสต์: รหัสต้องเป็นแคมเปญของโปรเจคเดียวกัน ค่าว่างคือไม่ผูก
+        if (array_key_exists('campaign_id', $json)) {
+            $campaignId = $json['campaign_id'];
+            if ($campaignId !== null && (!is_int($campaignId) && !(is_string($campaignId) && ctype_digit($campaignId)))) {
+                Response::json(['error' => 'ไม่พบแคมเปญ'], 404);
+            }
+            if ($campaignId !== null) {
+                $campaign = ProjectCampaign::find((int)$campaignId);
+                if (!$campaign || (int)$campaign['project_id'] !== (int)$task['project_id']) {
+                    Response::json(['error' => 'ไม่พบแคมเปญ'], 404);
+                }
+            }
+            $data['campaign_id'] = $campaignId === null ? null : (int)$campaignId;
+            if ((int)($task['campaign_id'] ?? 0) !== (int)($data['campaign_id'] ?? 0)) {
+                $data['_campaign_changed'] = true;
             }
         }
 
@@ -340,7 +375,7 @@ class ProjectTaskController
         }
 
         if (empty($data) && $moveTo === null && $structure === [] && !array_key_exists('custom', $json)
-            && !array_key_exists('component_ids', $json)) {
+            && !array_key_exists('component_ids', $json) && !array_key_exists('channel_ids', $json)) {
             Response::json(['error' => 'ไม่มีข้อมูลสำหรับแก้ไข'], 400);
         }
 
@@ -372,6 +407,47 @@ class ProjectTaskController
                 $componentChanged = true;
                 $taskChanged = true;
                 $changes[] = "ส่วนของระบบ เปลี่ยนเป็น '" . ($set['names'] !== [] ? implode(', ', $set['names']) : 'ว่าง') . "'";
+            }
+        }
+        // ช่องทางของโพสต์: แทนทั้งชุดเหมือนส่วนของระบบ รหัสของโปรเจคอื่นหรือที่ถูกลบ
+        // แล้วได้ 404 เดียวกัน (แขกที่ลิงก์ให้แก้แตะได้ เพราะเป็นการแก้โพสต์ปกติ)
+        $channelChanged = false;
+        if (array_key_exists('channel_ids', $json)) {
+            if (!is_array($json['channel_ids'])) {
+                Response::json(['error' => 'ข้อมูลช่องทางไม่ถูกต้อง'], 422);
+            }
+            try {
+                $set = ProjectChannel::setForTask((int)$task['project_id'], $taskId, array_values($json['channel_ids']));
+            } catch (ProjectColumnException $e) {
+                self::fail($e);
+            }
+            if ($set['changed']) {
+                $channelChanged = true;
+                $taskChanged = true;
+                $changes[] = "ช่องทาง เปลี่ยนเป็น '" . ($set['names'] !== [] ? implode(', ', $set['names']) : 'ว่าง') . "'";
+            }
+        }
+        // แคมเปญ/วันนัดโพสต์: เขียนผ่าน ProjectTask::update แต่บรรทัดประวัติสร้างที่นี่
+        // (ชื่อแคมเปญต้องอ่านจากตารางแคมเปญ ส่วนข้อความนัดโพสต์แสดงเป็น "ยังไม่ลงวัน" เมื่อว่าง)
+        // ค่าที่ผิดกฎให้ model ใน try/catch ด้านล่างเป็นผู้ปฏิเสธ จึงไม่โยนตรงนี้ทำให้ 500
+        $campaignChanged = isset($data['_campaign_changed']);
+        unset($data['_campaign_changed']);
+        if ($campaignChanged) {
+            $newCampaignId = $data['campaign_id'] ?? null;
+            $shown = $newCampaignId !== null
+                ? ((ProjectCampaign::find((int)$newCampaignId)['name'] ?? null) ?? 'แคมเปญ')
+                : 'ว่าง';
+            $changes[] = "แคมเปญ เปลี่ยนเป็น '" . $shown . "'";
+        }
+        if (array_key_exists('scheduled_at', $data)) {
+            $oldSched = $task['scheduled_at'] === null ? '' : substr((string)$task['scheduled_at'], 0, 16);
+            // ค่าที่ไม่ใช่สตริงให้ model เป็นผู้ปฏิเสธ บรรทัดประวัติคำนวณจากค่าที่ผ่านรูปแบบเท่านั้น
+            $raw = $data['scheduled_at'];
+            $normalized = is_string($raw) && trim($raw) !== ''
+                ? substr(str_replace('T', ' ', trim($raw)), 0, 16)
+                : '';
+            if ($oldSched !== $normalized) {
+                $changes[] = "วันนัดโพสต์ เปลี่ยนเป็น '" . ($normalized === '' ? 'ยังไม่ลงวัน' : $normalized) . "'";
             }
         }
         if (!empty($data)) {
@@ -601,7 +677,8 @@ class ProjectTaskController
         }
 
         $shown = $created['label'] ?? $created['url'];
-        ProjectActivity::log($projectId, $userId, 'เพิ่มลิงก์ "' . $shown . '"', $taskId);
+        // URL ของลิงก์เป็นข้อมูลภายใน บันทึกเป็นบรรทัดลับ แขกลิงก์แชร์อ่านประวัติงานได้จึงต้องไม่เห็น (D-5)
+        ProjectActivity::log($projectId, $userId, 'เพิ่มลิงก์ "' . $shown . '"', $taskId, true);
         Response::json(['ok' => true, 'links' => ProjectTaskLink::listForProject($projectId)], 201);
     }
 
@@ -640,8 +717,146 @@ class ProjectTaskController
         }
 
         $shown = $deleted['label'] ?? $deleted['url'];
-        ProjectActivity::log($projectId, $userId, 'เอาลิงก์ "' . $shown . '" ออก', $taskId);
+        ProjectActivity::log($projectId, $userId, 'เอาลิงก์ "' . $shown . '" ออก', $taskId, true);
         Response::json(['ok' => true, 'links' => ProjectTaskLink::listForProject($projectId)]);
+    }
+
+    /**
+     * POST /api/projects/tasks/{tid}/approval
+     *
+     * สถานะการอนุมัติของโพสต์ในโปรเจกต์การตลาด (REQ-M6, Q-3)
+     * body {action: "submit" | "approve" | "changes", note?}
+     *   submit  = สมาชิกขึ้นไป ส่งโพสต์ขออนุมัติ (none/changes_requested → pending)
+     *   approve = ผู้ดูแลขึ้นไป อนุมัติ (pending → approved) แล้วแจ้งผู้ส่ง
+     *   changes = ผู้ดูแลขึ้นไป ขอแก้พร้อมเหตุผล ย้ายกลับคอลัมน์ "ร่าง" ถ้ามี
+     *             แล้วแจ้งผู้ส่งพร้อมเหตุผล บรรทัดที่อ้างเหตุผลเป็นบรรทัดลับ (D-5)
+     * แขกลิงก์แชร์ไม่ได้แตะ flow อนุมัติทุกทาง (403)
+     *
+     * @param string $tid รหัสโพสต์จาก URL
+     */
+    public function apiApproval(string $tid): void
+    {
+        $userId = Auth::userId();
+        $taskId = (int)$tid;
+
+        $task = ProjectTask::getById($taskId);
+        $project = null;
+        if ($task) {
+            $project = Project::getById((int)$task['project_id'], $userId);
+        }
+        if (!$task || !$project) {
+            Response::json(['error' => 'ไม่พบข้อมูลงาน'], 404);
+        }
+        if ((string)($project['type'] ?? '') !== 'marketing') {
+            Response::json(['error' => 'การอนุมัติใช้ได้เฉพาะโปรเจกต์การตลาด'], 422);
+        }
+        if ($userId <= 0) {
+            Response::json(['error' => 'ลิงก์แชร์เปลี่ยนสถานะอนุมัติไม่ได้'], 403);
+        }
+
+        $action = Request::json()['action'] ?? null;
+        $note = Request::json()['note'] ?? null;
+        if (!is_string($note)) $note = null;
+        $note = $note !== null ? trim(str_replace("\xC2\xA0", ' ', $note)) : null;
+        if ($note === '') $note = null;
+
+        $projectId = (int)$task['project_id'];
+        $state = (string)$task['approval_state'];
+        $title = (string)($task['title'] ?? '');
+
+        if ($action === 'submit') {
+            $this->requireRole($project, 'member', 'ส่งโพสต์ขออนุมัติ');
+            if ($state === 'pending') {
+                Response::json(['error' => 'โพสต์นี้รออนุมัติอยู่แล้ว'], 422);
+            }
+            if ($state === 'approved') {
+                Response::json(['error' => 'โพสต์นี้ได้รับอนุมัติแล้ว'], 422);
+            }
+            ProjectTask::setApproval($taskId, 'pending', $userId, null);
+            ProjectActivity::log($projectId, $userId, 'ส่งโพสต์ "' . $title . '" ขออนุมัติ', $taskId);
+            // แจ้งผู้ดูแลและเจ้าของทุกคนที่ไม่ใช่คนส่งเอง (getMembers คืนคีย์ id
+            // และเจ้าของมาใน role "Owner" — ผู้ตรวจอิสระ P2 เจอจุดนี้)
+            foreach (ProjectMember::getMembers($projectId) as $member) {
+                $memberId = (int)($member['id'] ?? 0);
+                $canApprove = in_array($member['role'] ?? '', ['Admin', 'Owner'], true)
+                    || $memberId === (int)($project['user_id'] ?? 0);
+                if ($memberId > 0 && $canApprove) {
+                    Notification::send(
+                        $memberId,
+                        $userId,
+                        'approval',
+                        self::assigneeName($userId, null) . ' ส่งโพสต์ "' . $title . '" ขออนุมัติ',
+                        (string)$project['name'],
+                        '/projects?project=' . $projectId . '&task=' . $taskId
+                    );
+                }
+            }
+            Response::json(['ok' => true, 'approval_state' => 'pending']);
+        }
+
+        if ($action === 'approve') {
+            $this->requireRole($project, 'admin', 'อนุมัติโพสต์');
+            if ($state !== 'pending') {
+                Response::json(['error' => 'โพสต์นี้ไม่ได้อยู่ระหว่างรออนุมัติ'], 422);
+            }
+            ProjectTask::setApproval($taskId, 'approved', $userId, null);
+            ProjectActivity::log($projectId, $userId, 'อนุมัติโพสต์ "' . $title . '"', $taskId);
+            // แจ้งผู้ส่ง (เจ้าของโพสต์) เมื่อไม่ใช่คนอนุมัติเอง send() ข้ามให้เองถ้าเท่ากัน
+            $creator = $task['user_id'] === null ? 0 : (int)$task['user_id'];
+            if ($creator > 0) {
+                Notification::send(
+                    $creator,
+                    $userId,
+                    'approval',
+                    'โพสต์ "' . $title . '" ได้รับอนุมัติแล้ว',
+                    (string)$project['name'],
+                    '/projects?project=' . $projectId . '&task=' . $taskId
+                );
+            }
+            Response::json(['ok' => true, 'approval_state' => 'approved']);
+        }
+
+        if ($action === 'changes') {
+            $this->requireRole($project, 'admin', 'ขอแก้โพสต์');
+            if ($note === null) {
+                Response::json(['error' => 'กรุณาระบุเหตุผลของการขอแก้'], 422);
+            }
+            if ($state !== 'pending' && $state !== 'approved') {
+                Response::json(['error' => 'โพสต์นี้ไม่ได้อยู่ระหว่างรออนุมัติ'], 422);
+            }
+            ProjectTask::setApproval($taskId, 'changes_requested', $userId, $note);
+            // ย้ายกลับคอลัมน์ "ร่าง" ถ้าโปรเจคยังมีคอลัมน์ชื่อนี้ (ตามขั้นตั้งต้นของประเภทการตลาด)
+            // ถ้าเจ้าของโปรเจคตั้งคอลัมน์ใหม่เองจนไม่มี "ร่าง" โพสต์คงอยู่คอลัมน์เดิมพร้อมป้าย "ขอแก้"
+            $moved = false;
+            foreach (ProjectColumn::listForProject($projectId) as $column) {
+                if ($column['name'] === 'ร่าง' && (int)$column['id'] !== (int)$task['column_id']) {
+                    try {
+                        ProjectTask::moveTo($taskId, $projectId, $column);
+                    } catch (ProjectColumnException $e) {
+                        self::fail($e);
+                    }
+                    $moved = true;
+                    break;
+                }
+            }
+            ProjectActivity::log($projectId, $userId, 'ขอแก้โพสต์ "' . $title . '"', $taskId);
+            // เหตุผลเป็นข้อความภายในทีม: บรรทัดที่อ้างเหตุผลเป็นบรรทัดลับ (D-5)
+            ProjectActivity::log($projectId, $userId, 'ขอแก้โพสต์ "' . $title . '": ' . $note, $taskId, true);
+            $creator = $task['user_id'] === null ? 0 : (int)$task['user_id'];
+            if ($creator > 0) {
+                Notification::send(
+                    $creator,
+                    $userId,
+                    'approval',
+                    'โพสต์ "' . $title . '" ถูกขอแก้: ' . $note,
+                    (string)$project['name'],
+                    '/projects?project=' . $projectId . '&task=' . $taskId
+                );
+            }
+            Response::json(['ok' => true, 'approval_state' => 'changes_requested', 'moved' => $moved]);
+        }
+
+        Response::json(['error' => 'การกระทำไม่ถูกต้อง'], 422);
     }
 
     /**

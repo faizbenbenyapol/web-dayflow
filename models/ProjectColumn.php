@@ -336,6 +336,16 @@ class ProjectColumn
             }
 
             self::assertGroupKeepsOne($projectId, (string)$column['grp'], $columnId);
+            // ย้ายคอลัมน์เข้ากลุ่ม "เสร็จ" ของโปรเจกต์การตลาด: โพสต์ที่ยังไม่อนุมัติใน
+            // คอลัมน์นั้นจะถูกพาเข้า done ไปด้วย จึงต้องกันที่ประตูเดียวกัน (Q-3,
+            // ผู้ตรวจอิสระ P2 เจอบายพาสทางนี้)
+            if ($grp === 'done' && $column['grp'] !== 'done') {
+                $taskIds = DB::run(
+                    'SELECT id FROM project_tasks WHERE project_id = ? AND column_id = ?',
+                    [$projectId, $columnId]
+                )->fetchAll(PDO::FETCH_COLUMN);
+                ProjectTask::assertPostsApprovedForDone($projectId, 'done', array_map('intval', $taskIds));
+            }
             DB::run(
                 'UPDATE project_columns SET grp = ?, position = ? WHERE id = ? AND project_id = ?',
                 [$grp, self::maxPosition($projectId, $grp) + 1, $columnId, $projectId]

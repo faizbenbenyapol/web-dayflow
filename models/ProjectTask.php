@@ -21,6 +21,9 @@ class ProjectTask
     /** ความรุนแรงของบั๊กที่รับได้ (ตรงกับ ENUM ของ project_tasks.severity) */
     public const SEVERITIES = ['critical', 'high', 'medium', 'low'];
 
+    /** สถานะการอนุมัติโพสต์ของโปรเจกต์การตลาด (ตรงกับ ENUM ของ project_tasks.approval_state) */
+    public const APPROVAL_STATES = ['none', 'pending', 'approved', 'changes_requested'];
+
     /** ชื่อช่องข้อมูลบั๊กที่รับจาก client (5 ช่อง) */
     public const BUG_FIELDS = ['severity', 'repro_steps', 'expected', 'actual', 'environment'];
 
@@ -89,6 +92,18 @@ class ProjectTask
             // ปล่อยให้ FK ON DELETE SET NULL ทำให้งานลอยอย่างไร้คอลัมน์
             if (!ProjectColumn::findInProject($projectId, $columnId)) {
                 throw new ProjectColumnException(404, 'ไม่พบคอลัมน์');
+            }
+
+            // โพสต์การตลาดวางไว้ขั้น "โพสต์แล้ว" ตั้งแต่สร้างไม่ได้ (Q-3) เพราะยังไม่เคยอนุมัติ
+            $destGrp = (string)DB::run(
+                'SELECT grp FROM project_columns WHERE id = ? AND project_id = ?',
+                [$columnId, $projectId]
+            )->fetchColumn();
+            if ($destGrp === 'done') {
+                $type = (string)DB::run('SELECT type FROM projects WHERE id = ?', [$projectId])->fetchColumn();
+                if ($type === 'marketing') {
+                    throw new ProjectColumnException(422, 'โพสต์ใหม่ต้องได้รับอนุมัติก่อนวางไว้ขั้นโพสต์แล้ว');
+                }
             }
 
             $project = DB::run(
@@ -215,9 +230,15 @@ class ProjectTask
             }
         }
 
+        // วันเวลานัดโพสต์: ค่าว่างคือยังไม่ลงวัน ค่าอื่นต้องเป็น "YYYY-MM-DD HH:MM"
+        if (array_key_exists('scheduled_at', $data)) {
+            $data['scheduled_at'] = self::checkedScheduledAt($data['scheduled_at']);
+        }
+
         // สถานะและตำแหน่งเขียนผ่าน moveTo()/reorder() เท่านั้น
+        // campaign_id ตรวจความเป็นเจ้าของที่ controller ก่อนส่งมา
         $allowed = ['title', 'description', 'priority', 'due_date', 'start_date', 'category', 'assignee_user_id', 'assignee', 'checklist',
-            'severity', 'repro_steps', 'expected', 'actual', 'environment'];
+            'severity', 'repro_steps', 'expected', 'actual', 'environment', 'scheduled_at', 'campaign_id'];
         foreach ($allowed as $field) {
             if (array_key_exists($field, $data)) {
                 $fields[] = "`$field` = ?";
@@ -579,6 +600,36 @@ class ProjectTask
     }
 
     /**
+     * ตรวจวันเวลานัดโพสต์ของโปรเจกต์การตลาด: ค่าว่างคือยังไม่ลงวัน (EDGE-M1)
+     * ค่าอื่นต้องเป็น "YYYY-MM-DD HH:MM" จริง เก็บตรงตามที่ส่งมา (เวลาของเซิร์ฟเวอร์)
+     *
+     * @param mixed $value ค่าที่ client ส่งมา
+     * @return string|null วันเวลารูปแบบ Y-m-d H:i หรือ null เมื่อไม่ลงวัน
+     * @throws ProjectColumnException 422 เมื่อรูปแบบผิด
+     */
+    public static function checkedScheduledAt(mixed $value): ?string
+    {
+        if ($value === null) return null;
+        if (!is_string($value)) {
+            throw new ProjectColumnException(422, 'วันนัดโพสต์ไม่ถูกต้อง');
+        }
+        $text = trim($value);
+        if ($text === '') return null;
+        // รับได้ทั้ง "Y-m-d H:i" และ "Y-m-d\TH:i(:SS)" จาก datetime-local ของเบราว์เซอร์
+        // ทั้งค่าต้องตรงรูปแบบ ไม่ตัดท้ายเงียบ ๆ (ผู้ตรวจอิสระ P2 เจอ "…09:30GARBAGE"
+        // หลุดผ่านมาเก็บเฉพาะ 16 ตัวแรก)
+        $text = str_replace('T', ' ', $text);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?$/', $text)) {
+            throw new ProjectColumnException(422, 'วันนัดโพสต์ไม่ถูกต้อง');
+        }
+        $parsed = DateTime::createFromFormat('Y-m-d H:i', substr($text, 0, 16));
+        if (!$parsed || $parsed->format('Y-m-d H:i') !== substr($text, 0, 16)) {
+            throw new ProjectColumnException(422, 'วันนัดโพสต์ไม่ถูกต้อง');
+        }
+        return $parsed->format('Y-m-d H:i');
+    }
+
+    /**
      * วันเริ่มต้องไม่หลังวันจบ (เทียบได้ตรง ๆ เพราะทั้งคู่เป็น Y-m-d)
      *
      * @param string|null $start วันที่เริ่ม
@@ -841,11 +892,14 @@ class ProjectTask
     public static function moveTo(int $taskId, int $projectId, array $column): void
     {
         $columnId = (int)$column['id'];
-        ProjectColumn::locked($projectId, static function () use ($taskId, $projectId, $columnId): void {
+        ProjectColumn::locked($projectId, static function () use ($taskId, $projectId, $columnId, $column): void {
             // คอลัมน์ปลายทางต้องยังอยู่ในโปรเจคนี้ตอนได้ lock
             if (!ProjectColumn::findInProject($projectId, $columnId)) {
                 throw new ProjectColumnException(404, 'ไม่พบคอลัมน์');
             }
+
+            // โพสต์ของโปรเจกต์การตลาดเข้าคอลัมน์กลุ่ม "เสร็จ" ได้เมื่ออนุมัติแล้วเท่านั้น (Q-3)
+            self::assertPostsApprovedForDone($projectId, (string)$column['grp'], [$taskId]);
 
             $maxPos = (int)DB::run(
                 'SELECT COALESCE(MAX(position), -1) FROM project_tasks
@@ -864,6 +918,67 @@ class ProjectTask
     }
 
     /**
+     * ตั้งสถานะการอนุมัติของโพสต์หนึ่ง (โปรเจกต์การตลาด REQ-M6)
+     *
+     * เขียนทั้งสถานะ ผู้อนุมัติ/ผู้ขอแก้ เวลา และเหตุผลขอแก้ในคำสั่งเดียว
+     * เจาะจงคอลัมน์ approval_at = CURRENT_TIMESTAMP เพราะไม่ต้องการให้ค่า
+     * ถูกตั้งเองจาก client
+     *
+     * @param int $taskId รหัสโพสต์
+     * @param string $state สถานะใหม่ (pending/approved/changes_requested/none)
+     * @param int|null $byUserId ผู้ทำรายการ (null เมื่อเป็นแขกลิงก์แชร์)
+     * @param string|null $note เหตุผลขอแก้ (ใช้เฉพาะ changes_requested)
+     * @return bool มีการเปลี่ยนแปลงหรือไม่
+     * @throws ProjectColumnException 422 เมื่อสถานะไม่รู้จัก
+     */
+    public static function setApproval(int $taskId, string $state, ?int $byUserId, ?string $note): bool
+    {
+        if (!in_array($state, self::APPROVAL_STATES, true)) {
+            throw new ProjectColumnException(422, 'สถานะการอนุมัติไม่ถูกต้อง');
+        }
+        // การตั้งสถานะค่าเดิมซ้ำไม่กระทบแถว จึงนับว่าสำเร็จเมื่อคำสั่งรันผ่าน
+        DB::run(
+            'UPDATE project_tasks
+             SET approval_state = ?, approval_by = ?, approval_note = ?,
+                 approval_at = CURRENT_TIMESTAMP
+             WHERE id = ?',
+            [$state, $byUserId, $note, $taskId]
+        );
+        return true;
+    }
+
+    /**
+     * กันโพสต์ของโปรเจกต์การตลาดเข้าคอลัมน์กลุ่ม "เสร็จ" ก่อนได้รับอนุมัติ (Q-3)
+     *
+     * โปรเจกต์ประเภทอื่นและโพสต์ที่ approval_state เป็น approved ผ่านได้เลย
+     * โพสต์ไหนยังไม่อนุมัติ โยน 422 พร้อมชื่อโพสต์ตัวแรกที่ติด
+     * เปิดให้ ProjectColumn เรียกด้วย (ตอนย้ายกลุ่ม/ย้ายงานทั้งคอลัมน์)
+     *
+     * @param int $projectId รหัสโปรเจค
+     * @param string $destGrp กลุ่มของคอลัมน์ปลายทาง (todo/doing/done)
+     * @param list<int> $taskIds งานที่จะย้ายเข้ากลุ่มนั้น
+     * @throws ProjectColumnException 422 เมื่อมีโพสต์ที่ยังไม่ได้รับอนุมัติ
+     */
+    public static function assertPostsApprovedForDone(int $projectId, string $destGrp, array $taskIds): void
+    {
+        if ($destGrp !== 'done' || $taskIds === []) return;
+        $type = DB::run('SELECT type FROM projects WHERE id = ?', [$projectId])->fetchColumn();
+        if ($type !== 'marketing') return;
+
+        $taskIds = array_map('intval', $taskIds);
+        $placeholders = implode(',', array_fill(0, count($taskIds), '?'));
+        $rows = DB::run(
+            "SELECT title, approval_state FROM project_tasks WHERE id IN ($placeholders) AND project_id = ?",
+            array_merge($taskIds, [$projectId])
+        )->fetchAll();
+        foreach ($rows as $row) {
+            if ($row['approval_state'] !== 'approved') {
+                throw new ProjectColumnException(422, 'โพสต์ "' . $row['title'] . '" ต้องได้รับอนุมัติก่อนย้ายไปขั้นโพสต์แล้ว');
+            }
+        }
+    }
+
+    /**
      * เรียงลำดับตำแหน่งและคอลัมน์ของงานใหม่จากการลากวาง ในคำสั่ง UPDATE เดียว
      *
      * @param int $projectId รหัสโปรเจค
@@ -877,13 +992,27 @@ class ProjectTask
             // อ่านคอลัมน์ของโปรเจคซ้ำหลังได้ lock: รายการที่ client ถือมาอาจชี้
             // คอลัมน์ที่เพิ่งถูกลบไปแล้ว
             $validColumns = [];
+            $columnGroups = [];
             foreach (ProjectColumn::listForProject($projectId) as $column) {
                 $validColumns[(int)$column['id']] = true;
+                $columnGroups[(int)$column['id']] = (string)$column['grp'];
             }
             foreach ($items as $item) {
                 if (!isset($validColumns[(int)$item['column_id']])) {
                     throw new ProjectColumnException(404, 'ไม่พบคอลัมน์');
                 }
+            }
+
+            // โพสต์การตลาดที่ยังไม่ได้อนุมัติเข้าคอลัมน์กลุ่ม "เสร็จ" ไม่ได้ ตรวจทุกงาน
+            // ที่ถูกลากไปกลุ่มดังกล่าวก่อนเขียนทั้งคำสั่ง (คำสั่งเดียวปฏิเสธทั้งชุด)
+            $byDoneColumn = [];
+            foreach ($items as $item) {
+                if (($columnGroups[(int)$item['column_id']] ?? '') === 'done') {
+                    $byDoneColumn[(int)$item['column_id']][] = (int)$item['id'];
+                }
+            }
+            foreach ($byDoneColumn as $columnId => $taskIds) {
+                self::assertPostsApprovedForDone($projectId, 'done', $taskIds);
             }
 
             $values = [];
@@ -926,6 +1055,15 @@ class ProjectTask
                 'SELECT id FROM project_tasks WHERE project_id = ? AND column_id = ? ORDER BY position, id',
                 [$projectId, $fromColumnId]
             )->fetchAll(PDO::FETCH_COLUMN);
+
+            // ย้ายงานทั้งคอลัมน์เข้าคอลัมน์กลุ่ม "เสร็จ" ของโปรเจกต์การตลาด (ตอนลบ
+            // คอลัมน์): โพสต์ที่ยังไม่อนุมัติต้องไม่ถูกพาเข้า done (Q-3, ผู้ตรวจอิสระ
+            // P2 เจอบายพาสทางนี้)
+            $destGrp = (string)DB::run(
+                'SELECT grp FROM project_columns WHERE id = ? AND project_id = ?',
+                [$toColumnId, $projectId]
+            )->fetchColumn();
+            self::assertPostsApprovedForDone($projectId, $destGrp, array_map('intval', $taskIds));
             if ($taskIds === []) return;
 
             $base = (int)DB::run(

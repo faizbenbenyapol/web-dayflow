@@ -2853,6 +2853,557 @@
     }
 }
 
+/* ── ข้อมูลบั๊ก ส่วนของระบบ และลิงก์ภายนอกของงาน (REQ-S9, REQ-S10) ── */
+
+/* ป้ายความรุนแรง: ข้อความบอกความรุนแรงเอง สีเป็นแค่เสริม แม้ไม่เห็นสีก็แยกได้ */
+.sev {
+    display: inline-flex;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.sev-critical {
+    background: var(--stamp-red);
+    color: var(--paper);
+}
+
+.sev-high {
+    background: var(--rose);
+    color: var(--stamp-red);
+}
+
+.sev-medium {
+    background: var(--peach);
+    color: var(--caution);
+}
+
+.sev-low {
+    border: 1px solid var(--rule);
+    background: var(--paper-sunk);
+    color: var(--pencil);
+}
+
+/* ชิปส่วนของระบบ: ในหน้าตั้งค่าและในแผงรายละเอียดงาน */
+.comp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.comp-chip {
+    display: inline-flex;
+    gap: var(--space-1);
+    align-items: center;
+    padding: 2px 4px 2px 8px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--paper-sunk);
+    font-size: 0.8125rem;
+    color: var(--ink);
+}
+
+.comp-chip .icon-btn {
+    width: 20px;
+    height: 20px;
+}
+
+.comp-add {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    max-width: 24rem;
+}
+
+.comp-add .form-control {
+    flex: 1;
+    min-width: 0;
+}
+
+/* ลิงก์ภายนอกของงานในแผงรายละเอียด */
+.link-row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.875rem;
+}
+
+.link-row a {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+}
+
+/* ── โปรเจกต์การตลาด (P2): ช่องทาง ปฏิทินคอนเทนต์ อนุมัติโพสต์ แคมเปญ ── */
+
+/* สีช่องทาง: หมุนจากพาสเทลของธีมตามลำดับที่ตั้ง ชื่อช่องทางบอกช่องทางเองจึงไม่พึ่งสี */
+.ch {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 0 7px;
+    border-radius: 9px;
+    border: 1px solid var(--rule);
+    background: var(--paper-sunk);
+    font-size: 0.75rem;
+    line-height: 18px;
+    white-space: nowrap;
+    color: var(--ink);
+}
+
+.ch i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ch, var(--pencil));
+    flex: none;
+}
+
+.ch-dot {
+    display: inline-flex;
+    padding: 1px 4px;
+    border-radius: 8px;
+    border: 1px solid var(--rule);
+    background: var(--paper-sunk);
+    vertical-align: middle;
+}
+
+.ch-dot i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: block;
+}
+
+.ch-fb { --ch: var(--sky-2); } .ch-ig { --ch: var(--blush-2); } .ch-tt { --ch: var(--ink); }
+.ch-line { --ch: var(--mint-2); } .ch-yt { --ch: var(--stamp-red); } .ch-web { --ch: var(--lilac-2); }
+.ch-mail { --ch: var(--peach-2); }
+
+/* ป้ายสถานะอนุมัติบนการ์ด: ข้อความบอกสถานะเอง สีเป็นแค่เสริม */
+.appr {
+    display: inline-flex;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.appr-pending { background: var(--butter-2); color: var(--ink); }
+.appr-approved { background: var(--mint); color: var(--ink); }
+.appr-changes_requested { background: var(--rose); color: var(--ink); }
+
+.kcard-note {
+    font-size: 0.75rem;
+    color: var(--pencil);
+}
+
+/* หัวแท็บปฏิทินคอนเทนต์ */
+.content-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+    margin-bottom: var(--space-3);
+}
+
+.content-head .cal-nav {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+}
+
+.content-head h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.content-tools {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    margin-left: auto;
+    flex-wrap: wrap;
+}
+
+/* ปฏิทินคอนเทนต์ใช้กรอบของปฏิทินงานเดิม (.cal-grid) ชิปโพสต์พื้นตามช่องทาง */
+.content-grid.cal-grid {
+    border-top: 1px solid var(--rule);
+}
+
+.post-chip {
+    display: block;
+    margin: 2px 0;
+    padding: 3px 6px;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--chbg, var(--paper-sunk));
+    font-size: 0.75rem;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+}
+
+.post-chip small {
+    display: block;
+    color: var(--pencil);
+    font-size: 0.6875rem;
+}
+
+.post-chip.pending {
+    border-style: dashed;
+}
+
+.post-chip.chip-fb { --chbg: var(--sky); }
+.post-chip.chip-ig { --chbg: var(--blush); }
+.post-chip.chip-tt { --chbg: var(--paper-sunk); }
+.post-chip.chip-line { --chbg: var(--mint); }
+.post-chip.chip-yt { --chbg: var(--rose); }
+.post-chip.chip-web { --chbg: var(--lilac); }
+.post-chip.chip-none { --chbg: var(--paper-sunk); }
+
+.cal-cell.drop-ok {
+    outline: 2px dashed var(--place-2);
+    outline-offset: -3px;
+}
+
+.content-unscheduled {
+    margin-top: var(--space-4);
+}
+
+.content-unscheduled h4 {
+    margin: 0 0 var(--space-2);
+    font-size: 0.875rem;
+}
+
+.unscheduled-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.unscheduled-chips .post-chip {
+    display: inline-block;
+    max-width: 16rem;
+}
+
+/* แคมเปญ */
+.campaigns-head {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    margin-bottom: var(--space-3);
+}
+
+.campaigns-head h3 {
+    margin: 0;
+}
+
+.campaign-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: var(--space-3);
+}
+
+.camp-card {
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-card);
+    background: var(--paper);
+    padding: var(--space-4);
+}
+
+.camp-top {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+}
+
+.camp-top h4 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.9375rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.camp-goal,
+.camp-dates {
+    margin: 2px 0 var(--space-3);
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.camp-nums {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+
+.camp-nums > div {
+    border: 1px solid var(--rule);
+    border-radius: var(--r-control);
+    padding: var(--space-2);
+    text-align: center;
+    min-width: 0;
+}
+
+.camp-nums b {
+    display: block;
+    font: 600 0.9375rem var(--font-num);
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.camp-nums span {
+    font-size: 0.6875rem;
+    color: var(--pencil);
+}
+
+.camp-nums .over b {
+    color: var(--stamp-red);
+}
+
+.camp-bar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--paper-sunk);
+    overflow: hidden;
+}
+
+.camp-bar i {
+    display: block;
+    height: 100%;
+    background: var(--ledger-green);
+}
+
+.camp-bar.over i {
+    background: var(--stamp-red);
+}
+
+.camp-cost {
+    margin: var(--space-3) 0 0;
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+/* ช่องทางในหน้าตั้งค่า */
+.ch-manage {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.ch-chip {
+    gap: 4px;
+    padding: 2px 4px 2px 8px;
+}
+
+.ch-add {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    max-width: 24rem;
+}
+
+.ch-add .form-control {
+    flex: 1;
+    min-width: 0;
+}
+
+@media (max-width: 720px) {
+    .camp-nums {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .content-tools {
+        margin-left: 0;
+    }
+}
+
+/* ── โปรเจกต์บัญชี (P3): งบ ค่าใช้จ่าย เอกสารขาย รายชื่อติดต่อ ── */
+
+/* ป้ายขั้นค่าใช้จ่าย: ข้อความบอกขั้นเอง สีเป็นเสริม */
+.appr-fin-draft { background: var(--paper-sunk); color: var(--pencil); border: 1px solid var(--rule); }
+.appr-fin-pending { background: var(--butter-2); color: var(--ink); }
+.appr-fin-approved { background: var(--mint); color: var(--ink); }
+.appr-fin-rejected { background: var(--rose); color: var(--ink); }
+.appr-fin-paid { background: var(--mint-2); color: var(--ink); }
+
+.appr-doc-draft { background: var(--paper-sunk); color: var(--pencil); border: 1px solid var(--rule); }
+.appr-doc-issued { background: var(--sky); color: var(--ink); }
+.appr-doc-sent { background: var(--sky-2); color: var(--paper); }
+.appr-doc-partial { background: var(--butter-2); color: var(--ink); }
+.appr-doc-paid { background: var(--mint); color: var(--ink); }
+.appr-doc-overdue { background: var(--stamp-red); color: var(--paper); }
+.appr-doc-cancelled { background: var(--rose); color: var(--ink); }
+
+/* แถวค่าใช้จ่ายและรายชื่อ */
+.fin-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.fin-row-main {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+}
+
+.fin-row-main b {
+    font-weight: 600;
+}
+
+.fin-amount {
+    font: 600 0.9375rem var(--font-num);
+    color: var(--ink);
+}
+
+.fin-note {
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.fin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: flex-end;
+}
+
+/* การ์ดหมวดงบใช้ต้นแบบ camp-card เดิม */
+.budget-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: var(--space-3);
+}
+
+/* เอกสารขาย */
+.doc-list {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.doc-card {
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-card);
+    background: var(--paper);
+    padding: var(--space-4);
+}
+
+.doc-items-list {
+    margin: var(--space-3) 0 0;
+    padding: var(--space-3) 0 0;
+    border-top: 1px solid var(--rule);
+    list-style: none;
+}
+
+.doc-items-list li {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    padding: 4px 0;
+    font-size: 0.875rem;
+}
+
+.doc-items-list li span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.doc-items-list li b {
+    font: 600 0.875rem var(--font-num);
+    white-space: nowrap;
+}
+
+.doc-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    justify-content: flex-end;
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1.5px solid var(--rule-strong);
+    font-size: 0.8125rem;
+    color: var(--pencil);
+}
+
+.doc-totals b {
+    color: var(--ink);
+    font-family: var(--font-num);
+    margin-left: 4px;
+}
+
+.doc-totals .doc-net b {
+    font-size: 1rem;
+    color: var(--ink);
+}
+
+/* ตัวแก้รายการในกล่องเอกสาร: คำอธิบายกว้าง อีกสามช่องแคบ */
+.doc-item-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5rem 6.5rem 5.5rem 5rem 2rem;
+    gap: var(--space-1);
+    align-items: center;
+    margin-bottom: var(--space-1);
+}
+
+.doc-item-row b {
+    text-align: right;
+    font: 600 0.8125rem var(--font-num);
+}
+
+.issuer-logo-row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.issuer-logo-row img {
+    max-height: 48px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-control);
+    padding: 2px;
+    background: var(--paper);
+}
+
+@media (max-width: 720px) {
+    .doc-item-row {
+        grid-template-columns: minmax(0, 1fr) 4rem 4.5rem 4rem 2rem;
+    }
+
+    .doc-item-row b {
+        display: none;
+    }
+}
 /* ---------- โน้ตที่โยงมาในแผนงาน (โน้ต v2, REQ-N6) ---------- */
 .task-notes { margin-top: var(--space-4); }
 .task-notes h3 { margin: 0 0 var(--space-2); font-size: 0.9375rem; }

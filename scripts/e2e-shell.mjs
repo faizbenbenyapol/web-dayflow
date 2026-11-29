@@ -1493,6 +1493,341 @@ async function main() {
         await click(tab, '#tabBoard');
         await sleep(200);
 
+        // ---------- bug fields, components and links (REQ-S9, S10) ----------
+        console.log('Bugs, components, links');
+        const compRes = await api(tab, `/api/projects/${softwareProject.id}/components`, { method: 'POST', body: JSON.stringify({ name: `ส่วนเว็บ ${STAMP}` }) });
+        check(compRes.status === 201, 'a component is created', JSON.stringify(compRes.body));
+        const compId = compRes.body.id;
+        const dupComp = await api(tab, `/api/projects/${softwareProject.id}/components`, { method: 'POST', body: JSON.stringify({ name: `ส่วนเว็บ ${STAMP}` }) });
+        check(dupComp.status === 422, 'the same component name is refused');
+        const bugRes = await api(tab, `/api/projects/${softwareProject.id}/tasks`, {
+            method: 'POST',
+            body: JSON.stringify({ title: `บั๊กหน้าจอ ${STAMP}`, kind: 'bug', severity: 'critical', repro_steps: 'เปิดหน้าแล้วขาวจอ', column_id: Number(testingColumnId) })
+        });
+        check(bugRes.status === 201, 'a bug with a severity is created', JSON.stringify(bugRes.body));
+        const bugId = bugRes.body.id;
+        const plainRes = await api(tab, `/api/projects/${softwareProject.id}/tasks`, { method: 'POST', body: JSON.stringify({ title: `งานปกติ ${STAMP}`, kind: 'task', column_id: Number(testingColumnId) }) });
+        check(plainRes.status === 201, 'a plain task joins it');
+
+        await tab.eval(`selectProject(${softwareProject.id})`);
+        await sleep(1500);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"] .sev-critical')`), 'the bug card carries the critical badge');
+        check(await tab.eval(`document.querySelectorAll('.kanban-card .sev').length`) === 1, 'and no other card shows one');
+
+        await tab.eval(`openEditTask(${bugId})`);
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('taskBugSection').hidden === false`), 'the bug section opens for a bug');
+        check(await tab.eval(`document.getElementById('editTaskSeverity').value`) === 'critical', 'with the severity filled in');
+        check(await tab.eval(`document.getElementById('taskComponentsSection').hidden === false`), 'the components section shows too');
+        check(await tab.eval(`document.getElementById('taskLinksSection').hidden === false`), 'and the links section');
+
+        await fill(tab, '#taskLinkUrl', 'javascript:alert(1)');
+        await click(tab, '[data-act="addTaskLink"]');
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('taskLinkError').hidden === false && document.getElementById('taskLinkError').textContent.includes('http')`), 'a javascript: url is refused in place');
+        const goodUrl = 'https://example.test/pr/' + STAMP;
+        await fill(tab, '#taskLinkUrl', goodUrl);
+        await fill(tab, '#taskLinkLabel', 'PR');
+        await click(tab, '[data-act="addTaskLink"]');
+        await sleep(800);
+        check(await tab.eval(`document.querySelectorAll('#taskLinksList .link-row').length`) === 1, 'a good link is added at once');
+        check(await tab.eval(`document.querySelector('#taskLinksList .link-row a').href.startsWith(${JSON.stringify(goodUrl)})`), 'with the url as given');
+
+        await tab.eval(`document.getElementById('taskComponentPick').value = String(${compId})`);
+        await click(tab, '[data-act="addTaskComponent"]');
+        await sleep(200);
+        check(await tab.eval(`document.querySelectorAll('#taskComponentsList .comp-chip').length`) === 1, 'the component chip appears in the panel');
+        await click(tab, '#editTaskForm button[type="submit"]');
+        await sleep(1800);
+        const afterSave = (await api(tab, `/api/projects/${softwareProject.id}/tasks`)).body.tasks.find(t => t.id === bugId);
+        check(JSON.stringify((afterSave.component_ids || []).map(Number)) === JSON.stringify([compId]), 'saving the task stores the component');
+        await key(tab, 'Escape');
+        await sleep(300);
+
+        await fill(tab, '#taskFilterSeverity', 'critical');
+        await sleep(400);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"]')`), 'the severity filter keeps the critical bug');
+        check(await tab.eval(`!document.querySelector('.kanban-card[data-id="${plainRes.body.id}"]')`), 'and hides the plain task');
+        await fill(tab, '#taskFilterComponent', String(compId));
+        await sleep(400);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"]')`), 'the component filter keeps the task carrying it');
+        await fill(tab, '#taskFilterSeverity', '');
+        await fill(tab, '#taskFilterComponent', '');
+        await sleep(300);
+
+        await click(tab, '#tabSettings');
+        await sleep(300);
+        await click(tab, '#settingsNavSoftware');
+        await sleep(200);
+        await fill(tab, '#componentNameInput', `ส่วนจากหน้าต่าง ${STAMP}`);
+        await click(tab, '#componentAddForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`[...document.querySelectorAll('#componentsSettingsList .comp-chip')].some(c => c.textContent.includes('ส่วนจากหน้าต่าง ${STAMP}'))`), 'the settings form adds a component');
+        check(await tab.eval(`!!document.querySelector('#taskFilterComponent option')`), 'the filter fills with the components');
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
+        // a guest of the share link sees the badge and the chips but no bug details or links
+        const bugShare = await api(tab, `/api/projects/${softwareProject.id}/share`, { method: 'POST', body: JSON.stringify({ share_role: 'Editor' }) });
+        check(bugShare.status === 200, 'a share link of the software project exists', JSON.stringify(bugShare.body));
+        const bugCtx = await cdp.send('Target.createBrowserContext');
+        const bugTarget = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId: bugCtx.browserContextId });
+        const bugSession = (await cdp.send('Target.attachToTarget', { targetId: bugTarget.targetId, flatten: true })).sessionId;
+        await cdp.send('Page.enable', {}, bugSession);
+        await cdp.send('Runtime.enable', {}, bugSession);
+        const peek = new Tab(cdp, bugSession);
+        try {
+            await peek.goto(`${BASE}/project/shared/${bugShare.body.share_token}`);
+            await peek.settle();
+            await sleep(800);
+            check(await peek.eval(`!!document.querySelector('.kanban-card[data-id="${bugId}"] .sev-critical')`), 'a guest still sees the severity badge');
+            await peek.eval(`openEditTask(${bugId})`);
+            await sleep(400);
+            check(await peek.eval(`document.getElementById('taskBugSection').hidden === true`), 'the bug details section is hidden from a guest');
+            check(await peek.eval(`document.getElementById('taskLinksSection').hidden === true`), 'so are the external links');
+            check(await peek.eval(`document.getElementById('taskComponentsSection').hidden === true`), 'and the components, whose names stay inside the team');
+            const guestPut = await peek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/tasks/${bugId}', {
+                    method: 'PUT', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ severity: 'low' })
+                });
+                return res.status;
+            })()`);
+            check(guestPut === 403, 'the api refuses a guest\'s bug edit with 403');
+            const guestLink = await peek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/tasks/${bugId}/links', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ url: 'https://example.test/x' })
+                });
+                return res.status;
+            })()`);
+            check(guestLink === 403, 'and a guest\'s link');
+        } finally {
+            await cdp.send('Target.disposeBrowserContext', { browserContextId: bugCtx.browserContextId }).catch(() => {});
+        }
+
+        await api(tab, `/api/projects/components/${compId}`, { method: 'DELETE' });
+        for (const res of [bugRes, plainRes]) await api(tab, `/api/projects/tasks/${res.body.id}`, { method: 'DELETE' });
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
+        // ---------- marketing (การตลาด P2) ----------
+        console.log('Marketing');
+        const mktRes = await api(tab, '/api/projects', { method: 'POST', body: JSON.stringify({ name: `การตลาด ${STAMP}`, type: 'marketing' }) });
+        check(mktRes.status === 201, 'a marketing project is created', JSON.stringify(mktRes.body));
+        const mktId = mktRes.body.id;
+        made.projects.push(mktId);
+        await tab.goto(`${BASE}/projects?project=${mktId}`);
+        await tab.settle();
+        await sleep(1200);
+        check(await tab.eval(`document.getElementById('tabContent').hidden === false`), 'the content calendar tab shows for a marketing project');
+        check(await tab.eval(`document.getElementById('tabCampaigns').hidden === false`), 'so does the campaigns tab');
+        const mktBoard = await api(tab, `/api/projects/${mktId}/tasks`);
+        check(JSON.stringify((mktBoard.body.channels || []).map(c => c.name)) === JSON.stringify(['Facebook', 'Instagram', 'TikTok', 'LINE OA', 'YouTube', 'เว็บไซต์', 'อีเมล']), 'it gets the seven default channels in order');
+        const mktFb = mktBoard.body.channels[0];
+        const mktDone = mktBoard.body.columns.find(c => c.grp === 'done');
+
+        const mktPost = await api(tab, `/api/projects/${mktId}/tasks`, { method: 'POST', body: JSON.stringify({ title: `โพสต์ประกาศ ${STAMP}` }) });
+        check(mktPost.status === 201, 'a post is created');
+        const mktGate = await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'PUT', body: JSON.stringify({ column_id: Number(mktDone.id) }) });
+        check(mktGate.status === 422, 'an unapproved post cannot reach the last stage', JSON.stringify(mktGate.body));
+        const mktToday = await tab.eval(`document.documentElement.dataset.today`);
+        const mktSet = await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'PUT', body: JSON.stringify({ channel_ids: [Number(mktFb.id)], scheduled_at: `${mktToday} 09:30` }) });
+        check(mktSet.status === 200, 'channels and the schedule are set', JSON.stringify(mktSet.body));
+
+        await tab.eval(`selectProject(${mktId})`);
+        await sleep(1500);
+        await click(tab, '#tabContent');
+        await sleep(400);
+        check(await tab.eval(`document.querySelectorAll('#contentCalGrid .post-chip').length === 1`), 'the scheduled post appears on its day');
+        check(await tab.eval(`!!document.querySelector('#contentCalGrid .cal-cell.today .post-chip')`), 'on the today cell');
+        check(await tab.eval(`document.querySelector('#contentCalGrid .post-chip').textContent.includes('โพสต์ประกาศ')`), 'with its title');
+
+        await tab.eval(`openEditTask(${mktPost.body.id})`);
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('taskMarketingSection').hidden === false`), 'the marketing section opens in the panel');
+        check(await tab.eval(`document.getElementById('taskChannelsList').textContent.includes('Facebook')`), 'with the channel chip');
+        await click(tab, '[data-act="submitPostForApproval"]');
+        await sleep(2200);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${mktPost.body.id}"] .appr-pending')`), 'the pending badge lands on the card');
+        await click(tab, '[data-act="approvePostNow"]');
+        await sleep(2200);
+        check(await tab.eval(`!!document.querySelector('.kanban-card[data-id="${mktPost.body.id}"] .appr-approved')`), 'and the approved badge replaces it');
+        await key(tab, 'Escape');
+        await sleep(300);
+        const mktDoneOk = await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'PUT', body: JSON.stringify({ column_id: Number(mktDone.id) }) });
+        check(mktDoneOk.status === 200, 'an approved post reaches the last stage');
+
+        await click(tab, '#tabCampaigns');
+        await sleep(300);
+        await click(tab, '#btnAddCampaign');
+        await sleep(300);
+        await fill(tab, '#campaignName', `แคมเปญ ${STAMP}`);
+        await fill(tab, '#campaignBudget', '1000');
+        await fill(tab, '#campaignSpent', '250.5');
+        await fill(tab, '#campaignMetric', 'clicks');
+        await fill(tab, '#campaignClicks', '2');
+        await click(tab, '#campaignForm button[type="submit"]');
+        await sleep(1800);
+        check(await tab.eval(`document.querySelectorAll('.camp-card').length === 1`), 'the campaign card appears');
+        check(await tab.eval(`[...document.querySelectorAll('.camp-card b')].some(b => b.textContent.includes('125.25'))`), 'and computes 250.50 / 2 clicks = 125.25');
+        const mktCampId = (await api(tab, `/api/projects/${mktId}/tasks`)).body.campaigns?.[0]?.id;
+
+        const mktShare = await api(tab, `/api/projects/${mktId}/share`, { method: 'POST', body: JSON.stringify({ share_role: 'Editor' }) });
+        check(mktShare.status === 200, 'a share link of the marketing project exists');
+        const mktCtx = await cdp.send('Target.createBrowserContext');
+        const mktTarget = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId: mktCtx.browserContextId });
+        const mktSession = (await cdp.send('Target.attachToTarget', { targetId: mktTarget.targetId, flatten: true })).sessionId;
+        await cdp.send('Page.enable', {}, mktSession);
+        await cdp.send('Runtime.enable', {}, mktSession);
+        const mktPeek = new Tab(cdp, mktSession);
+        try {
+            await mktPeek.goto(`${BASE}/project/shared/${mktShare.body.share_token}`);
+            await mktPeek.settle();
+            await sleep(800);
+            check(await mktPeek.eval(`document.getElementById('tabContent').hidden === false && document.getElementById('tabCampaigns').hidden === true`), 'a guest sees the calendar but not the campaigns');
+            await mktPeek.eval(`openEditTask(${mktPost.body.id})`);
+            await sleep(400);
+            check(await mktPeek.eval(`document.getElementById('taskMarketingSection').hidden === false && document.getElementById('taskApprovalSection').hidden === true`), 'the post section opens without the approval flow');
+            check(await mktPeek.eval(`document.getElementById('editTaskCampaignGroup').hidden === true`), 'and without the campaign picker');
+            const mktDraft = await mktPeek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/${mktId}/tasks', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ title: 'โพสต์ร่างของแขก' })
+                });
+                return res.json();
+            })()`);
+            check(!!mktDraft.id, 'a guest of the edit link can create a post', JSON.stringify(mktDraft));
+            const guestDone = await mktPeek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/tasks/${mktDraft.id}', {
+                    method: 'PUT', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ column_id: ${mktDone.id} })
+                });
+                return res.status;
+            })()`);
+            check(guestDone === 422, 'the guest is stopped by the approval gate too', String(guestDone));
+            const guestCamp = await mktPeek.eval(`(async () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                const res = await fetch(BASE_URL + '/api/projects/campaigns/${mktCampId}', {
+                    method: 'PUT', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ name: 'x' })
+                });
+                return res.status;
+            })()`);
+            check(guestCamp === 404, 'a campaign looks missing to a guest', String(guestCamp));
+        } finally {
+            await cdp.send('Target.disposeBrowserContext', { browserContextId: mktCtx.browserContextId }).catch(() => {});
+        }
+
+        await api(tab, `/api/projects/campaigns/${mktCampId}`, { method: 'DELETE' });
+        await api(tab, `/api/projects/tasks/${mktPost.body.id}`, { method: 'DELETE' });
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
+        // ---------- accounting (บัญชี P3) ----------
+        console.log('Accounting');
+        const finRes = await api(tab, '/api/projects', { method: 'POST', body: JSON.stringify({ name: `บัญชี ${STAMP}`, type: 'finance' }) });
+        check(finRes.status === 201, 'a finance project is created', JSON.stringify(finRes.body));
+        const finId = finRes.body.id;
+        made.projects.push(finId);
+        await tab.goto(`${BASE}/projects?project=${finId}`);
+        await tab.settle();
+        await sleep(1200);
+        check(await tab.eval(`document.getElementById('tabBudget').hidden === false && document.getElementById('tabExpenses').hidden === false`), 'the accounting tabs show for a finance project');
+        check(await tab.eval(`document.getElementById('tabDocs').hidden === false && document.getElementById('tabContacts').hidden === false`), 'all four of them');
+
+        await click(tab, '#tabContacts');
+        await sleep(300);
+        await click(tab, '#btnAddContact');
+        await sleep(300);
+        await fill(tab, '#contactNameInput', `ลูกค้า ${STAMP}`);
+        await fill(tab, '#contactTaxId', '1234567890123');
+        await click(tab, '#contactForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#contactList .fin-row').length === 1`), 'a contact is added through the dialog');
+
+        await click(tab, '#tabExpenses');
+        await sleep(300);
+        await click(tab, '#btnAddExpense');
+        await sleep(300);
+        await fill(tab, '#expenseTitleInput', `ค่าตกแต่ง ${STAMP}`);
+        await fill(tab, '#expenseAmount', '3500');
+        await click(tab, '#expenseForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#expenseList .fin-row').length === 1`), 'an expense draft is added');
+        await click(tab, '#expenseList [data-act="expenseSubmit"]');
+        await sleep(2200);
+        check(await tab.eval(`!!document.querySelector('#expenseList .appr-fin-pending')`), 'the pending badge shows after submit');
+        await click(tab, '#expenseList [data-act="expenseApprove"]');
+        await sleep(2200);
+        check(await tab.eval(`!!document.querySelector('#expenseList .appr-fin-approved')`), 'and the approved badge after approval');
+
+        await click(tab, '#tabDocs');
+        await sleep(300);
+        await click(tab, '#btnNewInvoice');
+        await sleep(300);
+        await fill(tab, '#docContact', String(1) === '0' ? '' : '');
+        const contactId = (await api(tab, `/api/projects/${finId}/finance`)).body.contacts[0].id;
+        await fill(tab, '#docContact', String(contactId));
+        await fill(tab, '#docItems input', 'ค่าตกแต่งร้าน');
+        const priceInputs = await tab.eval(`document.querySelectorAll('#docItems input').length`);
+        await fill(tab, '#docItems .doc-item-row input[placeholder="ราคา"]', '12000');
+        await click(tab, '#docForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelectorAll('#docList .doc-card').length === 1`), 'an invoice draft is created');
+        check(await tab.eval(`document.querySelector('#docList .doc-card').textContent.includes('(ร่าง)')`), 'a draft has no number yet');
+        await click(tab, '#docList [data-act="issueDoc"]');
+        await sleep(400);
+        check(await tab.eval(`!!document.querySelector('.df-dialog[open]')`), 'issuing asks first with the DayFlow dialog');
+        await click(tab, '.df-dialog[open] button[type="submit"]');
+        await sleep(2000);
+        check(await tab.eval(`document.querySelector('#docList .doc-card').textContent.includes('INV-')`), 'issuing assigns the run number');
+        check(await tab.eval(`document.querySelector('#docList .doc-totals').textContent.includes('12,000.00')`), 'and computes the totals');
+
+        await click(tab, '#docList [data-act="openPaymentModal"]');
+        await sleep(400);
+        check(await tab.eval(`document.getElementById('paymentOutstanding').textContent.includes('12,840.00')`), 'the payment dialog shows the outstanding (12000 + VAT 840)');
+        await fill(tab, '#paymentAmount', '5000');
+        await click(tab, '#paymentForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.querySelector('#docList .doc-card .appr-doc-partial')`) !== null, 'partial payment marks the document');
+        check(await tab.eval(`document.querySelector('#docList .doc-payments').textContent.includes('5,000.00')`), 'with the payment listed');
+        const finCtx = await cdp.send('Target.createBrowserContext');
+        const finTarget = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId: finCtx.browserContextId });
+        const finSession = (await cdp.send('Target.attachToTarget', { targetId: finTarget.targetId, flatten: true })).sessionId;
+        await cdp.send('Page.enable', {}, finSession);
+        await cdp.send('Runtime.enable', {}, finSession);
+        const finPeek = new Tab(cdp, finSession);
+        try {
+            const finShare = await api(tab, `/api/projects/${finId}/share`, { method: 'POST', body: JSON.stringify({ share_role: 'Editor' }) });
+            await finPeek.goto(`${BASE}/project/shared/${finShare.body.share_token}`);
+            await finPeek.settle();
+            await sleep(800);
+            check(await finPeek.eval(`document.getElementById('tabBudget').hidden === true`), 'a guest sees no accounting tabs by default (REQ-P11)');
+            const guestFin = await finPeek.eval(`fetch(BASE_URL + '/api/projects/${finId}/finance', {credentials: 'same-origin'}).then(r => r.status)`);
+            check(guestFin === 404, 'and the finance api says so too');
+            await api(tab, `/api/projects/${finId}/issuer`, { method: 'PUT', body: JSON.stringify({ share_show_money: 1 }) });
+            await finPeek.goto(`${BASE}/project/shared/${finShare.body.share_token}`);
+            await finPeek.settle();
+            await sleep(800);
+            check(await finPeek.eval(`document.getElementById('tabBudget').hidden === false`), 'after the owner opts in the tabs appear');
+            check(await finPeek.eval(`!document.getElementById('btnAddExpense') || document.getElementById('btnAddExpense').hidden`), 'but every button stays hidden');
+        } finally {
+            await cdp.send('Target.disposeBrowserContext', { browserContextId: finCtx.browserContextId }).catch(() => {});
+        }
+        await click(tab, '#tabBoard');
+        await sleep(200);
+
         await tab.goto(`${BASE}/projects?project=${newProject.id}`);
         await tab.settle();
         await sleep(1200);

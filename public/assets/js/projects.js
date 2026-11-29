@@ -220,6 +220,8 @@ async function selectProject(projectId) {
     try {
         const data = await apiFetch(BASE_URL + '/api/projects/' + projectId + '/tasks');
         activeProjectData = data;
+        // ข้อมูลบัญชีของโปรเจกต์บัญชีและการเงิน (projects-finance.js, P3)
+        if (typeof loadFinanceData === 'function') await loadFinanceData();
         const project = data.project;
         const type = project.type || 'general';
         document.getElementById('activeProjectTitle').textContent = project.name;

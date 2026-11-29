@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light" data-desk="sage" data-place="work">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mockup — โปรเจค v2 เฟส P2 การตลาดและคอนเทนต์</title>
+<!-- ใช้ CSS ตัวจริงของแอป หน้าตาจึงต่อจากธีม v3 และ P1 เปิดผ่าน server ที่ root ของ repo -->
+<link rel="stylesheet" href="../../public/assets/css/fonts.css">
+<link rel="stylesheet" href="../../public/assets/css/tokens.css">
+<link rel="stylesheet" href="../../public/assets/css/base.css">
+<link rel="stylesheet" href="../../public/assets/css/components.css">
+<link rel="stylesheet" href="../../public/assets/css/shell.css">
+<link rel="stylesheet" href="../../public/assets/css/modules/projects.css">
+<style>
+/* ---------- แถบควบคุมของ mockup (ไม่ใช่ส่วนของแอป) ---------- */
+.mk-bar { position: sticky; top: 0; z-index: 10000; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
+    padding: 8px 16px; background: var(--ink); color: var(--paper); font-size: .8125rem; }
+.mk-bar label { display: inline-flex; gap: 6px; align-items: center; }
+.mk-bar select { font: inherit; padding: 2px 4px; border-radius: 4px; }
+.mk-note { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 1.5px dashed var(--rule-strong);
+    border-radius: var(--r-card); background: var(--paper); font-size: .875rem; color: var(--pencil); }
+.mk-note strong { color: var(--ink); }
+.mk-note ul { margin: var(--space-2) 0 0; padding-left: 1.2em; }
+[data-view] { display: none; }
+body[data-screen="calendar"] [data-view~="calendar"], body[data-screen="board"] [data-view~="board"],
+body[data-screen="detail"] [data-view~="board"], body[data-screen="approve"] [data-view~="board"],
+body[data-screen="campaign"] [data-view~="campaign"], body[data-screen="settings"] [data-view~="settings"] { display: block; }
+
+/* ---------- ช่องทาง: จุดสีจากพาสเทลของธีม ชื่อบอกช่องทางเองจึงไม่พึ่งสี ---------- */
+.ch { display: inline-flex; gap: 4px; align-items: center; padding: 0 7px; border-radius: 9px; background: var(--paper-sunk);
+    border: 1px solid var(--rule); font-size: .75rem; line-height: 18px; white-space: nowrap; color: var(--ink); }
+.ch i { width: 8px; height: 8px; border-radius: 50%; background: var(--ch, var(--pencil)); flex: none; }
+.ch-fb { --ch: var(--sky-2); } .ch-ig { --ch: var(--blush-2); } .ch-tt { --ch: var(--ink); }
+.ch-line { --ch: var(--mint-2); } .ch-yt { --ch: var(--stamp-red); } .ch-web { --ch: var(--lilac-2); } .ch-mail { --ch: var(--peach-2); }
+/* ป้ายช่องทางบนการ์ดปฏิทิน: พื้นพาสเทลของช่องทาง ตัวหนังสือเข้มอ่านได้ทั้งสองธีม */
+.chip-fb { --chbg: var(--sky); } .chip-ig { --chbg: var(--blush); } .chip-tt { --chbg: var(--paper-sunk); }
+.chip-line { --chbg: var(--mint); } .chip-yt { --chbg: var(--rose); } .chip-web { --chbg: var(--lilac); } .chip-mail { --chbg: var(--peach); }
+
+/* ---------- ปฏิทินคอนเทนต์ ---------- */
+.cal-head { display: flex; gap: var(--space-3); align-items: center; margin: var(--space-3) 0; }
+.cal-head h3 { margin: 0; font-size: 1rem; }
+.cal-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-left: auto; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-grid .dow { text-align: center; font-size: .75rem; color: var(--pencil); padding: 2px 0; }
+.cal-cell { min-height: 92px; border: 1px solid var(--rule); border-radius: var(--r-control); padding: 4px; background: var(--paper); }
+.cal-cell .d { font: .75rem var(--font-num); color: var(--pencil); }
+.cal-cell.today { border-color: var(--rule-strong); background: var(--butter); }
+.cal-cell.other { opacity: .45; }
+.cal-cell.drop-ok { outline: 2px dashed var(--place-2); outline-offset: -3px; }
+.post-chip { display: block; margin: 2px 0; padding: 3px 6px; border-radius: 6px; background: var(--chbg, var(--paper-sunk));
+    border: 1px solid var(--rule); font-size: .75rem; color: var(--ink); cursor: grab; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-chip:active { cursor: grabbing; }
+.post-chip small { display: flex; gap: 3px; align-items: center; color: var(--pencil); }
+.post-chip.pending { border-style: dashed; }
+.unset-list { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-4); }
+.unset-list h4 { margin: 0 0 var(--space-2); font-size: .875rem; }
+.unset-list .col { border: 1.5px solid var(--rule-strong); border-radius: var(--r-card); padding: var(--space-3); background: var(--paper); }
+.cal-empty-hint { margin: var(--space-2) 0 0; font-size: .8125rem; color: var(--pencil); }
+
+/* ---------- บอร์ดโพสต์ ---------- */
+.post-board { display: grid; grid-template-columns: repeat(5, minmax(210px, 1fr)); gap: var(--space-3); align-items: start; overflow-x: auto; padding-bottom: var(--space-2); }
+.post-col { border: 1.5px solid var(--edge); border-radius: var(--r-card); background: var(--paper); padding: var(--space-3); min-height: 200px; }
+.post-col-head { display: flex; gap: var(--space-2); align-items: baseline; margin-bottom: var(--space-2); }
+.post-col-head h3 { margin: 0; font-size: .9375rem; }
+.post-col-head .n { font: 600 .8125rem var(--font-num); color: var(--pencil); }
+.post-card { border: 1.5px solid var(--rule-strong); border-radius: var(--r-card); background: var(--paper-sunk); padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
+.post-card-top { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+.post-card-top .sp { flex: 1; }
+.post-card h4 { margin: 0; font-size: .875rem; font-weight: 600; }
+.post-card-foot { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-top: 6px; font-size: .75rem; color: var(--pencil); }
+.post-card-foot .sp { flex: 1; }
+.need-approval { display: inline-flex; padding: 0 6px; border-radius: 4px; background: var(--butter-2); color: var(--ink); font-size: .6875rem; font-weight: 600; line-height: 18px; }
+.posted { display: inline-flex; padding: 0 6px; border-radius: 4px; background: var(--mint); color: var(--ink); font-size: .6875rem; line-height: 18px; }
+.changes-asked { display: inline-flex; padding: 0 6px; border-radius: 4px; background: var(--rose); color: var(--ink); font-size: .6875rem; line-height: 18px; }
+.mini-avatar { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--paper);
+    border: 1px solid var(--rule-strong); font-size: .625rem; color: var(--ink); }
+
+/* ---------- แคมเปญ ---------- */
+.camp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: var(--space-3); }
+.camp-card { border: 1.5px solid var(--edge); border-radius: var(--r-card); background: var(--paper); padding: var(--space-4); }
+.camp-card h3 { margin: 0; font-size: 1rem; }
+.camp-dates { margin: 2px 0 var(--space-3); font-size: .8125rem; color: var(--pencil); }
+.camp-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); margin-bottom: var(--space-3); }
+.camp-nums div { border: 1px solid var(--rule); border-radius: var(--r-control); padding: var(--space-2); text-align: center; }
+.camp-nums b { display: block; font: 600 .9375rem var(--font-num); color: var(--ink); }
+.camp-nums span { font-size: .6875rem; color: var(--pencil); }
+.camp-nums .over b { color: var(--stamp-red); }
+.camp-bar { height: 8px; border-radius: 4px; background: var(--paper-sunk); overflow: hidden; }
+.camp-bar i { display: block; height: 100%; background: var(--ledger-green); }
+.camp-bar.over i { background: var(--stamp-red); }
+.camp-cost { margin: var(--space-3) 0 0; font-size: .8125rem; color: var(--pencil); }
+.camp-cost b { color: var(--ink); font-family: var(--font-num); }
+.camp-posts { margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--rule); font-size: .8125rem; }
+.camp-posts li { display: flex; gap: var(--space-2); align-items: center; padding: 4px 0; }
+.camp-posts li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- แผงรายละเอียดโพสต์ ---------- */
+.detail-backdrop { position: fixed; inset: var(--mk-top, 37px) 0 0 0; z-index: 9998; background: rgb(0 0 0 / .12); justify-content: flex-end; display: none; }
+body[data-screen="detail"] .detail-backdrop, body[data-screen="approve"] .detail-backdrop { display: flex; }
+.detail { width: min(500px, 100vw); height: 100%; overflow: auto; border-left: 1.5px solid var(--edge); background: var(--paper); color: var(--ink); }
+.detail-top { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--rule); }
+.detail-top .sp { flex: 1; }
+.detail-title { margin: 0; padding: var(--space-3) var(--space-4) 0; font-size: 1.25rem; }
+.detail-body { display: grid; gap: var(--space-5); padding: var(--space-4); }
+.fields { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px var(--space-3); align-items: center; font-size: .875rem; margin: 0; }
+.fields dt { color: var(--pencil); }
+.fields dd { margin: 0; }
+.fields .form-control { min-height: 36px; padding: 4px 8px; }
+.dsec h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 var(--space-2); font-size: .9375rem; }
+.dsec h3 small { font-weight: 400; color: var(--pencil); font-size: .8125rem; }
+.attach-row { display: flex; gap: var(--space-2); align-items: center; padding: 6px 0; border-bottom: 1px solid var(--rule); font-size: .875rem; }
+.attach-thumb { width: 44px; height: 44px; border-radius: var(--r-control); border: 1px solid var(--rule-strong); display: grid; place-items: center; font-size: 1.125rem; flex: none; overflow: hidden; }
+.attach-thumb.t1 { background: var(--blush); } .attach-thumb.t2 { background: var(--sky); } .attach-thumb.t3 { background: var(--peach); }
+.cmt { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-2) 0; font-size: .875rem; }
+.cmt .mini-avatar { margin-top: 2px; }
+.cmt time { display: block; font-size: .6875rem; color: var(--pencil); }
+.cmt.mention b { color: var(--place-2); }
+
+/* ---------- กล่องอนุมัติ/ขอแก้ ---------- */
+.approve-wrap { position: fixed; inset: var(--mk-top, 37px) 0 0 0; z-index: 9999; background: rgb(0 0 0 / .12); display: none; place-items: center; padding: var(--space-4); }
+body[data-screen="approve"] .approve-wrap { display: grid; }
+.approve-box { width: min(430px, 100%); border: 1.5px solid var(--edge); border-radius: var(--r-sheet); background: var(--paper); padding: var(--space-5); box-shadow: var(--lift-2); }
+.approve-box h2 { margin: 0 0 var(--space-2); font-size: 1.125rem; }
+.approve-box p { margin: 0 0 var(--space-3); font-size: .875rem; color: var(--pencil); }
+.approve-actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
+.approve-actions .sp { flex: 1; }
+
+/* ---------- ตั้งค่า ---------- */
+.set-row { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: var(--space-3); align-items: start; padding: var(--space-3) 0; border-bottom: 1px solid var(--rule); }
+.set-row h4 { margin: 0; font-size: .875rem; }
+.set-row p { margin: 4px 0 0; font-size: .8125rem; color: var(--pencil); }
+.ch-manage { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.ch-manage .ch { font-size: .8125rem; line-height: 22px; padding: 0 10px; cursor: grab; }
+.ch-add { display: flex; gap: var(--space-2); margin-top: var(--space-3); max-width: 24rem; }
+.ch-add .form-control { flex: 1; min-width: 0; }
+
+@media (max-width: 720px) {
+    .unset-list { grid-template-columns: 1fr; }
+    .post-board { grid-template-columns: repeat(5, 230px); }
+    .camp-nums { grid-template-columns: repeat(2, 1fr); }
+    .detail { width: 100vw; border: 0; }
+    .set-row { grid-template-columns: 1fr; }
+    .cal-cell { min-height: 64px; }
+    .post-chip { font-size: .6875rem; }
+}
+</style>
+</head>
+<body data-screen="calendar" data-ch="">
+
+<div class="mk-bar" role="region" aria-label="ตัวควบคุม mockup">
+    <b>mockup P2 การตลาด</b>
+    <label>หน้าจอ
+        <select id="mkScreen">
+            <option value="calendar">1 ปฏิทินคอนเทนต์ (ลากโพสต์เปลี่ยนวัน)</option>
+            <option value="board">2 บอร์ดโพสต์ตามขั้น + อนุมัติ</option>
+            <option value="detail">3 รายละเอียดโพสต์ (ช่องทาง แนบ ความเห็น)</option>
+            <option value="approve">4 กล่อง "ขอแก้" พร้อมเหตุผล</option>
+            <option value="campaign">5 แคมเปญ: งบ ผล ต้นทุนต่อผล</option>
+            <option value="settings">6 ตั้งค่า: ช่องทาง</option>
+        </select>
+    </label>
+    <label>กรองช่องทาง
+        <select id="mkCh">
+            <option value="">ทุกช่องทาง</option>
+            <option value="fb">Facebook</option>
+            <option value="ig">Instagram</option>
+            <option value="line">LINE OA</option>
+        </select>
+    </label>
+    <label>ธีม <select id="mkTheme"><option value="light">สว่าง</option><option value="dark">มืด</option></select></label>
+</div>
+
+<header class="desk-top">
+    <a class="brand" href="#">DayFlow</a>
+    <nav class="flags" aria-label="ที่หลัก">
+        <a class="flag" data-place="today" href="#"><span>วันนี้</span></a>
+        <a class="flag" data-place="work" href="#" aria-current="page"><span>งาน</span></a>
+        <a class="flag" data-place="life" href="#"><span>ชีวิต</span></a>
+        <a class="flag" data-place="money" href="#"><span>เงิน</span></a>
+        <a class="flag" data-place="vault" href="#"><span>คลัง</span></a>
+    </nav>
+    <div class="top-actions"><button type="button" class="btn btn-primary top-add">เพิ่ม</button></div>
+</header>
+
+<main class="app-main">
+    <nav class="subnav" aria-label="งาน">
+        <a class="subnav-link" href="#">งาน</a>
+        <a class="subnav-link" href="#" aria-current="page">โปรเจค</a>
+        <a class="subnav-link" href="#">แพลนเนอร์</a>
+    </nav>
+    <div class="app-content">
+        <div class="mk-note" id="mkNote"></div>
+
+        <section class="sec">
+            <div class="proj-head" data-ptype="marketing">
+                <span class="type-ear">การตลาด</span>
+                <div class="proj-head-row">
+                    <h2 class="proj-head-title">เปิดร้านค้าออนไลน์ หน้าร้อน</h2>
+                    <span class="text-sm text-muted">คุณเป็น <b>เจ้าของ</b> · 3 คน</span>
+                </div>
+            </div>
+
+            <!-- โปรเจคการตลาดมีแท็บปฏิทินคอนเทนต์ บอร์ดโพสต์ แคมเปญ (รายการ ภาพรวม ตั้งค่าใช้ของเดิม) -->
+            <div class="tabs" role="tablist" aria-label="มุมมองของโปรเจค" id="mkTabs">
+                <button class="tab" role="tab" type="button" data-go="calendar">ปฏิทินคอนเทนต์</button>
+                <button class="tab" role="tab" type="button" data-go="board">บอร์ดโพสต์</button>
+                <button class="tab" role="tab" type="button">รายการ</button>
+                <button class="tab" role="tab" type="button" data-go="campaign">แคมเปญ</button>
+                <button class="tab" role="tab" type="button">ภาพรวม</button>
+                <button class="tab" role="tab" type="button" data-go="settings">ตั้งค่า</button>
+            </div>
+
+            <!-- หน้าจอ 1: ปฏิทินคอนเทนต์ -->
+            <div data-view="calendar">
+                <div class="cal-head">
+                    <button class="icon-btn sm" type="button" aria-label="เดือนก่อน">&lsaquo;</button>
+                    <h3>พฤศจิกายน 2569</h3>
+                    <button class="icon-btn sm" type="button" aria-label="เดือนถัดไป">&rsaquo;</button>
+                    <div class="cal-filters" id="chFilters">
+                        <select class="form-control" aria-label="กรองตามช่องทาง"><option>ทุกช่องทาง</option><option>Facebook</option><option>Instagram</option><option>TikTok</option><option>LINE OA</option><option>YouTube</option><option>เว็บไซต์</option><option>อีเมล</option></select>
+                        <button class="btn btn-primary btn-sm" type="button">สร้างโพสต์</button>
+                    </div>
+                </div>
+                <div class="cal-grid" id="calGrid"></div>
+                <div class="unset-list">
+                    <div class="col">
+                        <h4>ยังไม่ลงวัน <span class="n">2</span></h4>
+                        <div class="post-chip chip-fb" draggable="false">เปิดตัวคอลเลกชันใหม่<small>Facebook</small></div>
+                        <div class="post-chip chip-ig" draggable="false">ภาพ behind the scenes<small>Instagram</small></div>
+                        <p class="cal-empty-hint">ลากไปวันในปฏิทินเพื่อนัดโพสต์ หรือตั้งวันในรายละเอียดโพสต์</p>
+                    </div>
+                    <div>
+                        <h4>สีของช่องทาง</h4>
+                        <p class="cal-empty-hint">Facebook <span class="ch ch-fb"><i></i></span> · Instagram <span class="ch ch-ig"><i></i></span> · TikTok <span class="ch ch-tt"><i></i></span> · LINE OA <span class="ch ch-line"><i></i></span> · YouTube <span class="ch ch-yt"><i></i></span> · เว็บไซต์ <span class="ch ch-web"><i></i></span> · อีเมล <span class="ch ch-mail"><i></i></span> — ลากโพสต์ข้ามวันเพื่อเลื่อนวันนัด สีพื้นของชิปตามช่องทาง โพสต์ที่ยังรออนุมัติเส้นประ</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- หน้าจอ 2: บอร์ดโพสต์ตามขั้น -->
+            <div data-view="board">
+                <div class="post-board">
+                    <div class="post-col">
+                        <div class="post-col-head"><h3>ไอเดีย</h3><span class="n">2</span></div>
+                        <div class="post-card">
+                            <div class="post-card-top"><span class="ch ch-tt"><i></i>TikTok</span><span class="sp"></span></div>
+                            <h4>คลิป 15 วิ ชี้ของในร้าน</h4>
+                            <div class="post-card-foot"><span>เมื่อวาน</span></div>
+                        </div>
+                        <div class="post-card">
+                            <div class="post-card-top"><span class="ch ch-mail"><i></i>อีเมล</span><span class="sp"></span></div>
+                            <h4>จดหมายขอบคุณลูกค้าเก่า</h4>
+                            <div class="post-card-foot"><span>2 วัน</span></div>
+                        </div>
+                    </div>
+                    <div class="post-col">
+                        <div class="post-col-head"><h3>ร่าง</h3><span class="n">2</span></div>
+                        <div class="post-card">
+                            <div class="post-card-top"><span class="ch ch-fb"><i></i>Facebook</span><span class="sp"></span><span class="changes-asked" title="ผู้ดูแลขอแก้เมื่อวาน">ขอแก้</span></div>
+                            <h4>โปร 11.11 ซื้อ 1 แถม 1</h4>
+                            <div class="post-card-foot"><span class="mini-avatar" title="ผู้ดูแล: พร">พ</span><span>ขอแก้: เพิ่มเงื่อนไขสิ้นสุดโปร</span></div>
+                        </div>
+                        <div class="post-card">
+                            <div class="post-card-top"><span class="ch ch-web"><i></i>เว็บไซต์</span><span class="sp"></span></div>
+                            <h4>บทความ เลือกไซซ์เสื้อยังไง</h4>
+                            <div class="post-card-foot"><span>ร่าง 80%</span></div>
+                        </div>
+                    </div>
+                    <div class="post-col">
+                        <div class="post-col-head"><h3>รอตรวจ</h3><span class="n">1</span></div>
+                        <div class="post-card">
+                            <div class="post-card-top"><span class="ch ch-ig"><i></i>Instagram</span><span class="sp"></span><span class="need-approval">รออนุมัติ</span></div>
+                            <h4>รีวิวลูกค้า คุณแจ้</h4>
+                            <div class="post-card-foot"><span class="mini-avatar" title="สมาชิก: เจษ">จ</span><button class="btn btn-sm" type="button" data-go="detail">เปิดดู</button></div>
+                        </div>
+                    </div>
+                    <div class="post-col">
+                        <div class="post-col-head"><h3>นัดโพสต์</h3><span class="n">2</span></div>
+                        <div class="post-card">
+                            <div class="post-card-top"><span class="ch ch-line"><i></i>LINE OA</span><span class="sp"></span></div>
+                            <h4>แจ้งเตือนแฟลชเซล</h4>
+                            <div class="post-card-foot">นัด <b>30 พ.ย. 09:00</b></div>
+                        </div>
+                        <div class="post-card">
+                            <div class="post-card-top"><span class="ch ch-yt"><i></i>YouTube</span><span class="sp"></span></div>
+                            <h4>คลิปเปิดกล่องสินค้าใหม่</h4>
+                            <div class="post-card-foot">นัด <b>2 ธ.ค. 19:00</b></div>
+                        </div>
+                    </div>
+                    <div class="post-col">
+                        <div class="post-col-head"><h3>โพสต์แล้ว</h3><span class="n">1</span></div>
+                        <div class="post-card">
+                            <div class="post-card-top"><span class="ch ch-fb"><i></i>Facebook</span><span class="sp"></span><span class="posted">โพสต์แล้ว</span></div>
+                            <h4>ภาพร้านใหม่จัดเต็ม</h4>
+                            <div class="post-card-foot">โพสต์ 28 พ.ย.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- หน้าจอ 5: แคมเปญ -->
+            <div data-view="campaign">
+                <div class="cal-head">
+                    <h3>แคมเปญ</h3>
+                    <div class="cal-filters"><button class="btn btn-primary btn-sm" type="button">สร้างแคมเปญ</button></div>
+                </div>
+                <div class="camp-list">
+                    <div class="camp-card">
+                        <h3>11.11 เปิดโปรใหญ่</h3>
+                        <p class="camp-dates">1–15 พ.ย. 69 · เป้าหมาย: ยอดขาย 100,000 บาท</p>
+                        <div class="camp-nums">
+                            <div><b>15,000</b><span>งบ (บาท)</span></div>
+                            <div class="over"><b>17,400</b><span>ใช้จริง (บาท)</span></div>
+                            <div><b>128,600</b><span>ยอดขาย (บาท)</span></div>
+                            <div><b>—</b><span>ต้นทุน/ผล (ผลยังไม่กรอก)</span></div>
+                        </div>
+                        <div class="camp-bar over"><i style="width:100%"></i></div>
+                        <p class="camp-cost">ใช้เกินงบ 2,400 บาท · เห็นสินค้า 45,200 · คลิก 3,180 · ลูกค้าเป้าหมาย 214</p>
+                        <ul class="camp-posts">
+                            <li><span class="ch ch-fb"><i></i>Facebook</span><span>โปร 11.11 ซื้อ 1 แถม 1</span><b>ร่าง</b></li>
+                            <li><span class="ch ch-fb"><i></i>Facebook</span><span>ภาพร้านใหม่จัดเต็ม</span><b>โพสต์แล้ว</b></li>
+                            <li><span class="ch ch-ig"><i></i>Instagram</span><span>รีวิวลูกค้า คุณแจ้</span><b>รออนุมัติ</b></li>
+                        </ul>
+                    </div>
+                    <div class="camp-card">
+                        <h3>ปลายเดือน เคลียร์สต็อก</h3>
+                        <p class="camp-dates">25 พ.ย. – 5 ธ.ค. 69 · เป้าหมาย: ขายหมดสต็อก 40 ชิ้น</p>
+                        <div class="camp-nums">
+                            <div><b>5,000</b><span>งบ (บาท)</span></div>
+                            <div><b>1,850</b><span>ใช้จริง (บาท)</span></div>
+                            <div><b>9 ชิ้น</b><span>ขายได้</span></div>
+                            <div><b>205.56</b><span>ต้นทุนต่อชิ้นที่ขายได้</span></div>
+                        </div>
+                        <div class="camp-bar"><i style="width:37%"></i></div>
+                        <p class="camp-cost">คงงบ 3,150 บาท · ต้นทุนต่อผล = ค่าใช้จ่ายจริง ÷ ผลที่เลือก ตัวหารเป็น 0 แสดง "—"</p>
+                        <ul class="camp-posts">
+                            <li><span class="ch ch-line"><i></i>LINE OA</span><span>แจ้งเตือนแฟลชเซล</span><b>นัดโพสต์</b></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- หน้าจอ 6: ตั้งค่าช่องทาง -->
+            <div data-view="settings">
+                <div class="sec-head"><h2>ตั้งค่า</h2></div>
+                <div class="set-row">
+                    <div>
+                        <h4>ช่องทาง (channel)</h4>
+                        <p>โพสต์เลือกได้หลายช่องทาง ปฏิทินและบอร์ดกรองตามช่องทางได้</p>
+                    </div>
+                    <div>
+                        <div class="ch-manage" id="chList"></div>
+                        <form class="ch-add" onsubmit="return false">
+                            <input type="text" class="form-control" placeholder="ชื่อช่องทางใหม่" aria-label="ชื่อช่องทางใหม่">
+                            <button type="submit" class="btn btn-sm">เพิ่ม</button>
+                        </form>
+                        <p class="cal-empty-hint">ค่าตั้งต้น: Facebook Instagram TikTok LINE OA YouTube เว็บไซต์ อีเมล — เปลี่ยนชื่อ ลบ และลากเรียงได้ ลบช่องทางที่มีโพสต์ต้องเลือกว่าโพสต์เหล่านั้นจะเห็นช่องทางว่าง</p>
+                    </div>
+                </div>
+                <div class="set-row">
+                    <div>
+                        <h4>ขั้นของโพสต์</h4>
+                        <p>คอลัมน์บอร์ดโพสต์ตั้งต้นตามสเปก</p>
+                    </div>
+                    <div>
+                        <p class="cal-empty-hint"><span class="ch"><i></i>ไอเดีย</span> → <span class="ch"><i></i>ร่าง</span> → <span class="ch"><i></i>รอตรวจ</span> → <span class="ch"><i></i>นัดโพสต์</span> → <span class="ch"><i></i>โพสต์แล้ว</span> — ตั้งเองได้ในแท็บตั้งค่า > คอลัมน์ เหมือนโปรเจกต์ทั่วไป (คอลัมน์ของโปรเจกต์การตลาดใช้กลไกเดียวกับ P0a)</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<!-- หน้าจอ 3: แผงรายละเอียดโพสต์ -->
+<div class="detail-backdrop">
+    <aside class="detail" role="dialog" aria-label="รายละเอียดโพสต์">
+        <div class="detail-top">
+            <span class="ch ch-ig"><i></i>Instagram</span>
+            <span class="sp"></span>
+            <span class="need-approval">รออนุมัติ</span>
+            <button class="icon-btn sm" type="button" data-go="board" aria-label="ปิด">×</button>
+        </div>
+        <h2 class="detail-title">รีวิวลูกค้า คุณแจ้</h2>
+        <div class="detail-body">
+            <dl class="fields">
+                <dt>ช่องทาง</dt><dd><span class="ch ch-ig"><i></i>Instagram</span> <span class="ch ch-fb"><i></i>Facebook</span></dd>
+                <dt>วันนัดโพสต์</dt><dd><input class="form-control" type="date" value="2026-12-01"></dd>
+                <dt>แคมเปญ</dt><dd>11.11 เปิดโปรใหญ่</dd>
+                <dt>ผู้ส่ง</dt><dd>เจษ (สมาชิก)</dd>
+            </dl>
+            <section class="dsec">
+                <h3>เนื้อหาโพสต์</h3>
+                <p class="cal-empty-hint">"ลูกค้าคุณแจ้เล่าว่าเสื้อตัวนี้ใส่แล้วสบายมาก…" — แก้ได้จนกว่าจะโพสต์แล้ว</p>
+            </section>
+            <section class="dsec">
+                <h3>ไฟล์แนบ <small>2</small></h3>
+                <div class="attach-row"><span class="attach-thumb t1" aria-hidden="true">🖼️</span><span>รีวิว-คุณแจ้-ปก.jpg</span><button class="btn btn-sm" type="button">ดู</button></div>
+                <div class="attach-row"><span class="attach-thumb t3" aria-hidden="true">🎬</span><span>รีวิว-คุณแจ้-คลิป.mp4</span><button class="btn btn-sm" type="button">ดู</button></div>
+                <p class="cal-empty-hint">รูป/วิดีโอเก็บในคลังไฟล์ของผู้แนบ (รวม Google Drive ถ้าเปิดไว้) เปิดดูได้จากหน้าโพสต์</p>
+            </section>
+            <section class="dsec">
+                <h3>ความเห็น <small>2</small></h3>
+                <div class="cmt"><span class="mini-avatar">พ</span><div><b>พร (ผู้ดูแล)</b> <time>เมื่อวาน 15:02</time><br>ขอเพิ่มเงื่อนไขโปรด้วยค่ะ <b>@เจษ</b></div></div>
+                <div class="cmt mention"><span class="mini-avatar">จ</span><div><b>เจษ (สมาชิก)</b> <time>เมื่อวาน 15:10</time><br>ใส่แล้วครับ ตรงท้ายข้อความ</div></div>
+                <div class="dep-add"><input class="form-control" placeholder="เขียนความเห็น @ชื่อเพื่อกล่าวถึง"><button class="btn btn-sm" type="button">ส่ง</button></div>
+            </section>
+            <section class="dsec">
+                <h3>อนุมัติ</h3>
+                <div class="dep-add">
+                    <button class="btn btn-sm btn-primary" type="button">อนุมัติ แล้วย้ายไป "นัดโพสต์"</button>
+                    <button class="btn btn-sm" type="button" data-go="approve">ขอแก้…</button>
+                </div>
+                <p class="cal-empty-hint">เจ้าของและผู้ดูแลกดอนุมัติได้ สมาชิกส่งขออนุมัติได้ ผู้ส่งได้แจ้งเตือนเมื่อมีผล (ตามตารางสิทธิ์ของสเปก)</p>
+            </section>
+        </div>
+    </aside>
+</div>
+
+<!-- หน้าจอ 4: กล่องขอแก้ -->
+<div class="approve-wrap" role="dialog" aria-label="ขอแก้โพสต์">
+    <div class="approve-box">
+        <h2>ขอแก้โพสต์ "รีวิวลูกค้า คุณแจ้"</h2>
+        <p>เมื่อส่ง โพสต์จะกลับไปขั้น "ร่าง" และมีความเห็นอัตโนมัติให้ผู้ส่ง พร้อมแจ้งเตือนผู้ส่ง</p>
+        <textarea class="form-control" rows="3" placeholder="เหตุผล เช่น เพิ่มเงื่อนไขโปรท้ายข้อความ">เพิ่มเงื่อนไขโปรท้ายข้อความ และเปลี่ยนรูปปกเป็นรุ่นที่มีโลโก้</textarea>
+        <div class="approve-actions">
+            <span class="sp"></span>
+            <button class="btn" type="button" data-go="detail">ยกเลิก</button>
+            <button class="btn btn-primary" type="button" data-go="board">ส่งขอแก้</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ---------- mockup script: สลับหน้าจอ วาดปฏิทิน ลากโพสต์เปลี่ยนวัน ---------- */
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+/* [วันที่ 1-30, ชื่อ, ช่องทาง, รออนุมัติหรือยัง] */
+var POSTS = [
+    [1, 'ภาพร้านใหม่จัดเต็ม', 'fb', 'posted'],
+    [3, 'เคล็ดลับผสมสีผ้า', 'ig', ''],
+    [7, 'แจ้งเตือนแฟลชเซล', 'line', ''],
+    [11, 'โปร 11.11 ซื้อ 1 แถม 1', 'fb', 'pending'],
+    [12, 'คลิปเปิดกล่องสินค้าใหม่', 'yt', ''],
+    [14, 'จดหมายขอบคุณลูกค้าเก่า', 'mail', ''],
+    [21, 'รีวิวลูกค้า คุณแจ้', 'ig', 'pending'],
+    [24, 'บทความ เลือกไซซ์เสื้อยังไง', 'web', ''],
+    [28, 'คลิป 15 วิ ชี้ของในร้าน', 'tt', '']
+];
+var CH_LABEL = { fb: 'Facebook', ig: 'Instagram', tt: 'TikTok', line: 'LINE OA', yt: 'YouTube', web: 'เว็บไซต์', mail: 'อีเมล' };
+
+function renderCalendar() {
+    var grid = document.getElementById('calGrid');
+    var filter = document.body.dataset.ch;
+    var cells = [];
+    /* พ.ย. 69 เริ่มวันอาทิตย์ 30 วัน: เว้นหัว 0 ช่อง (mockup ใช้ข้อมูลประดับ) */
+    for (var i = 0; i < 35; i++) {
+        var day = i - 0 + 1;
+        if (day > 30) { cells.push('<div class="cal-cell other"><span class="d">' + (day - 30) + '</span></div>'); continue; }
+        var chips = POSTS.filter(function (p) { return p[0] === day && (!filter || p[2] === filter); }).map(function (p) {
+            return '<span class="post-chip chip-' + p[2] + (p[3] === 'pending' ? ' pending' : '') + '" data-day="' + day + '" draggable="false">'
+                + esc(p[1]) + '<small>' + esc(CH_LABEL[p[2]]) + (p[3] === 'pending' ? ' · รออนุมัติ' : '') + '</small></span>';
+        }).join('');
+        cells.push('<div class="cal-cell" data-cell="' + day + '"><span class="d">' + day + '</span>' + chips + '</div>');
+    }
+    grid.innerHTML = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map(function (d) { return '<div class="dow">' + d + '</div>'; }).join('') + cells.join('');
+    /* ทำให้วันที่ 21 เป็น "วันนี้" ประดับ */
+    var todayCell = grid.querySelector('[data-cell="21"]');
+    if (todayCell) todayCell.classList.add('today');
+}
+
+/* ลากโพสต์: จับ chip ทิ้งในช่องวันอื่น วันนัดโพสต์เปลี่ยนตาม (เดโม่หน้าเดียวกัน ไม่บันทึกของจริง) */
+document.addEventListener('pointerdown', function (e) {
+    var chip = e.target.closest('.post-chip');
+    var grid = document.getElementById('calGrid');
+    if (!chip || !grid || !grid.contains(chip)) return;
+    e.preventDefault();
+    chip.classList.add('dragging');
+    var over = null;
+    function findCell(target) { var c = target.closest('.cal-cell'); return (c && !c.classList.contains('other')) ? c : null; }
+    function move(ev) {
+        var c = findCell(document.elementFromPoint(ev.clientX, ev.clientY));
+        if (over && over !== c) over.classList.remove('drop-ok');
+        over = c;
+        if (c) c.classList.add('drop-ok');
+    }
+    function up(ev) {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        chip.classList.remove('dragging');
+        if (over) {
+            over.classList.remove('drop-ok');
+            var d = Number(over.dataset.cell);
+            var p = POSTS.find(function (x) { return x[1] === chip.textContent.split(CH_LABEL[x[2]])[0]; });
+            if (p) p[0] = d;
+            renderCalendar();
+        }
+    }
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+});
+
+/* สี/ช่องทางในหน้าตั้งค่า ประดับ */
+function renderChannelSettings() {
+    var list = document.getElementById('chList');
+    if (!list) return;
+    list.innerHTML = Object.keys(CH_LABEL).map(function (k) {
+        return '<span class="ch ch-' + k + '" draggable="false"><i></i>' + esc(CH_LABEL[k])
+            + ' <button type="button" class="icon-btn sm" aria-label="เปลี่ยนชื่อช่องทาง ' + esc(CH_LABEL[k]) + '">✎</button>'
+            + ' <button type="button" class="icon-btn sm" aria-label="ลบช่องทาง ' + esc(CH_LABEL[k]) + '">×</button></span>';
+    }).join('');
+}
+
+/* คำอธิบายของแต่ละหน้าจอ พร้อมคำถามที่รอเจ้าของเลือก */
+var NOTES = {
+    calendar: '<strong>ปฏิทินคอนเทนต์ (REQ-M3, M1):</strong> โพสต์ทุกช่องทางอยู่ในปฏิทินเดียว สีพื้นชิปตามช่องทาง โพสต์ที่ยังรออนุมัติเส้นประ ลากชิปข้ามวันเพื่อเลื่อนวันนัดโพสต์ (ลองลากได้เลย) โพสต์ที่ไม่มีวันนัดอยู่ในรายการ "ยังไม่ลงวัน" ข้างปฏิทิน (EDGE-M1) กรองตามช่องทางได้'
+        + '<ul><li><strong>Q-1:</strong> ลากโพสต์ในปฏิทินเปลี่ยนวันนัดแบบนี้ หรือให้เปลี่ยนวันผ่านช่องวันที่ในแผงโพสต์เท่านั้น?</li>'
+        + '<li><strong>Q-2:</strong> ช่องทางเริ่มต้น 7 อันตามหน้าตั้งค่า โอเคหรือจะเปลี่ยนรายชื่อ?</li></ul>',
+    board: '<strong>บอร์ดโพสต์ตามขั้น (REQ-M2):</strong> ไอเดีย → ร่าง → รอตรวจ → นัดโพสต์ → โพสต์แล้ว เป็นคอลัมน์ตั้งต้นที่ตั้งเองได้เหมือนโปรเจกต์ทั่วไป โพสต์ในขั้น "รอตรวจ" มีป้าย "รออนุมัติ" และที่ถูกขอแก้กลับไปอยู่ขั้น "ร่าง" พร้อมป้าย "ขอแก้" และเหตุผลจากผู้ดูแล'
+        + '<ul><li><strong>Q-3:</strong> สมาชิกย้ายโพสต์เองระหว่างขั้นได้เสรี ยกเว้นเข้า "โพสต์แล้ว" ต้องผ่านอนุมัติก่อน — พอใจไหม หรือให้อนุมัติก่อนขั้นอื่นด้วย?</li></ul>',
+    detail: '<strong>รายละเอียดโพสต์ (REQ-M1, M5, M6):</strong> เลือกช่องทางได้หลายช่อง ตั้งวันนัด ผูกแคมเปญ แนบรูป/วิดีโอจากคลังไฟล์ของ DayFlow (เปิดดูตัวอย่างได้) และความเห็นพร้อม @กล่าวถึง (กลไกเดียวกับ P0b) ปุ่มอนุมัติ/ขอแก้เห็นเฉพาะเจ้าของและผู้ดูแล',
+    approve: '<strong>กล่อง "ขอแก้" (REQ-M6):</strong> ใส่เหตุผลแล้วส่ง โพสต์กลับไปขั้น "ร่าง" มีความเห็นอัตโนมัติพร้อมเหตุผล และผู้ส่งได้แจ้งเตือนทันที ผู้ส่งแก้แล้วส่งขออนุมัติใหม่ได้',
+    campaign: '<strong>แคมเปญ (REQ-M4):</strong> แต่ละแคมเปญมีงบ ใช้จริง (นับจากค่าใช้จ่ายที่ผูก) และผลที่กรอกเอง 4 ช่อง (เห็น คลิก ลูกค้าเป้าหมาย ยอดขาย) ใช้เกินงบขึ้นสีเตือน ต้นทุนต่อผล = ค่าใช้จ่ายจริง ÷ ผลที่เลือก ถ้าตัวหารเป็น 0 หรือยังไม่กรอกผล แสดง "—" โพสต์ที่ผูกอยู่ในการ์ดเดียวกัน'
+        + '<ul><li><strong>Q-4:</strong> ตัวเลขในแคมเปญกรอกเองทั้งหมด (ไม่เชื่อมแพลตฟอร์มภายนอก) ตรงตามสเปกที่ยืนยันไว้ — โอเคไหม?</li></ul>',
+    settings: '<strong>ตั้งค่าช่องทาง (REQ-M1):</strong> เพิ่ม เปลี่ยนชื่อ ลบ และลากเรียงช่องทางได้ (เจ้าของ/ผู้ดูแล) ลบช่องทางที่มีโพสต์จะถามว่าโพสต์เหล่านั้นจะขึ้นช่องทางว่างหรือเลือกช่องทางใหม่ให้ สีจุดใช้พาสเทลชุดเดิมของแอปหมุนตามลำดับ'
+};
+
+var b = document.body;
+function render() {
+    document.documentElement.style.setProperty('--mk-top', document.querySelector('.mk-bar').offsetHeight + 'px');
+    document.getElementById('mkNote').innerHTML = NOTES[b.dataset.screen];
+    var tab = { detail: 'board', approve: 'board' }[b.dataset.screen] || b.dataset.screen;
+    document.querySelectorAll('#mkTabs .tab').forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.go === tab)); });
+    renderCalendar();
+    renderChannelSettings();
+}
+function go(s) { b.dataset.screen = s; document.getElementById('mkScreen').value = s; render(); window.scrollTo(0, 0); }
+document.getElementById('mkScreen').addEventListener('change', function (e) { go(e.target.value); });
+document.getElementById('mkCh').addEventListener('change', function (e) { b.dataset.ch = e.target.value; renderCalendar(); });
+document.getElementById('mkTheme').addEventListener('change', function (e) { document.documentElement.dataset.theme = e.target.value; });
+document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-go]');
+    if (el && !e.target.closest('select, input, button[disabled]')) { e.preventDefault(); go(el.dataset.go); }
+});
+new URLSearchParams(location.search).forEach(function (v, k) {
+    if (k === 'theme') document.documentElement.dataset.theme = v; else b.dataset[k] = v;
+});
+render();
+</script>
+</body>
+</html>

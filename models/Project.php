@@ -125,6 +125,10 @@ class Project
             );
             $projectId = (int)$db->lastInsertId();
             ProjectColumn::createDefaults($projectId, $type);
+            // โปรเจกต์การตลาดได้ช่องทางตั้งต้น 7 ช่องตาม mockup ที่อนุมัติ (P2, REQ-M1)
+            if ($type === 'marketing') {
+                ProjectChannel::seedDefaults($projectId);
+            }
             $db->commit();
             return $projectId;
         } catch (Throwable $e) {

@@ -134,23 +134,6 @@ class Task
     }
 
     /**
-     * คืนรายการจดด่วน (inbox task ที่ไม่มี due_date) พร้อม status
-     *
-     * @param int $userId รหัสผู้ใช้
-     * @return array แถวงาน open ก่อน แล้วตาม created_at DESC
-     */
-    public static function getInboxForUser(int $userId): array
-    {
-        return DB::run(
-            'SELECT id, title, description, status, created_at
-             FROM tasks
-             WHERE user_id = ? AND quadrant IS NULL AND due_date IS NULL
-             ORDER BY status ASC, created_at DESC',
-            [$userId]
-        )->fetchAll();
-    }
-
-    /**
      * สร้างงานใหม่ รองรับ quadrant null (inbox), ตำแหน่งล่วงหน้า และเวลาเตือน
      * ถ้าไม่ได้ระบุ day_position และมี due_date งานจะไปต่อท้ายวันนั้น
      * ผลข้างเคียง: งานแรกของบัญชีตั้ง users.first_task_at (ปิดส่วนต้อนรับถาวร)

@@ -350,6 +350,7 @@ function openEditTask(id) {
     loadTaskHistory(task.id);
     loadTaskComments(task.id);
     loadTaskFiles(task.id);
+    loadTaskLinkedNotes(task.id);
 }
 
 /**
@@ -756,6 +757,28 @@ function historyWhen(stamp) {
     const d = new Date(String(stamp).replace(' ', 'T'));
     return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' '
         + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+}
+
+/**
+ * โน้ตที่โยงมา (โน้ต v2 REQ-N6): โน้ตส่วนตัวของผู้ใช้ที่โยงกับงานนี้ แสดงในแผนงาน
+ * แต่ละคนเห็นเฉพาะโน้ตของตัวเอง (เซิร์ฟเวอร์กรองด้วย user_id) ถอดโยงทำที่หน้าโน้ต
+ * @param {number} taskId รหัสงาน
+ */
+async function loadTaskLinkedNotes(taskId) {
+    const section = document.getElementById('taskNotesSection');
+    const list = document.getElementById('taskNotesList');
+    if (!section || !list) return;
+    try {
+        const data = await apiFetch(BASE_URL + '/api/notes/by-task/' + taskId);
+        const notes = data.notes || [];
+        section.hidden = false;
+        list.innerHTML = notes.length
+            ? notes.map(n => '<a class="task-note-link" href="' + BASE_URL + '/notes/' + n.id + '" target="_blank" rel="noopener">'
+                + '<svg class="icon" aria-hidden="true"><use href="#i-notes"/></svg>' + escHtml(n.title) + '</a>').join('')
+            : '<p class="task-note-empty">ยังไม่มีโน้ตของคุณที่โยงกับงานนี้ — โยงได้จากหน้าโน้ต ปุ่ม "+ เลือกงาน"</p>';
+    } catch (_) {
+        section.hidden = true;
+    }
 }
 
 // ปิดแผงด้วยทางไหนก็ได้ (ปุ่ม Esc กดข้างนอก บันทึก) → เอา ?task= ออก

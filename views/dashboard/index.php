@@ -68,6 +68,20 @@ $renderSection = function (string $key) use ($sectionDef, $skeleton, $sectionTon
     if ($key === 'tasks') {
         // หน้าวันนี้: งานแบ่งเป็น 3 กลุ่มย่อยซ้อนกันใต้ layout key เดียว
         ?>
+        <?php if (!Auth::isReadOnly() && Auth::userId() > 0): ?>
+        <?php // กล่องจดด่วนบนหน้าวันนี้ (โน้ต v2 REQ-N1): บันทึกเป็นโน้ตจริง ไม่ใช่งาน — notes-quick.js จัดการ ?>
+        <section class="qc-today" aria-label="จดด่วน">
+            <form id="qcTodayForm" novalidate>
+                <label class="sr-only" for="qcTodayText">จดด่วนเก็บเป็นโน้ต</label>
+                <textarea class="qc-today-text" id="qcTodayText" rows="2" maxlength="5000"
+                    placeholder="จดอะไรดี… (Enter = จด)"></textarea>
+                <div class="qc-today-foot">
+                    <span class="qc-today-hint">บรรทัดแรก = หัวข้อโน้ต · เก็บในหน้าโน้ต แท็ก "จดด่วน"</span>
+                    <button type="submit" class="btn btn-primary btn-sm">จดเลย</button>
+                </div>
+            </form>
+        </section>
+        <?php endif; ?>
         <section class="tasks-stack" data-section="tasks" aria-label="งาน">
             <?php // บัญชีที่ไม่เคยมีงาน (REQ-23): PHP ตัดสินตั้งแต่ render ให้เฟรมแรกถูก summary ใน dashboard.js ยืนยันอีกครั้ง ?>
             <div data-subsection="welcome" class="sec tint welcome" style="--sec-bg: var(--mint)"<?= $welcome ? '' : ' hidden' ?>>

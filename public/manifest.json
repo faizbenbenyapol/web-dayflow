@@ -9,6 +9,11 @@
   "theme_color": "#FBFAF7",
   "lang": "th",
   "dir": "ltr",
+  "share_target": {
+    "action": "share-capture",
+    "method": "GET",
+    "params": { "text": "text", "title": "text", "url": "text" }
+  },
   "icons": [
     {
       "src": "assets/icons/icon-192.png",

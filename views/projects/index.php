@@ -1392,6 +1392,11 @@
                     <h3 id="taskHistoryHeading">ประวัติ</h3>
                     <ul class="task-history-list" id="taskHistoryList"></ul>
                 </section>
+                <?php // โน้ตที่โยงมา (โน้ต v2 REQ-N6): โน้ตส่วนตัวของแต่ละคนที่ผูกกับงานนี้ ถอดได้ที่หน้าโน้ต ?>
+                <section class="task-notes" id="taskNotesSection" aria-labelledby="taskNotesHeading" hidden>
+                    <h3 id="taskNotesHeading">โน้ตที่โยงมา</h3>
+                    <div class="task-notes-list" id="taskNotesList"></div>
+                </section>
                 <p class="form-error" id="taskError" role="alert" hidden></p>
             </div>
             <div class="modal-footer">

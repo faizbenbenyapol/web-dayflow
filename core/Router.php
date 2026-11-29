@@ -30,6 +30,7 @@ class Router
         $this->add('GET', '/tasks',         'TaskController',       'index',   true);
         $this->add('GET', '/notes',         'NoteController',       'index',   true);
         $this->add('GET', '/notes/{id}',    'NoteController',       'editor',  true);
+        $this->add('GET', '/share-capture', 'NoteController',       'shareCapture', true);
         $this->add('GET', '/planner',       'PlannerController',    'index',   true);
         $this->add('GET', '/projects',      'ProjectController',    'index',   true);
         $this->add('GET', '/project/shared/{token}', 'ProjectController', 'sharedProjectView', false);
@@ -94,6 +95,11 @@ class Router
         // --- API: Notes ---
         $this->add('GET',    '/api/notes',                       'NoteController', 'apiList',         true);
         $this->add('POST',   '/api/notes',                       'NoteController', 'apiCreate',       true);
+        $this->add('POST',   '/api/notes/quick',                 'NoteController', 'apiQuickCreate',  true);
+        $this->add('GET',    '/api/notes/by-task/{tid}',         'NoteController', 'apiNotesByTask',  true);
+        $this->add('GET',    '/api/notes/{id}/links',            'NoteController', 'apiLinks',        true);
+        $this->add('POST',   '/api/notes/{id}/tasks',            'NoteController', 'apiTaskLinkCreate', true);
+        $this->add('DELETE', '/api/notes/{id}/tasks/{tid}',      'NoteController', 'apiTaskLinkDelete', true);
         $this->add('PUT',    '/api/notes/{id}',                  'NoteController', 'apiUpdate',       true);
         $this->add('DELETE', '/api/notes/{id}',                  'NoteController', 'apiDelete',       true);
         $this->add('POST',   '/api/notes/{id}/verify',           'NoteController', 'apiVerify',       true);
@@ -273,10 +279,6 @@ class Router
         $this->add('PUT',    '/api/habits/{id}',             'HabitController', 'apiUpdate',      true);
         $this->add('POST',   '/api/habits/{id}/toggle',      'HabitController', 'apiToggle',      true);
         $this->add('DELETE', '/api/habits/{id}',              'HabitController', 'apiDelete',      true);
-        $this->add('GET',    '/api/quick-items',              'QuickController', 'apiList',        true);
-        $this->add('POST',   '/api/quick-items',              'QuickController', 'apiCreate',      true);
-        $this->add('POST',   '/api/quick-items/{id}/toggle',  'QuickController', 'apiToggle',      true);
-        $this->add('DELETE', '/api/quick-items/{id}',         'QuickController', 'apiDelete',      true);
         $this->add('GET',    '/api/bookmarks',                'BookmarkController', 'apiList',     true);
         $this->add('POST',   '/api/bookmarks',                'BookmarkController', 'apiCreate',   true);
         $this->add('DELETE', '/api/bookmarks/{id}',            'BookmarkController', 'apiDelete',  true);

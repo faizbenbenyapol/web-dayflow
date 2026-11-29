@@ -238,7 +238,9 @@ async function main() {
         await tab.goto(BASE + '/settings');
         await tab.settle();
         await click(tab, '[data-tab="dashboard-config"]');
-        await tab.eval(`document.getElementById('chk_notes').checked = true`);
+        // คืนทุกวิดเจ็ตให้เห็นหมด ไม่ใช่แค่ notes — กันสถานะซ่อนค้างจากรอบก่อน
+        // ทำให้ check ส่วนนิสัยบนหน้าวันนี้พังในรอบถัดไป
+        await tab.eval(`[...document.querySelectorAll('#dashboardWidgetsList input[type="checkbox"]')].forEach(c => c.checked = true)`);
         await click(tab, '#btnSaveDashboardCustomization');
         await sleep(1800);
         await tab.goto(BASE + '/');
@@ -390,7 +392,13 @@ async function main() {
         await fill(tab, '.quick-add[data-quadrant="0"]', `ไม่ลืม ${STAMP}`);
         await tab.eval(`document.querySelector('.quick-add[data-quadrant="0"]').focus()`);
         await key(tab, 'Enter');
-        await sleep(1000);
+        await sleep(1500);
+        // กล่อง inbox แสดงได้ทีละ 8 งานเก่าก่อน (INBOX_MAX) เมื่องานสะสมเยอะ
+        // งานที่เพิ่งพิมพ์อยู่หลังปุ่ม "แสดงอีก" — กดขยายก่อนยืนยันตามที่ผู้ใช้จริงต้องทำ
+        if (!(await tab.eval(`document.getElementById('q0-list').textContent.includes('${STAMP}')`))) {
+            await click(tab, '[data-act="expandInbox"]');
+            await sleep(500);
+        }
         check(await tab.eval(`document.getElementById('q0-list').textContent.includes('${STAMP}')`), 'a typed line joins the inbox');
         const inboxTask = Object.values((await api(tab, '/api/tasks')).body.quadrants || {}).flat().find(t => t.title === `ไม่ลืม ${STAMP}`);
         check(!!inboxTask && inboxTask.quadrant === null, 'and is saved under key 0 with quadrant null');
@@ -883,7 +891,7 @@ async function main() {
         check(await tab.eval(`document.activeElement.id`) === `quickadd-col-${firstColumnId}-input`, 'adding a task puts the cursor in its field');
         await fill(tab, `#quickadd-col-${firstColumnId}-input`, `งาน ${STAMP}`);
         await key(tab, 'Enter');
-        await sleep(1500);
+        await sleep(2500); // รอ insert+render บน DB ที่โตขึ้น เหมือนขั้น inbox
         check(await tab.eval(`document.getElementById('col-${firstColumnId}-list').textContent.includes(${JSON.stringify(STAMP)})`), 'the task lands in the column');
         check(await tab.eval(`document.getElementById('col-${firstColumnId}-count').textContent`) === '1', 'and the column counts it');
 
@@ -2089,6 +2097,66 @@ async function main() {
             await api(newbie, '/api/settings/delete', { method: 'POST', body: JSON.stringify({ password: newbiePassword, confirm_text: 'DELETE' }) }).catch(() => {});
             await cdp.send('Target.disposeBrowserContext', { browserContextId: fresh.browserContextId }).catch(() => {});
         }
+
+        // ---------- quick note capture (โน้ต v2 REQ-N1) ----------
+        console.log('Quick note');
+        await tab.goto(BASE + '/notes');
+        await tab.settle();
+        check(await tab.eval(`!!document.querySelector('[data-act="openQuickNote"]')`), 'the topbar has the quick note button');
+        await click(tab, '[data-act="openQuickNote"]');
+        await sleep(200);
+        check(await tab.eval(`document.getElementById('quickNoteSheet').open`), 'it opens the quick note dialog');
+        await fill(tab, '#qnText', 'จดด่วนจาก e2e ' + STAMP + '\nบรรทัดเนื้อหา');
+        await key(tab, 'Enter');
+        await sleep(1500);
+        check(await tab.eval(`!document.getElementById('quickNoteSheet').open`), 'saving closes the dialog');
+        check(await tab.eval(`document.getElementById('toastContainer').textContent.includes('จดแล้ว: จดด่วนจาก e2e ' + ${JSON.stringify(STAMP)})`), 'a toast confirms it');
+        const qnList = await api(tab, '/api/notes?search=' + encodeURIComponent('จดด่วนจาก e2e ' + STAMP));
+        const qnFound = (qnList.body?.notes || []).find(n => n.title === 'จดด่วนจาก e2e ' + STAMP);
+        check(!!qnFound, 'the note really arrived through the API');
+        made.notes.push(qnFound.id);
+        const qnBlocks = await api(tab, `/api/notes/${qnFound.id}/blocks`);
+        check((qnBlocks.body?.blocks || []).some(b => (b.content || '').includes('บรรทัดเนื้อหา')), 'the second line became a text block');
+
+        // the today-page capture box saves without changing the page
+        await tab.goto(BASE + '/');
+        await tab.settle();
+        check(await tab.eval(`!!document.getElementById('qcTodayText')`), 'the today page has the capture box');
+        await fill(tab, '#qcTodayText', 'จดจากกล่องวันนี้ ' + STAMP);
+        await click(tab, '#qcTodayForm button[type="submit"]');
+        await sleep(1500);
+        check(await tab.eval(`document.getElementById('qcTodayText').value === ''`), 'saving clears the box');
+        const qnToday = await api(tab, '/api/notes?search=' + encodeURIComponent('จดจากกล่องวันนี้ ' + STAMP));
+        const qnTodayFound = (qnToday.body?.notes || []).find(n => n.title === 'จดจากกล่องวันนี้ ' + STAMP);
+        check(!!qnTodayFound, 'the box capture arrived too');
+        made.notes.push(qnTodayFound.id);
+
+        // ---------- linking with [[ (โน้ต v2 REQ-N4–N5) ----------
+        await tab.goto(BASE + '/notes/' + qnFound.id);
+        await tab.settle();
+        await click(tab, '[data-act="addBlock"][data-args=\'["text"]\']');
+        await sleep(400);
+        const linkTarget = 'โน้ตเป้าหมาย ' + STAMP;
+        const target = await api(tab, '/api/notes', { method: 'POST', body: JSON.stringify({ title: linkTarget }) });
+        made.notes.push(target.body?.note?.id);
+        // พิมพ์ [[โน้ ในบล็อกใหม่ (ตั้งเคอร์เซอร์ท้ายข้อความก่อนยิง input ให้ autocomplete เห็น)
+        await tab.eval(`(() => { const el = document.querySelector('#blocksContainer .block:last-child .block-textarea');
+            el.value = 'ดูเพิ่มที่ [[โน้';
+            el.setSelectionRange(el.value.length, el.value.length);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            return true; })()`);
+        await sleep(600);
+        check(await tab.eval(`!!document.querySelector('.ac-pop .ac-item')`), 'typing [[ offers the other note');
+        await click(tab, '.ac-pop .ac-item');
+        await sleep(400);
+        check(await tab.eval(`document.querySelector('#blocksContainer .block:last-child .block-textarea').value.includes(${JSON.stringify('[[' + linkTarget + ']]')})`), 'picking fills the full [[title]]');
+        await sleep(1800); // รอบันทึกอัตโนมัติส่งขึ้นเซิร์ฟเวอร์
+        const targetLinks = await api(tab, `/api/notes/${target.body?.note?.id}/links`);
+        check((targetLinks.body?.incoming || []).some(n => n.title === 'จดด่วนจาก e2e ' + STAMP), 'the target note sees the backlink');
+        await tab.goto(BASE + '/notes/' + target.body?.note?.id);
+        await tab.settle();
+        check(await tab.eval(`document.getElementById('noteLinksPanel').textContent.includes('โยงมาจาก')`), 'the links panel renders');
+        check(await tab.eval(`document.getElementById('noteLinksPanel').textContent.includes('จดด่วนจาก e2e ' + ${JSON.stringify(STAMP)})`), 'and names the note that linked here');
 
         // ---------- phone ----------
         console.log('Phone');

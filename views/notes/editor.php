@@ -50,6 +50,7 @@ $readOnly = Auth::isReadOnly();
         <h1 class="note-title"><?= h($note['title']) ?></h1>
         <ul class="note-taglist" id="noteTagList" aria-label="แท็กของโน้ตนี้"></ul>
         <div class="blocks" id="blocksContainer" aria-busy="true"></div>
+        <section class="note-links" id="noteLinksPanel" aria-label="การโยงของโน้ตนี้" aria-busy="true"></section>
     </div>
     <?php elseif (!$readOnly): ?>
     <div id="editorBody"<?= $encrypted ? ' hidden' : '' ?>>
@@ -71,9 +72,22 @@ $readOnly = Auth::isReadOnly();
             <button class="btn btn-sm" type="button" data-act="addBlock" data-args='["link"]'><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>ลิงก์</button>
             <button class="btn btn-sm" type="button" data-act="addBlock" data-args='["checklist"]'><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>เช็กลิสต์</button>
         </div>
+
+        <section class="note-links" id="noteLinksPanel" aria-label="การโยงของโน้ตนี้" aria-busy="true"></section>
     </div>
     <?php endif; ?>
 </div>
+
+<!-- เลือกงานมาโยงกับโน้ต (REQ-N6): คลิกโยง คลิกซ้ำถอด -->
+<dialog class="sheet" id="taskLinkSheet" aria-labelledby="taskLinkSheetTitle">
+    <div class="sheet-head">
+        <h2 id="taskLinkSheetTitle">เลือกงานที่จะโยงกับโน้ตนี้</h2>
+        <button type="button" class="icon-btn" data-act="closeSheet" data-args='["taskLinkSheet"]' aria-label="ปิด">
+            <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+    </div>
+    <div class="sheet-body" id="taskLinkList" aria-live="polite"></div>
+</dialog>
 
 <script nonce="<?= h(Security::nonce()) ?>">
 window.NOTE_DATA = <?= $noteData ?>;

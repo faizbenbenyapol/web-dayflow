@@ -18,7 +18,7 @@
 | รหัส | รีไควร์เมนต์ | ทำที่ไหน | ตรวจยังไง | ผล |
 | --- | --- | --- | --- | --- |
 | REQ-N1 | จดด่วน 3 ทางเข้า เป็นโน้ตจริง | NoteController::apiQuickCreate, notes-quick.js, header.php, dashboard/index.php, manifest.json | notes_quick_test 9 ข้อ + e2e flow จากแถบบนและกล่องวันนี้ | ผ่าน (รันแล้ว) |
-| REQ-N2 | ย้าย quick_items แล้วเลิกของเดิม | migration 043 ข้อ 3, ถอดเส้นทาง API ตาม CR-3 | replay-migration PASS บนสำเนา 112k แถว · ย้ายจริง 30 โน้ต 38 ข้อบนฐานทดสอบ · /quick-notes redirect ยังทำงาน (e2e Inbox) | ผ่าน (รันแล้ว) |
+| REQ-N2 | ย้าย quick_items แล้วเลิกของเดิม | migration 045 ข้อ 3, ถอดเส้นทาง API ตาม CR-3 | replay-migration PASS บนสำเนา 112k แถว · ย้ายจริง 30 โน้ต 38 ข้อบนฐานทดสอบ · /quick-notes redirect ยังทำงาน (e2e Inbox) | ผ่าน (รันแล้ว) |
 | REQ-N3 | ช่องค้นเดียว หัวข้อ+เนื้อหา+แท็ก | Note::listForUser, notes.js noteRow (snippet) | notes_search_test 4 ข้อ (คำไทยกลางคำ, แท็ก, เข้ารหัส, 1,000 โน้ต <300ms) | ผ่าน (รันแล้ว) |
 | REQ-N4 | โยงด้วย [[ + popup | notes.js acOnInput/acPick, NoteLink::syncFromContent | notes_links_test (โยงจากข้อความ ชื่อซ้ำ self) + e2e พิมพ์ [[ เลือกแล้วตรวจ API | ผ่าน (รันแล้ว) |
 | REQ-N5 | แผงการโยง + เข้ารหัสหลังปลดล็อก | notes.js loadLinksPanel, editor.php | notes_links_test backlinks + e2e แผงชื่อต้นทาง | ผ่าน (รันแล้ว) |
@@ -38,18 +38,19 @@
 
 | CR | เปลี่ยนอะไร | เพราะอะไร | สถานะ |
 | --- | --- | --- | --- |
-| CR-1 | branch ซ้อนบน feat/projects-v2-p1 (migration เริ่ม 043) | เลข migration ต้องต่อเนื่อง ตามกฎแผน P1 | รอยืนยัน — ย้อนได้ด้วย rebase เปลี่ยนเลข |
-| CR-2 | ค้นเนื้อหาด้วย LIKE ไม่ใช่ FULLTEXT | ทดลองจริง: FULLTEXT ของ MariaDB จับคำไทยย่อยไม่ได้ (ไทยไม่เว้นวรรค ทั้งวลีเป็น token เดียว) LIKE จับได้ | รอยืนยัน — ย้อนได้ (เปลี่ยน query + เพิ่ม index) |
-| CR-3 | ถอดเส้นทาง /api/quick-items 4 เส้นทาง คง redirect หน้า | เจอข้อเท็จจริง: quick-items เดิมเป็น API ของงาน inbox ไม่ใช่โน้ต และไม่มี UI เรียกแล้ว | รอยืนยัน — ย้อนได้ (git revert) |
+| CR-1 | branch ซ้อนบน feat/projects-v2-p1 (migration เริ่ม 043) | เลข migration ต้องต่อเนื่อง ตามกฎแผน P1 | ยืนยันแล้ว (2026-11-29) — ย้อนได้ด้วย rebase เปลี่ยนเลข |
+| CR-2 | ค้นเนื้อหาด้วย LIKE ไม่ใช่ FULLTEXT | ทดลองจริง: FULLTEXT ของ MariaDB จับคำไทยย่อยไม่ได้ (ไทยไม่เว้นวรรค ทั้งวลีเป็น token เดียว) LIKE จับได้ | ยืนยันแล้ว (2026-11-29) — ย้อนได้ (เปลี่ยน query + เพิ่ม index) |
+| CR-3 | ถอดเส้นทาง /api/quick-items 4 เส้นทาง คง redirect หน้า | เจอข้อเท็จจริง: quick-items เดิมเป็น API ของงาน inbox ไม่ใช่โน้ต และไม่มี UI เรียกแล้ว | ยืนยันแล้ว (2026-11-29) — ย้อนได้ (git revert) |
+| CR-4 | ย้ายไฟล์ migration 043_notes_v2 → 045_notes_v2 และแก้เลขในเอกสาร | main รวม projects v2 ถึง P3 แล้ว (PR #15) มี 043_project_marketing และ 044_project_accounting อยู่ก่อน ยึดกฎเลขต่อเนื่องของ CR-1 | ยืนยันแล้ว (2026-11-29) — ย้อนได้ (git revert) |
 
 ## 4. ความต้องการของระบบ
 
-ไม่มี dependency ใหม่ migration 043 สร้างตาราง note_links / note_task_links และย้ายข้อมูล quick_items (ไม่ลบตารางเดิม) — PHP 8 / MariaDB 11.4 เดิม
+ไม่มี dependency ใหม่ migration 045 สร้างตาราง note_links / note_task_links และย้ายข้อมูล quick_items (ไม่ลบตารางเดิม) — PHP 8 / MariaDB 11.4 เดิม
 
 ## 5. การรันและ deploy
 
 1. deploy สาย PR โปรเจค v2 ก่อน (branch ซ้อนบน — CR-1)
-2. สำรองฐานข้อมูลแล้วรัน `php scripts/migrate.php` (ได้ 043) — ย้ายข้อมูล quick_items เป็นโน้ต "จดด่วนเดิม" รันซ้ำได้ (replay PASS บนสำเนา 112,657 แถว mismatches 0)
+2. สำรองฐานข้อมูลแล้วรัน `php scripts/migrate.php` (ได้ 045) — ย้ายข้อมูล quick_items เป็นโน้ต "จดด่วนเดิม" รันซ้ำได้ (replay PASS บนสำเนา 112,657 แถว mismatches 0)
 3. เช็กว่าขึ้นแล้ว: แถบบนมีปุ่ม "จดด่วน" กดแล้วมีช่อง Enter ได้โน้ต; หน้าวันนี้มีกล่องจดด่วน; ค้นในหน้าโน้ตด้วยคำในเนื้อหาเจอ; แผงงานโปรเจคมีส่วน "โน้ตที่โยงมา"
 
 ## 6. คู่มือการใช้งาน
@@ -81,7 +82,7 @@
 ค้นหา (Note::listForUser) ─► LIKE หัวข้อ + เนื้อหา + ชื่อแท็ก + snippet รอบคำค้น
 ```
 
-- **schema 043:** ตาราง `note_links` (PK from/to, FK CASCADE สองฝั่ง), `note_task_links` (เช่นเดียวกัน กับ project_tasks), ย้าย `quick_items` → โน้ต "จดด่วนเดิม" ต่อบัญชี (บล็อกเช็กลิสต์ สถานะติ๊กคงเดิม) — ตาราง quick_items ไม่ลบ (คงไว้เป็นแหล่งอ้างอิง)
+- **schema 045:** ตาราง `note_links` (PK from/to, FK CASCADE สองฝั่ง), `note_task_links` (เช่นเดียวกัน กับ project_tasks), ย้าย `quick_items` → โน้ต "จดด่วนเดิม" ต่อบัญชี (บล็อกเช็กลิสต์ สถานะติ๊กคงเดิม) — ตาราง quick_items ไม่ลบ (คงไว้เป็นแหล่งอ้างอิง)
 - **จุดที่ต้องระวังเวลาแก้ต่อ:** note_links เป็นเงาของเนื้อหา — ถ้าแก้ [[ ]] ผ่านทางอื่นที่ไม่ผ่าน apiBlock* ต้องเรียก syncFromContent เอง · โน้ตเข้ารหัสไม่มีการโยงที่ได้จากข้อความ (เซิร์ฟเวอร์อ่านไม่ได้) · endpoint ใหม่ที่รับ id ต้องตอบ 404 เดียวกันทั้ง id คนอื่นและ id ที่ลบ (แบบ apiTaskLinkCreate)
 - ชื่อจับคู่แบบ utf8mb4 เทียบตรงเป๊ะ (แยกวรรณยุกต์) — การค้นใช้ LIKE ที่คอลัมน์ utf8mb4_unicode_ci จึงคำทำนายต่างวรรณยุกต์เจอได้ ต่างจากการจับคู่ตอนโยง (ตั้งใจ)
 
@@ -111,13 +112,13 @@
   - ค้นหา: escaping % _ \ ค้นตรงตัว (decoy ไม่โดน), คำอยู่ทั้งหัวข้อ+เนื้อหาแสดงแถวเดียว, snippet ที่ขอบถูกต้อง, หน้าค้นรวมเดิมยังทำงาน
   - สิทธิ์/แขก: by-task งานโปรเจคคนอื่นคืน [] ไม่รั่ว, links/จดด่วน/โยงงานกับแขก 401, โหมดแชร์ 403, id คนอื่น/id ไม่มี 404 ข้อความเดียวกัน
   - XSS: กับดัก <img onerror>/<script>/<svg onload> ใน title/content/tag ตรวจที่ DOM จริงด้วย playwright — ไม่ยิง ไม่มี page error
-  - migration 043 บน DB สำเนา: ย้ายครบ 30 โน้ต 38 แถวเทียบรายแถว rerun --force ค่าไม่เปลี่ยน + replay-migration PASS (118,715 แถว)
+  - migration 045 บน DB สำเนา: ย้ายครบ 30 โน้ต 38 แถวเทียบรายแถว rerun --force ค่าไม่เปลี่ยน + replay-migration PASS (118,715 แถว)
   - PHPStan: No errors (รันซ้ำโดยผู้ตรวจ)
 - ข้อที่ตัดทิ้ง 5 ข้อ (cosmetic/พิสูจน์ไม่ได้ deterministic) — ดูรายงาน; ข้อสงสัย 3 ข้อเคลียร์แล้ว (ชุดเต็ม log 690/0 เป็นหลักฐานของหัวหน้า, EDGE-N9 session เดียวเข้าคิวโดย PHP ไม่ใช่ defect, ไฟล์ handoff คือร่างของหัวหน้า)
 
 ## 10. การย้อนกลับ
 
-ถอยโค้ดได้โดยไม่ถอยฐานข้อมูล: migration 043 เพิ่มตาราง/ย้ายข้อมูลเท่านั้น ไม่แก้คอลัมน์เดิม — โค้ดเดิมไม่อ่านตารางใหม่ ทำงานต่อได้ ข้อมูลที่ย้ายไปเป็นโน้ตอยู่ครบ ข้อมูลใน quick_items ยังอยู่ครบถอดกลับได้ด้วย git revert คอมมิตของ slice
+ถอยโค้ดได้โดยไม่ถอยฐานข้อมูล: migration 045 เพิ่มตาราง/ย้ายข้อมูลเท่านั้น ไม่แก้คอลัมน์เดิม — โค้ดเดิมไม่อ่านตารางใหม่ ทำงานต่อได้ ข้อมูลที่ย้ายไปเป็นโน้ตอยู่ครบ ข้อมูลใน quick_items ยังอยู่ครบถอดกลับได้ด้วย git revert คอมมิตของ slice
 
 ## 11. สิ่งที่ผู้ใช้ต้องทำเอง
 

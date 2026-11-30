@@ -30,6 +30,10 @@ if (!$isCli) {
 // ทำก่อนการแจ้งเตือน ซึ่งอาจจบสคริปต์ก่อนถึงท้ายไฟล์
 echo 'File transfers removed: ' . FileTransfer::cleanup() . "\n";
 
+// ลบรหัสจำอุปกรณ์ที่หมดอายุของทุกบัญชี (RememberToken::issue ลบเฉพาะของคนที่กลับมาใช้)
+echo 'Expired remember tokens removed: '
+    . DB::run('DELETE FROM remember_tokens WHERE expires_at < NOW()')->rowCount() . "\n";
+
 // --- Helpers ---
 // Declared up here rather than at the bottom: these are conditional
 // declarations, which PHP does not hoist, and the push pass below calls

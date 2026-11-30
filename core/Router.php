@@ -474,7 +474,8 @@ class Router
                 // หรือหมดอายุ) ต้องหยุดตรงนี้ ห้ามถอยไปตอบในนามผู้ใช้ที่ล็อกอินอยู่
                 // หรือบัญชีที่ session จำไว้ ไม่งั้น `?share=` ที่ตายแล้วจะกลายเป็น
                 // การอ่าน/เขียนบัญชีของคนที่เปิดหน้าแชร์ค้างไว้
-                if (!$signedIn) unset($_SESSION['app_share_token']);
+                // ลบ token ใน session ของแขกเฉพาะเมื่อเป็นตัวที่หมดอายุ: ค่าขยะใน URL ต้องไม่ทำให้ลิงก์ที่ยังใช้ได้หลุด
+                if (!$signedIn && ($_SESSION['app_share_token'] ?? '') === $rawShareToken) unset($_SESSION['app_share_token']);
                 if (Request::isApi()) {
                     Response::json(['error' => 'ลิงก์แชร์นี้หมดอายุหรือถูกลบแล้ว', 'share_expired' => true], 410);
                 }

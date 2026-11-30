@@ -231,6 +231,20 @@ class Router
         $this->add('POST', '/api/settings/import',   'AccountDataController', 'apiImport',   true);
         $this->add('POST', '/api/settings/delete',   'AccountDataController', 'apiDeleteAccount', true);
 
+        // --- API: Safe (per-account vault) ---
+        $this->add('GET',    '/api/safe/status',                    'SafeController', 'apiStatus',       true);
+        $this->add('POST',   '/api/safe/setup',                     'SafeController', 'apiSetup',        true);
+        $this->add('POST',   '/api/safe/unlock',                    'SafeController', 'apiUnlock',       true);
+        $this->add('POST',   '/api/safe/lock',                      'SafeController', 'apiLock',         true);
+        $this->add('POST',   '/api/safe/recover/check',             'SafeController', 'apiRecoverCheck', true);
+        $this->add('POST',   '/api/safe/recover/pin',               'SafeController', 'apiRecoverPin',   true);
+        $this->add('POST',   '/api/safe/reset',                     'SafeController', 'apiReset',        true);
+        $this->add('GET',    '/api/safe/items',                     'SafeController', 'apiItems',        true);
+        $this->add('GET',    '/api/safe/items/{id}/secret',         'SafeController', 'apiItemSecret',   true);
+        $this->add('POST',   '/api/safe/items',                     'SafeController', 'apiItemCreate',   true);
+        $this->add('PUT',    '/api/safe/items/{id}',                'SafeController', 'apiItemUpdate',   true);
+        $this->add('DELETE', '/api/safe/items/{id}',                'SafeController', 'apiItemDelete',   true);
+
         // --- API: AI ---
         $this->add('GET',    '/api/ai/keys',                  'AiController', 'apiKeysList',       true);
         $this->add('POST',   '/api/ai/keys',                  'AiController', 'apiKeysSave',       true);

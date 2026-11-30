@@ -25,10 +25,18 @@ $exportShareQuery = $readOnly && Auth::shareToken() !== ''
         <p class="sub" id="plannerTally" aria-live="polite">กำลังโหลดปฏิทิน…</p>
     </div>
     <div class="page-head-actions">
+        <?php if ($readOnly): ?>
         <a class="btn btn-ghost" href="<?= APP_URL ?>/api/planner/events/export.ics<?= $exportShareQuery ?>"
            title="ดาวน์โหลดปฏิทินเป็นไฟล์ .ics เพื่อนำเข้า Google Calendar หรือ Apple Calendar">ส่งออก .ics</a>
-        <?php if (!$readOnly): ?>
-        <button class="btn btn-ghost" type="button" data-click="#icsFile" title="นำเข้ากิจกรรมจากไฟล์ .ics">นำเข้า .ics</button>
+        <?php else: ?>
+        <?php // ปุ่มเดียวเปิดเมนูเล็ก (Popover API ของเบราว์เซอร์ ปิดเองเมื่อกดที่อื่นหรือกด Esc) REQ-9 ?>
+        <button class="btn btn-ghost" type="button" popovertarget="icsMenu" id="icsMenuBtn">นำเข้า/ส่งออก</button>
+        <div class="ics-menu" id="icsMenu" popover>
+            <a class="ics-menu-item" href="<?= APP_URL ?>/api/planner/events/export.ics">ส่งออกเป็นไฟล์ .ics
+                <small>เปิดต่อใน Google Calendar หรือ Apple Calendar</small></a>
+            <button class="ics-menu-item" type="button" data-click="#icsFile" popovertarget="icsMenu" popovertargetaction="hide">นำเข้าจากไฟล์ .ics
+                <small>เพิ่มกิจกรรมจากปฏิทินอื่น</small></button>
+        </div>
         <input type="file" id="icsFile" class="sr-only" accept=".ics,text/calendar" tabindex="-1" aria-label="เลือกไฟล์ .ics"
                data-act="importIcs" data-args="[&quot;$el&quot;]" data-on="change">
         <button class="btn btn-primary" type="button" data-act="openAddEvent"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>เพิ่มกิจกรรม</button>

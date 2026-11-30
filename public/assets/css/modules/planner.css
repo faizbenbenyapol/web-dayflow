@@ -297,3 +297,38 @@
         font-size: 1.375rem;
     }
 }
+
+/* เมนูนำเข้า/ส่งออก .ics: popover ของเบราว์เซอร์ วางใต้ปุ่มด้วย anchor ถ้าเบราว์เซอร์รองรับ
+   ไม่รองรับก็ลอยกลางจอ (ค่าเริ่มของ popover) ยังกดได้ครบ */
+#icsMenuBtn { anchor-name: --ics-menu; }
+.ics-menu {
+    position-anchor: --ics-menu;
+    inset: auto;
+    top: anchor(bottom);
+    right: anchor(right);
+    /* บนมือถือปุ่มอยู่ชิดซ้าย ยึดขอบขวาแล้วล้นจอ: ให้เบราว์เซอร์กลับไปยึดขอบซ้ายแทน */
+    position-try-fallbacks: flip-inline;
+    margin: var(--space-1) 0 0;
+    padding: var(--space-1);
+    min-width: 15rem;
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-card);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--lift-2);
+}
+.ics-menu-item {
+    display: block;
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+.ics-menu-item:hover, .ics-menu-item:focus-visible { background: var(--paper-sunk); }
+.ics-menu-item small { display: block; color: var(--pencil); font-size: .8125rem; }

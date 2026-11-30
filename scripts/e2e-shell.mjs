@@ -252,7 +252,7 @@ async function main() {
         await tab.goto(BASE + '/tasks');
         await tab.settle();
         check(await tab.eval(`document.querySelectorAll('#matrixGrid .quadrant').length`) === 4, 'four boxes inside the matrix');
-        check(await tab.eval(`!!document.getElementById('inbox')`), 'the inbox box exists above the matrix');
+        check(await tab.eval(`(() => { const i = document.getElementById('inbox'), g = document.getElementById('matrixGrid'); return !!i && !!g && i.getBoundingClientRect().top >= g.getBoundingClientRect().bottom; })()`), 'the inbox box sits below the four boxes (REQ-8)');
         check(await tab.eval(`document.querySelectorAll('.task-item').length`) >= 1, 'tasks are listed');
         check(!(await tab.eval(`document.getElementById('tasksTally').textContent`)).includes('กำลัง'), 'the summary line is filled');
 

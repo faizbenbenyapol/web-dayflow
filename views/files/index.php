@@ -18,6 +18,13 @@
     </div>
 </div>
 
+<div class="files-usage" id="filesUsage" aria-live="polite" hidden>
+    <span class="files-usage-text" id="filesUsageText"></span>
+    <div class="progress files-usage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="filesUsageBar" aria-label="พื้นที่ไฟล์ที่ใช้ไป">
+        <div class="progress-bar" id="filesUsageFill"></div>
+    </div>
+</div>
+
 <nav class="breadcrumb" id="breadcrumb" aria-label="ตำแหน่งโฟลเดอร์"></nav>
 
 <div class="files-tools">

@@ -59,6 +59,8 @@ define('SESSION_NAME', 'mylife_sess');
 define('PUBLIC_ROOT', dirname(__DIR__) . '/public');
 define('UPLOAD_DIR', dirname(__DIR__) . '/uploads/');
 define('MAX_UPLOAD_BYTES', (int)envValue('MAX_UPLOAD_BYTES', (string)(20 * 1024 * 1024)));
+// พื้นที่รวมของไฟล์ที่อัปจากเมนูไฟล์ต่อบัญชี (ไฟล์แนบโปรเจกต์ไม่นับ)
+define('FILES_QUOTA_BYTES', (int)envValue('FILES_QUOTA_BYTES', (string)(150 * 1024 * 1024)));
 define('TIMEZONE', envValue('TIMEZONE', 'Asia/Bangkok'));
 
 // --- Google Sign-In ---

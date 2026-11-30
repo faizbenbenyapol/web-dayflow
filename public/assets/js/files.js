@@ -98,6 +98,7 @@ async function navigate(parentId) {
         currentFiles = data.files || [];
         grid.removeAttribute('aria-busy');
         updateTally(currentFiles);
+        updateUsage(data.usage, data.quota);
         renderBreadcrumbs(data.breadcrumbs || []);
         renderFiles();
     } catch {
@@ -130,6 +131,29 @@ function updateTally(files) {
     document.getElementById('filesTally').textContent = files.length
         ? folders + ' โฟลเดอร์ · ' + plain.length + ' ไฟล์' + (plain.length ? ' · รวม ' + formatBytes(bytes) : '')
         : 'โฟลเดอร์นี้ยังว่างอยู่';
+}
+
+/** แถบพื้นที่ไฟล์จากเมนูไฟล์ อัปเดตทุกครั้งที่โหลดรายการ (จึงสดหลังอัปโหลดและลบ) */
+function updateUsage(usage, quota) {
+    const wrap = document.getElementById('filesUsage');
+    const text = document.getElementById('filesUsageText');
+    const bar = document.getElementById('filesUsageBar');
+    const fill = document.getElementById('filesUsageFill');
+    const max = parseInt(quota, 10) || 0;
+    if (!wrap || !text || !bar || !fill || max <= 0) return;
+
+    const used = Math.max(0, parseInt(usage, 10) || 0);
+    const percent = Math.min(100, Math.round(used / max * 100));
+
+    wrap.hidden = false;
+    wrap.classList.toggle('warn', percent >= 90 && used < max);
+    wrap.classList.toggle('full', used >= max);
+    fill.style.width = percent + '%';
+    bar.setAttribute('aria-valuenow', String(percent));
+
+    text.textContent = used >= max
+        ? 'พื้นที่เต็ม ลบไฟล์เพื่ออัปโหลดเพิ่ม'
+        : 'ใช้ไป ' + formatBytes(used) + ' จาก ' + formatBytes(max);
 }
 
 /* ── Listing ── */
@@ -537,6 +561,7 @@ async function uploadFiles(fileList) {
                     try { message = JSON.parse(xhr.responseText).error || message; } catch (_) { /* keep the default */ }
                     status.textContent = message;
                     status.classList.add('error');
+                    toast(message, 'danger');
                 }
                 resolve();
             };

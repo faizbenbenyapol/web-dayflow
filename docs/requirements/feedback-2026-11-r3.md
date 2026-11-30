@@ -55,10 +55,10 @@ branch: `feat/feedback-r3` (แตกจาก main 199a3de)
 
 ## ดีไซน์โค้ด
 
-- **Migration** แยกไฟล์ละขั้น (ถอยได้ทีละขั้น): 046 `remember_tokens.rotated_at` · 047 ลบแถว `files` ที่อยู่ใน Drive อย่างเดียว, drop `files.drive_id`, drop `drive_links` · 048 `files.origin` + backfill · 049 ตาราง `vault_settings` และ `vault_items` ทุกไฟล์รันซ้ำได้
+- **Migration** แยกไฟล์ละขั้น (ถอยได้ทีละขั้น): 046 `remember_tokens.rotated_at` · 047 ลบแถว `files` ที่อยู่ใน Drive อย่างเดียว, drop `files.drive_id`, drop `drive_links` · 048 `files.origin` + backfill · 049 ตาราง `safe_settings` และ `safe_items` ทุกไฟล์รันซ้ำได้
 - **โควตา** `File::menuUsage(int $userId): int`, ตรวจใน `FileController::apiUpload` ภายใน transaction ที่ `SELECT ... FOR UPDATE` แถว users, `GET /api/files` คืน `usage` และ `quota`
 - **จำล็อกอิน** `RememberToken::DAYS = 90`, `consume()` ไม่ลบแถวเก่าทันที แต่ตั้ง `rotated_at` ใช้ซ้ำได้ภายใน 60 วินาทีโดยไม่ออกรหัสใหม่ เกินนั้นปฏิเสธ
-- **เซฟ** `models/Vault.php` (ตั้งค่า เปิด ล็อก รีเซ็ต เข้ารหัส), `models/VaultItem.php`, `controllers/VaultController.php`, `views/safe/index.php`, `public/assets/js/safe.js` กุญแจที่เปิดแล้วเก็บใน `$_SESSION['vault']` พร้อมเวลาหมดอายุ เข้ารหัสด้วย libsodium (`secretbox`, `pwhash` argon2id)
+- **เซฟ** `models/Safe.php` (ตั้งค่า เปิด ล็อก รีเซ็ต เข้ารหัส), `models/SafeItem.php`, `controllers/SafeController.php`, `views/safe/index.php`, `public/assets/js/safe.js` กุญแจที่เปิดแล้วเก็บใน `$_SESSION['safe']` พร้อมเวลาหมดอายุ เข้ารหัสด้วย libsodium (`secretbox`, `pwhash` argon2id)
 - **ลิงก์แชร์** ผู้ใช้ที่ล็อกอินอยู่: โหมดแชร์ใช้เมื่อคำขอมี `?share=` หรือ header `X-Share-Token` เท่านั้น ไม่เก็บลง session แขก: คงพฤติกรรมเดิม หน้าโหมดแชร์ใส่ token ในลิงก์เมนูและใน `apiFetch` และสลับเมนูด้วย `location.replace`
 
 ## แผน

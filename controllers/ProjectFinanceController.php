@@ -320,7 +320,7 @@ class ProjectFinanceController
         $store = FileStore::forUser($userId);
         try {
             $folderId = $this->receiptFolder($store, $userId, (string)$project['name']);
-            $fileId = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $folderId);
+            $fileId = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $folderId, 'project');
         } catch (RuntimeException) {
             Response::json(['error' => 'บันทึกไฟล์ไม่สำเร็จ'], 500);
         }
@@ -756,7 +756,7 @@ class ProjectFinanceController
         $store = FileStore::forUser($userId);
         try {
             $folderId = $this->logoFolder($store, $userId);
-            $fileId = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $folderId);
+            $fileId = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $folderId, 'project');
         } catch (RuntimeException) {
             Response::json(['error' => 'บันทึกไฟล์ไม่สำเร็จ'], 500);
         }

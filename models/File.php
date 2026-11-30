@@ -148,14 +148,27 @@ class FileModel
     }
 
     /**
-     * เพิ่มไฟล์ในสารบัญ ตัวไบต์อยู่บนเซิร์ฟเวอร์ที่ $filePath
+     * พื้นที่ที่ไฟล์จากเมนูไฟล์ใช้ไป (ไบต์) ไม่นับไฟล์แนบโปรเจกต์ที่ origin = 'project'
      */
-    public static function createFile(int $userId, string $name, string $mimeType, ?string $filePath, int $fileSize, ?int $parentId): int
+    public static function menuUsage(int $userId): int
+    {
+        return (int)DB::run(
+            "SELECT COALESCE(SUM(file_size), 0) FROM files
+             WHERE user_id = ? AND type = 'file' AND origin = 'menu'",
+            [$userId]
+        )->fetchColumn();
+    }
+
+    /**
+     * เพิ่มไฟล์ในสารบัญ ตัวไบต์อยู่บนเซิร์ฟเวอร์ที่ $filePath
+     * $origin = 'menu' สำหรับไฟล์ที่อัปจากเมนูไฟล์, 'project' สำหรับไฟล์แนบของโปรเจกต์
+     */
+    public static function createFile(int $userId, string $name, string $mimeType, ?string $filePath, int $fileSize, ?int $parentId, string $origin = 'menu'): int
     {
         DB::run(
-            'INSERT INTO files (user_id, parent_id, name, type, mime_type, file_path, file_size)
-             VALUES (?, ?, ?, "file", ?, ?, ?)',
-            [$userId, $parentId, $name, $mimeType, $filePath, $fileSize]
+            'INSERT INTO files (user_id, parent_id, name, type, mime_type, file_path, file_size, origin)
+             VALUES (?, ?, ?, "file", ?, ?, ?, ?)',
+            [$userId, $parentId, $name, $mimeType, $filePath, $fileSize, $origin]
         );
         return (int)DB::conn()->lastInsertId();
     }

@@ -65,15 +65,16 @@ final class FileStore
     /**
      * เก็บไฟล์ที่อัปโหลดมา (ผ่านการตรวจชื่อและชนิดใน FileStore::acceptUpload แล้ว) ลงดิสก์ของเซิร์ฟเวอร์
      * แล้วเพิ่มแถวในสารบัญ
+     * $origin = 'menu' สำหรับเมนูไฟล์ หรือ 'project' สำหรับไฟล์แนบของโปรเจกต์
      * @return int id ของแถวใหม่
      * @throws RuntimeException เมื่อย้ายไฟล์ลงดิสก์ของเซิร์ฟเวอร์ไม่ได้
      */
-    public function upload(string $tmpPath, string $name, string $mime, int $size, ?int $parentId): int
+    public function upload(string $tmpPath, string $name, string $mime, int $size, ?int $parentId, string $origin = 'menu'): int
     {
         $relPath = $this->userId . '/' . date('Y-m') . '/' . uuid4() . self::extensionOf($name);
         if (!is_dir(dirname(UPLOAD_DIR . $relPath))) mkdir(dirname(UPLOAD_DIR . $relPath), 0755, true);
         if (!move_uploaded_file($tmpPath, UPLOAD_DIR . $relPath)) throw new RuntimeException('Could not store the upload');
-        return FileModel::createFile($this->userId, $name, $mime, $relPath, $size, $parentId);
+        return FileModel::createFile($this->userId, $name, $mime, $relPath, $size, $parentId, $origin);
     }
 
     /** สร้างโฟลเดอร์ในสารบัญ @return int id ของแถวใหม่ */

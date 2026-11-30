@@ -59,7 +59,13 @@ class FileController
         $files       = FileModel::listFolder($userId, $parentId);
         $breadcrumbs = $parentId ? FileModel::getBreadcrumbs($parentId, $userId) : [];
 
-        Response::json(['files' => $files, 'breadcrumbs' => $breadcrumbs]);
+        // ส่งพื้นที่ที่ใช้ไปและโควตารวมไปด้วย หน้าไฟล์ใช้วาดแถบพื้นที่
+        Response::json([
+            'files'       => $files,
+            'breadcrumbs' => $breadcrumbs,
+            'usage'       => FileModel::menuUsage($userId),
+            'quota'       => FILES_QUOTA_BYTES,
+        ]);
     }
 
     public function apiFolder(): void
@@ -89,11 +95,29 @@ class FileController
         // ตรวจขนาด ชนิดจริง และนามสกุลที่ห้าม ที่เดียวกับไฟล์แนบของงาน
         $upload = FileStore::acceptUpload($_FILES['file'] ?? null);
 
-        // เก็บไฟล์บนเซิร์ฟเวอร์
+        // เก็บไฟล์บนเซิร์ฟเวอร์ โดยล็อกแถวผู้ใช้ระหว่างตรวจโควตาและเพิ่มแถว
+        // สองคำขอพร้อมกันตอนใกล้เต็มจึงผ่านได้ไม่เกินพื้นที่ (EDGE-1)
         $store = FileStore::forUser($userId);
+        $db    = DB::conn();
+        $db->beginTransaction();
         try {
+            DB::run('SELECT id FROM users WHERE id = ? FOR UPDATE', [$userId])->fetchColumn();
+
+            $used = FileModel::menuUsage($userId);
+            if ($used + $upload['size'] > FILES_QUOTA_BYTES) {
+                $db->rollBack();
+                $remaining = max(0, FILES_QUOTA_BYTES - $used);
+                Response::json([
+                    'error' => 'พื้นที่ไฟล์เต็ม: เหลือ ' . formatBytes($remaining)
+                        . ' จาก ' . formatBytes(FILES_QUOTA_BYTES)
+                        . ' ไฟล์นี้ ' . formatBytes($upload['size']),
+                ], 422);
+            }
+
             $id = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $parentId);
+            $db->commit();
         } catch (RuntimeException) {
+            if ($db->inTransaction()) $db->rollBack();
             Response::json(['error' => 'บันทึกไฟล์ไม่สำเร็จ'], 500);
         }
         Response::json(['ok' => true, 'id' => $id], 201);

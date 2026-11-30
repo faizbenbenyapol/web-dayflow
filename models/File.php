@@ -148,13 +148,19 @@ class FileModel
     }
 
     /**
-     * พื้นที่ที่ไฟล์จากเมนูไฟล์ใช้ไป (ไบต์) ไม่นับไฟล์แนบโปรเจกต์ที่ origin = 'project'
+     * พื้นที่ที่นับโควตา (ไบต์): ไฟล์ origin 'menu' ทั้งหมด และไฟล์ 'project' ที่ไม่มีงาน
+     * ใบเสร็จ หรือโลโก้ไหนอ้างถึงแล้ว (CR-1) คำนวณตอนนับ ไม่ได้เก็บไว้ในแถว เพราะการลบงาน
+     * หรือโปรเจกต์ลบแถวไฟล์แนบด้วย FK cascade ซึ่งไม่ผ่านโค้ด PHP
      */
     public static function menuUsage(int $userId): int
     {
         return (int)DB::run(
-            "SELECT COALESCE(SUM(file_size), 0) FROM files
-             WHERE user_id = ? AND type = 'file' AND origin = 'menu'",
+            "SELECT COALESCE(SUM(f.file_size), 0) FROM files f
+             WHERE f.user_id = ? AND f.type = 'file'
+               AND (f.origin = 'menu'
+                    OR NOT (EXISTS (SELECT 1 FROM project_task_files a WHERE a.file_id = f.id)
+                         OR EXISTS (SELECT 1 FROM project_expense_receipts r WHERE r.file_id = f.id)
+                         OR EXISTS (SELECT 1 FROM projects p WHERE p.issuer_logo_file_id = f.id)))",
             [$userId]
         )->fetchColumn();
     }
@@ -187,13 +193,19 @@ class FileModel
         return $newParentId !== null && ($id === $newParentId || in_array($id, self::getAncestorIds($newParentId, $userId), true));
     }
 
-    /** ย้ายไฟล์หรือโฟลเดอร์ไปโฟลเดอร์อื่น (null = ราก) @return bool false เมื่อเกิดวงวน */
+    /**
+     * ย้ายไฟล์หรือโฟลเดอร์ไปโฟลเดอร์อื่น (null = ราก) @return bool false เมื่อเกิดวงวน
+     * ไฟล์ที่ย้ายไปโฟลเดอร์อื่นจริงกลายเป็นไฟล์ของเมนูไฟล์ (origin 'menu') จึงนับโควตา (CR-1)
+     * ตั้ง origin ก่อน parent_id เพราะ MariaDB อ่านค่าใหม่ของคอลัมน์ที่ SET ไปแล้วในคำสั่งเดียวกัน
+     */
     public static function move(int $id, int $userId, ?int $newParentId): bool
     {
         if (self::wouldCreateCycle($id, $userId, $newParentId)) return false;
         return DB::run(
-            'UPDATE files SET parent_id = ? WHERE id = ? AND user_id = ?',
-            [$newParentId, $id, $userId]
+            "UPDATE files
+             SET origin = IF(type = 'file' AND NOT (parent_id <=> ?), 'menu', origin), parent_id = ?
+             WHERE id = ? AND user_id = ?",
+            [$newParentId, $newParentId, $id, $userId]
         )->rowCount() > 0;
     }
 

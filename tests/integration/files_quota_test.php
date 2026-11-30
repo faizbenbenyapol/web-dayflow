@@ -83,18 +83,66 @@ test('an upload that would exceed the quota is refused and leaves nothing behind
     assertSame($diskBefore, quotaDiskFiles($userId), 'no file is written to disk for a refused upload');
 });
 
-test('project-origin rows do not count against the menu quota', function (TestClient $_c): void {
-    [$client, $userId] = quotaClient('project');
+/**
+ * สร้างโปรเจกต์ + งาน แล้วแนบไฟล์ผ่าน endpoint ของโปรเจกต์ คืน [taskId, fileId]
+ *
+ * @return array{0: int, 1: int}
+ */
+function quotaAttach(TestClient $client, string $name, string $contents): array
+{
+    $project = $client->json($client->post('/api/projects', ['name' => 'โควตา ' . $name . ' ' . TEST_RUN_ID]));
+    $projectId = (int)($project['id'] ?? ($project['project']['id'] ?? 0));
+    assertTrue($projectId > 0, 'project not created');
+    $taskId = (int)($client->json($client->post("/api/projects/{$projectId}/tasks", ['title' => 'งาน ' . $name]))['id'] ?? 0);
+    assertTrue($taskId > 0, 'task not created');
+    $response = $client->upload("/api/projects/tasks/{$taskId}/files", 'file', $name . '.txt', $contents);
+    assertSame(201, $response['status'], 'attach: ' . $response['body']);
+    return [$taskId, (int)($client->json($response)['file_id'] ?? 0)];
+}
+
+/** พื้นที่ที่ API บอก */
+function quotaUsage(TestClient $client): int
+{
+    return (int)($client->json($client->get('/api/files'))['usage'] ?? -1);
+}
+
+// CR-1: ไฟล์โปรเจกต์ที่ไม่มีงาน ใบเสร็จ หรือโลโก้ไหนอ้างถึง (เช่นลบงานไปแล้ว) นับโควตา
+test('a project-origin file that nothing points to counts against the quota', function (TestClient $_c): void {
+    [$client, $userId] = quotaClient('orphan');
     DB::run(
         "INSERT INTO files (user_id, name, type, mime_type, file_size, origin)
-         VALUES (?, 'project-huge.txt', 'file', 'text/plain', ?, 'project')",
-        [$userId, FILES_QUOTA_BYTES * 2]
+         VALUES (?, 'project-orphan.txt', 'file', 'text/plain', ?, 'project')",
+        [$userId, FILES_QUOTA_BYTES]
     );
 
+    assertSame(FILES_QUOTA_BYTES, quotaUsage($client), 'an unattached project file is counted');
     $response = $client->upload('/api/files/upload', 'file', 'menu-small.txt', 'menu file');
-    assertSame(201, $response['status'], 'a big project row does not block a menu upload: ' . $response['body']);
-    assertSame(strlen('menu file'), (int)($client->json($client->get('/api/files'))['usage'] ?? -1),
-        'usage counts only the menu file');
+    assertSame(422, $response['status'], 'so the account is full: ' . $response['body']);
+});
+
+test('detaching an attachment makes it count', function (TestClient $_c): void {
+    [$client] = quotaClient('detach');
+    [$taskId, $fileId] = quotaAttach($client, 'detach', str_repeat('x', 3000));
+    assertSame(0, quotaUsage($client), 'an attached file does not count');
+
+    assertSame(200, $client->request('DELETE', "/api/projects/tasks/{$taskId}/files/{$fileId}", [])['status'], 'detach');
+    assertSame(3000, quotaUsage($client), 'once detached it counts');
+});
+
+test('deleting the task makes its attachment count', function (TestClient $_c): void {
+    [$client] = quotaClient('deltask');
+    [$taskId] = quotaAttach($client, 'deltask', str_repeat('y', 2500));
+    assertSame(200, $client->request('DELETE', "/api/projects/tasks/{$taskId}", [])['status'], 'delete task');
+    assertSame(2500, quotaUsage($client), 'the left-over file counts');
+});
+
+test('moving an attachment to another folder makes it count', function (TestClient $_c): void {
+    [$client] = quotaClient('move');
+    [, $fileId] = quotaAttach($client, 'move', str_repeat('z', 1800));
+    $moved = $client->request('PUT', "/api/files/{$fileId}/move", ['parent_id' => null]);
+    assertSame(200, $moved['status'], 'move to the root: ' . $moved['body']);
+    assertSame('menu', DB::run('SELECT origin FROM files WHERE id = ?', [$fileId])->fetchColumn(), 'origin is menu now');
+    assertSame(1800, quotaUsage($client), 'the moved file counts');
 });
 
 test('a task attachment uploaded through the project endpoint gets origin project', function (TestClient $_c): void {

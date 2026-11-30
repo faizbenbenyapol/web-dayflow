@@ -84,7 +84,7 @@ $renderSection = function (string $key) use ($sectionDef, $skeleton, $sectionTon
         <?php endif; ?>
         <section class="tasks-stack" data-section="tasks" aria-label="งาน">
             <?php // บัญชีที่ไม่เคยมีงาน (REQ-23): PHP ตัดสินตั้งแต่ render ให้เฟรมแรกถูก summary ใน dashboard.js ยืนยันอีกครั้ง ?>
-            <div data-subsection="welcome" class="sec tint welcome" style="--sec-bg: var(--mint)"<?= $welcome ? '' : ' hidden' ?>>
+            <div data-subsection="welcome" class="sec tint welcome sec-tone-welcome"<?= $welcome ? '' : ' hidden' ?>>
                 <h2>ยินดีต้อนรับสู่ DayFlow</h2>
                 <p class="welcome-lead">เริ่มจากจดงานแรก แล้วที่เหลือจะตามมาเอง</p>
                 <ol class="welcome-steps">
@@ -99,7 +99,7 @@ $renderSection = function (string $key) use ($sectionDef, $skeleton, $sectionTon
                 </label>
             </div>
 
-            <div data-subsection="overdue" class="sec taped overdue" style="--sec-c: var(--rose-2); --sec-c2: var(--rose); --sec-bg: var(--rose)" hidden>
+            <div data-subsection="overdue" class="sec taped overdue sec-tone-overdue" hidden>
                 <div class="sec-head">
                     <h2>ค้าง<span class="count" data-count></span></h2>
                     <a href="<?= APP_URL ?>/tasks">ดูทั้งหมด</a>
@@ -117,7 +117,7 @@ $renderSection = function (string $key) use ($sectionDef, $skeleton, $sectionTon
                 <div data-body><?= $skeleton ?></div>
             </div>
 
-            <div data-subsection="today" class="sec taped" style="--sec-c: var(--butter-2); --sec-c2: var(--butter)"<?= $welcome ? ' hidden' : '' ?>>
+            <div data-subsection="today" class="sec taped sec-tone-today"<?= $welcome ? ' hidden' : '' ?>>
                 <div class="sec-head">
                     <h2>วันนี้<span class="count" data-count></span></h2>
                     <a href="<?= APP_URL ?>/tasks">ไปที่งาน</a>
@@ -130,7 +130,7 @@ $renderSection = function (string $key) use ($sectionDef, $skeleton, $sectionTon
                 </label>
             </div>
 
-            <div data-subsection="my-project" class="sec taped" style="--sec-c: var(--sky-2); --sec-c2: var(--sky)" hidden>
+            <div data-subsection="my-project" class="sec taped sec-tone-myproject" hidden>
                 <div class="sec-head">
                     <h2>งานโปรเจกต์ของฉัน<span class="count" data-count></span></h2>
                     <a href="<?= APP_URL ?>/projects">ไปที่โปรเจกต์</a>
@@ -149,7 +149,7 @@ $renderSection = function (string $key) use ($sectionDef, $skeleton, $sectionTon
     [$title, $linkText, $path] = $sectionDef[$key];
     $tone = $sectionTone[$key];
     ?>
-    <section class="sec taped<?= in_array($key, $tinted, true) ? ' tint' : '' ?>" style="--sec-c: var(--<?= $tone ?>-2); --sec-c2: var(--<?= $tone ?>); --sec-bg: var(--<?= $tone ?>)" data-section="<?= h($key) ?>" aria-labelledby="sec-<?= h($key) ?>">
+    <section class="sec taped sec-tone-<?= h($tone) ?><?= in_array($key, $tinted, true) ? ' tint' : '' ?>" data-section="<?= h($key) ?>" aria-labelledby="sec-<?= h($key) ?>">
         <div class="sec-head">
             <h2 id="sec-<?= h($key) ?>"><?= h($title) ?><span class="count" data-count></span></h2>
             <a href="<?= APP_URL . h($path) ?>"><?= h($linkText) ?></a>

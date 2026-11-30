@@ -9,7 +9,7 @@
 // few controls that need a picture: search, add, all menus, close.
 // =====================================================
 ?>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<svg width="0" height="0" class="svg-sprite" aria-hidden="true" focusable="false">
     <symbol id="i-today" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="1"/><path d="M4 9h16M9 2v4M15 2v4"/><path d="M10 14h4"/></symbol>
     <symbol id="i-review" viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="4" width="3" height="14" rx="1"/></symbol>
     <symbol id="i-projects" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M11 3v18"/><path d="M16 3v18"/><path d="M3 9h18"/><path d="M3 15h18"/></symbol>

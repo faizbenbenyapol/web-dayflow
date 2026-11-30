@@ -63,9 +63,8 @@ if ('serviceWorker' in navigator) {
 
 <?php if (Auth::isReadOnly()): ?>
 <script nonce="<?= h(Security::nonce()) ?>">
-// Shared links keep their token in the URL/session. The native mobile Back
-// action is intentionally left untouched so a shortcut can close back to the
-// phone home screen; reopening the shortcut restores share mode automatically.
+// ลิงก์แชร์พาโทเคนมากับ URL ส่วนสคริปต์ด้านล่างเพียงอ่านหน้าใหม่
+// ไม่ยุ่งกับประวัติเบราว์เซอร์ (การเดินเมนูจัดการแยกด้านล่าง)
 (function shareModeRefresh() {
     const INTERVAL = 60000;
     let due = false;
@@ -83,6 +82,47 @@ if ('serviceWorker' in navigator) {
 
     document.addEventListener('visibilitychange', function () {
         if (!document.hidden && due && !shouldHold()) window.location.reload();
+    });
+})();
+
+// เดินระหว่างเมนูที่แชร์ด้วย location.replace เพื่อไม่ให้ประวัติเบราว์เซอร์
+// เพิ่มขึ้น กด Back ครั้งเดียวจึงออกจากแอปได้เลย (เดิม Back ถูกปล่อยไว้)
+// ปล่อยคลิกปุ่มกลาง/modifier/target=_blank และลิงก์ดาวน์โหลดให้ทำงานปกติ
+(function shareModeHistory() {
+    // หน้าที่ต้องออกจากโหมดแชร์หรือเข้าสู่ระบบ: ไม่เติม ?share= กลับเข้าไป
+    const NO_SHARE = ['/exit-share', '/login', '/register'];
+
+    document.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+        const link = e.target.closest('a[href]');
+        if (!link) return;
+
+        const href = link.getAttribute('href');
+        if (!href || href.charAt(0) === '#') return;
+        if (/^(mailto|tel|javascript):/i.test(href)) return;
+
+        const url = new URL(link.href, location.href);
+        if (url.origin !== location.origin) return;
+
+        // ลิงก์ API คือไฟล์ดาวน์โหลด ไม่ใช่หน้าในแอป: เติมโทเคนให้แล้วปล่อย
+        // ให้เบราว์เซอร์เปิดตามปกติ (ไม่ preventDefault) ผู้ใช้ที่ล็อกอินอยู่
+        // จึงดาวน์โหลดได้แม้เซสชันจะไม่จำโทเคนของลิงก์
+        if (url.pathname.indexOf('/api/') !== -1) {
+            link.href = withShare(link.href);
+            return;
+        }
+
+        if (link.hasAttribute('download') || link.hasAttribute('data-act')) return;
+        if (link.target && link.target !== '_self') return;
+
+        // ลิงก์หน้าที่ไม่ได้พา ?share= มา (เช่น "โน้ตทั้งหมด" ในหน้าบรรณาธิการ)
+        // ต้องถูกเติมโทเคนก่อน ไม่งั้นผู้ใช้ที่ล็อกอินอยู่จะหลุดออกจากโหมดแชร์
+        const leaves = NO_SHARE.some(p => url.pathname === p || url.pathname.endsWith(p));
+
+        e.preventDefault();
+        location.replace(leaves ? url.href : withShare(url.href));
     });
 })();
 </script>

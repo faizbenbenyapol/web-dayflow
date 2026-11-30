@@ -21,8 +21,15 @@ class AppShareController
             return;
         }
 
-        // Set token in session
-        $_SESSION['app_share_token'] = $token;
+        // เจ้าของที่ล็อกอินอยู่เปิดลิงก์ของตัวเองทดสอบ: ไม่เก็บโทเคนลง session
+        // ให้เหลือค้าง เพราะโทเคนเดินทางมากับ URL อยู่แล้ว ออกลิงก์แล้วจึงกลับ
+        // มาที่หน้าของตัวเองได้ทันที ส่วนผู้เยี่ยมชมยังจำลิงก์ไว้ใน session
+        // เหมือนเดิม เพื่อให้เปิดเมนูถัดไปได้โดยไม่ต้องพา ?share= มาด้วย
+        if (!empty($_SESSION['user_id'])) {
+            unset($_SESSION['app_share_token']);
+        } else {
+            $_SESSION['app_share_token'] = $token;
+        }
 
         // Redirect to the first allowed menu
         $menus = AppShare::sanitizeMenus(json_decode($share['menus'], true) ?: []);

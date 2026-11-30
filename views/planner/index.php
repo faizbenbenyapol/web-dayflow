@@ -14,6 +14,10 @@ $eventColors = [
 $repeatOptions = ['none' => 'ไม่ทำซ้ำ', 'daily' => 'ทุกวัน', 'weekly' => 'ทุกสัปดาห์', 'monthly' => 'ทุกเดือน', 'yearly' => 'ทุกปี'];
 // A share link is for looking: the calendar can be read and exported, not changed.
 $readOnly = Auth::isReadOnly();
+// ลิงก์ดาวน์โหลด .ics เปิดโดยไม่ผ่าน apiFetch จึงต้องพา ?share= มาด้วย
+// ไม่งั้นผู้ใช้ที่ล็อกอินอยู่จะหลุดออกจากโหมดแชร์ตอนกดดาวน์โหลด
+$exportShareQuery = $readOnly && Auth::shareToken() !== ''
+    ? '?share=' . rawurlencode(Auth::shareToken()) : '';
 ?>
 <div class="page-head">
     <div>
@@ -21,7 +25,7 @@ $readOnly = Auth::isReadOnly();
         <p class="sub" id="plannerTally" aria-live="polite">กำลังโหลดปฏิทิน…</p>
     </div>
     <div class="page-head-actions">
-        <a class="btn btn-ghost" href="<?= APP_URL ?>/api/planner/events/export.ics"
+        <a class="btn btn-ghost" href="<?= APP_URL ?>/api/planner/events/export.ics<?= $exportShareQuery ?>"
            title="ดาวน์โหลดปฏิทินเป็นไฟล์ .ics เพื่อนำเข้า Google Calendar หรือ Apple Calendar">ส่งออก .ics</a>
         <?php if (!$readOnly): ?>
         <button class="btn btn-ghost" type="button" data-click="#icsFile" title="นำเข้ากิจกรรมจากไฟล์ .ics">นำเข้า .ics</button>

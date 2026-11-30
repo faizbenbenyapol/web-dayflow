@@ -433,27 +433,52 @@ class Router
 
         // A shared menu URL can carry its token so mobile shortcuts and
         // browser back/forward navigation can restore read-only mode safely.
-        $shareQueryToken = (string)Request::query('share', '');
-        if ($shareQueryToken !== '' && preg_match('/^[a-f0-9]{64}$/i', $shareQueryToken)) {
-            require_once dirname(__DIR__) . '/models/AppShare.php';
-            $queryShare = AppShare::getByToken($shareQueryToken);
-            if ($queryShare && AppShare::isValid($queryShare)) {
-                $_SESSION['app_share_token'] = $shareQueryToken;
+        // โทเคนอาจมาใน header X-Share-Token แทน query ได้ด้วย (apiFetch เติมให้
+        // ผู้ใช้ที่ล็อกอินอยู่ ซึ่งเซสชันจะไม่จำโทเคนของลิงก์ไว้)
+        require_once dirname(__DIR__) . '/models/AppShare.php';
+        $requestShareToken = (string)Request::query('share', '');
+        if ($requestShareToken === '') {
+            $requestShareToken = trim((string)($_SERVER['HTTP_X_SHARE_TOKEN'] ?? ''));
+        }
+        $hasRequestShareToken = $requestShareToken !== ''
+            && (bool)preg_match('/^[a-f0-9]{64}$/i', $requestShareToken);
+        if (!$hasRequestShareToken) $requestShareToken = '';
+
+        $signedIn = !empty($_SESSION['user_id']);
+
+        // เบราว์เซอร์ที่ล็อกอินอยู่ต้องไม่รับโหมดแชร์จาก session: เปิดลิงก์ของ
+        // คนอื่นแล้วกลับมาหน้าปกติ ต้องได้บัญชีของเจ้าของเครื่องคืนมา
+        if ($signedIn) {
+            unset($_SESSION['app_share_token']);
+        }
+
+        $activeShareToken = '';
+        $activeShare = null;
+        if ($hasRequestShareToken) {
+            $candidate = AppShare::getByToken($requestShareToken);
+            if ($candidate && AppShare::isValid($candidate)) {
+                $activeShareToken = $requestShareToken;
+                $activeShare = $candidate;
+            }
+        } elseif (!$signedIn && !empty($_SESSION['app_share_token'])) {
+            // ผู้เยี่ยมชมยังได้พฤติกรรมเดิม: โทเคนใน session เปิดลิงก์ต่อใน
+            // คำขอถัดไปได้โดยไม่ต้องพา ?share= มาด้วย
+            $sessionToken = (string)$_SESSION['app_share_token'];
+            $candidate = AppShare::getByToken($sessionToken);
+            if ($candidate && AppShare::isValid($candidate)) {
+                $activeShareToken = $sessionToken;
+                $activeShare = $candidate;
             }
         }
 
-        // Check for App Share Token in session
-        if (!empty($_SESSION['app_share_token'])) {
-            require_once dirname(__DIR__) . '/models/AppShare.php';
-            $share = AppShare::getByToken($_SESSION['app_share_token']);
-            if ($share && AppShare::isValid($share)) {
-                // Rows written before menus were validated on save may still
-                // name anything, so the stored list is filtered again here.
-                $menus = AppShare::sanitizeMenus(json_decode($share['menus'], true) ?: []);
-                Auth::setShareMode((int)$share['user_id'], $menus);
-            } else {
-                unset($_SESSION['app_share_token']);
-            }
+        if ($activeShare !== null) {
+            // Rows written before menus were validated on save may still
+            // name anything, so the stored list is filtered again here.
+            $menus = AppShare::sanitizeMenus(json_decode($activeShare['menus'], true) ?: []);
+            Auth::setShareMode((int)$activeShare['user_id'], $menus, $activeShareToken);
+            if (!$signedIn) $_SESSION['app_share_token'] = $activeShareToken;
+        } elseif (!empty($_SESSION['app_share_token'])) {
+            unset($_SESSION['app_share_token']);
         }
 
         // Apply Read-Only restrictions. Authentication must remain available

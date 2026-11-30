@@ -55,7 +55,7 @@ branch: `feat/feedback-r3` (แตกจาก main 199a3de)
 
 ## ดีไซน์โค้ด
 
-- **Migration 046** `drive_links` drop, ลบแถว `files` ที่ `drive_id IS NOT NULL AND file_path IS NULL`, drop `files.drive_id`, เพิ่ม `files.origin` + backfill, เพิ่ม `remember_tokens.rotated_at`, ตาราง `vault_settings` และ `vault_items` ทุกขั้นอยู่ใต้เงื่อนไขว่ายังไม่เคยทำ
+- **Migration** แยกไฟล์ละขั้น (ถอยได้ทีละขั้น): 046 `remember_tokens.rotated_at` · 047 ลบแถว `files` ที่อยู่ใน Drive อย่างเดียว, drop `files.drive_id`, drop `drive_links` · 048 `files.origin` + backfill · 049 ตาราง `vault_settings` และ `vault_items` ทุกไฟล์รันซ้ำได้
 - **โควตา** `File::menuUsage(int $userId): int`, ตรวจใน `FileController::apiUpload` ภายใน transaction ที่ `SELECT ... FOR UPDATE` แถว users, `GET /api/files` คืน `usage` และ `quota`
 - **จำล็อกอิน** `RememberToken::DAYS = 90`, `consume()` ไม่ลบแถวเก่าทันที แต่ตั้ง `rotated_at` ใช้ซ้ำได้ภายใน 60 วินาทีโดยไม่ออกรหัสใหม่ เกินนั้นปฏิเสธ
 - **เซฟ** `models/Vault.php` (ตั้งค่า เปิด ล็อก รีเซ็ต เข้ารหัส), `models/VaultItem.php`, `controllers/VaultController.php`, `views/safe/index.php`, `public/assets/js/safe.js` กุญแจที่เปิดแล้วเก็บใน `$_SESSION['vault']` พร้อมเวลาหมดอายุ เข้ารหัสด้วย libsodium (`secretbox`, `pwhash` argon2id)
@@ -67,7 +67,7 @@ branch: `feat/feedback-r3` (แตกจาก main 199a3de)
 | --- | --- | --- | --- |
 | 1 | ลิงก์แชร์: ไม่ทับบัญชี + ย้อนกลับออก | 19–21, EDGE-7, 8 | test PHP + สคริปต์เดินบน Chrome (history.length ไม่เพิ่ม) |
 | 2 | จำล็อกอิน 90 วัน + race | 6, 7, EDGE-9 | test ยิงคำขอพร้อมกันด้วยรหัสเดียว |
-| 3 | เอา Drive ออก + migration 046 (ส่วน Drive) | 1, 2 | grep ไม่เหลือ Drive, replay migration บนสำเนาข้อมูล |
+| 3 | เอา Drive ออก + migration 047 | 1, 2 | grep ไม่เหลือ Drive, replay migration บนสำเนาข้อมูล |
 | 4 | โควตา 150 MB | 3–5, EDGE-1, 2 | test อัปเกิน, อัปพร้อมกัน, แถบในหน้าไฟล์ |
 | 5 | กล่องยังไม่จัด + ปุ่มแพลนเนอร์ | 8, 9 | แคปจอ |
 | 6 | เซฟ: ตาราง + เข้ารหัส + API | 10–18 (ฝั่งเซิร์ฟเวอร์), EDGE-3–6 | test: อ่าน DB แล้วไม่เห็นค่าจริง, รีเซ็ตแล้วข้อมูลอยู่, ล็อกหลังผิด 5 ครั้ง |

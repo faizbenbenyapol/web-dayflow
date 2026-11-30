@@ -768,6 +768,9 @@ async function loadTaskLinkedNotes(taskId) {
     const section = document.getElementById('taskNotesSection');
     const list = document.getElementById('taskNotesList');
     if (!section || !list) return;
+    // โน้ตเป็นของส่วนตัวตาม D-5 แขกลิงก์แชร์จึงไม่เรียก API นี้เลย เพราะ 401 ของ
+    // apiFetch จะพาทั้งหน้าไปหน้าล็อกอิน ทำให้แผงงานที่แขกเปิดอยู่หายกลางคัน
+    if (typeof isShareGuest === 'function' && isShareGuest()) return;
     try {
         const data = await apiFetch(BASE_URL + '/api/notes/by-task/' + taskId);
         const notes = data.notes || [];

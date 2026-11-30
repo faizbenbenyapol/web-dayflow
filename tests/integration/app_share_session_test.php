@@ -12,6 +12,8 @@
 
 declare(strict_types=1);
 
+require_once ROOT . '/config/database.php';
+
 /** Account for this suite; one per label so each visitor gets a clean session. */
 function appShareSessionClient(string $label): TestClient
 {
@@ -121,7 +123,7 @@ test('a guest still keeps the share token in the session', function (TestClient 
     assertStringContains(APP_SHARE_TOPBAR, $finance['body'], 'and the page is still in share mode');
 });
 
-test('a deleted token in the URL ends share mode without an error loop', function (TestClient $_c): void {
+test('a deleted token in the URL ends share mode with the expired page', function (TestClient $_c): void {
     $owner = appShareSessionClient('owner');
     $live = appShareCreate($owner, ['tasks', 'finance']);
     $dead = appShareCreate($owner, ['tasks', 'finance']);
@@ -139,15 +141,55 @@ test('a deleted token in the URL ends share mode without an error loop', functio
     appShareFollow($guest, $guest->get('/shared/' . $live['token']));
     assertSame(200, $guest->get('/finance')['status'], 'the live link opens finance');
 
-    // ...but a dead token carried by the request must not fall back to it.
+    // ...but a dead token carried by the request must stop right there: the
+    // expired page, not the guest's fallback (there is no account) or a loop.
     $deadResponse = $guest->get('/finance?share=' . $dead['token']);
+    assertSame(410, $deadResponse['status'], 'a deleted token must answer 410');
+    assertStringContains('ลิงก์นี้ใช้ไม่ได้แล้ว', $deadResponse['body'], 'and show the expired page');
     assertFalse(
         str_contains($deadResponse['body'], APP_SHARE_TOPBAR),
         'a deleted token must not show share mode'
     );
-    assertContains($deadResponse['status'], [302, 403], 'and must not render a shared page');
 
     // The old entry point answers 410, and the login page still renders.
     assertSame(410, $guest->get('/shared/' . $dead['token'])['status']);
     assertSame(200, $guest->get('/login')['status'], 'no error page loop');
+});
+
+test('a dead share token from a signed-in viewer never falls back to their own account', function (TestClient $_c): void {
+    $owner = appShareSessionClient('owner');
+    $viewer = appShareSessionClient('viewer');
+    $dead = appShareCreate($owner, ['tasks']);
+
+    $shares = $owner->json($owner->get('/api/app-shares'))['shares'] ?? [];
+    $deadId = 0;
+    foreach ($shares as $share) {
+        if (($share['token'] ?? '') === $dead['token']) $deadId = (int)$share['id'];
+    }
+    assertTrue($deadId > 0, 'the link to delete should be listed');
+    assertSame(200, $owner->request('DELETE', '/api/app-shares/' . $deadId, [])['status']);
+
+    $viewerTitle = 'งานของผู้ดูที่ต้องไม่หลุด ' . TEST_RUN_ID;
+    $viewer->post('/api/tasks', ['title' => $viewerTitle, 'quadrant' => 1]);
+    $viewer->headers[] = 'X-Share-Token: ' . $dead['token'];
+
+    $read = $viewer->get('/api/tasks');
+    assertSame(410, $read['status'], 'the API must stop at the dead token');
+    assertSame(true, $viewer->json($read)['share_expired'] ?? null, 'the answer must say the share expired');
+    assertFalse(str_contains($read['body'], $viewerTitle), 'the viewer\'s own tasks must not leak');
+
+    $writeTitle = 'ไม่ควรถูกสร้าง ' . TEST_RUN_ID;
+    $write = $viewer->post('/api/tasks', ['title' => $writeTitle, 'quadrant' => 1]);
+    assertSame(410, $write['status'], 'a write must be refused at the dead token');
+
+    $viewerId = (int)DB::run(
+        'SELECT id FROM users WHERE username = ?',
+        ['aps_viewer_' . TEST_RUN_ID]
+    )->fetchColumn();
+    assertTrue($viewerId > 0, 'the viewer account should exist');
+    $created = (int)DB::run(
+        'SELECT COUNT(*) FROM tasks WHERE user_id = ? AND title = ?',
+        [$viewerId, $writeTitle]
+    )->fetchColumn();
+    assertSame(0, $created, 'no task row may be created for the viewer');
 });

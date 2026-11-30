@@ -95,6 +95,13 @@ async function apiFetch(url, options = {}) {
         data = { error: text };
     }
 
+    // ลิงก์แชร์ที่หน้านี้ถืออยู่หมดอายุ/ถูกลบแล้ว: โหลดหน้าใหม่ให้เซิร์ฟเวอร์
+    // แสดงหน้า "ลิงก์หมดอายุ" แทนการวาดข้อมูล (หรือข้อมูลของบัญชีผู้ดู) ลงหน้าเดิม
+    if (res.status === 410 && data && data.share_expired) {
+        window.location.reload();
+        return;
+    }
+
     if (!res.ok) {
         const err = new Error(data.error || 'เกิดข้อผิดพลาด');
         err.status = res.status;

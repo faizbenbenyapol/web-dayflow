@@ -87,9 +87,14 @@ class Auth
         return self::$cachedUser;
     }
 
+    /**
+     * เปิดเซสชันของผู้ใช้คนใหม่ และทิ้งคีย์ตู้เซฟ/สถานะกู้คืนของบัญชีก่อนหน้า
+     * เพราะเบราว์เซอร์เดิมอาจล็อกอินสลับบัญชีโดยไม่ผ่าน logout
+     */
     public static function login(array $user): void
     {
         session_regenerate_id(true);
+        unset($_SESSION['safe'], $_SESSION['safe_recover']);
         $_SESSION['user_id']      = $user['id'];
         $_SESSION['display_name'] = $user['display_name'] ?: $user['username'];
         self::$cachedUser = null;

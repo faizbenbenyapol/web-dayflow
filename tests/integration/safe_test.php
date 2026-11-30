@@ -367,3 +367,61 @@ test('safe: a share link and its token reveal nothing about the safe', function 
         }
     }
 });
+
+// =====================================================
+// 12. ปลดล็อกแล้วสลับบัญชีในเบราว์เซอร์เดิม: คีย์ของ A ต้องไม่ติดไปหา B
+// =====================================================
+
+test('safe: switching account in the same browser does not leave the vault unlocked for the next user', function (TestClient $_c): void {
+    $client = safeClient('switchowner');
+    safeSetup($client);
+    safeCreateItem($client, 'ของ A ' . TEST_RUN_ID, 'a-secret-' . TEST_RUN_ID);
+    assertSame(true, $client->json($client->get('/api/safe/status'))['unlocked'] ?? null, 'A is unlocked');
+
+    // บัญชี B มีตัวตนอยู่แล้ว (ล็อกอินผ่านอีก client) แต่ยังไม่ได้ตั้งตู้เซฟ
+    safeClient('switchother');
+
+    // เบราว์เซอร์เดิม (session เดียว) ล็อกอินเป็น B
+    $switched = $client->post('/api/auth/login', [
+        'identifier' => 'safe_switchother_' . TEST_RUN_ID,
+        'password'   => 'TestPass123!',
+    ]);
+    assertSame(200, $switched['status'], 'the second login should succeed: ' . substr($switched['body'], 0, 300));
+
+    $status = $client->json($client->get('/api/safe/status'));
+    assertSame(false, $status['setup'] ?? null, 'B has no safe');
+    assertSame(false, $status['unlocked'] ?? null, 'the unlocked key of A must not carry over to B');
+    assertSame(423, $client->get('/api/safe/items')['status'], 'B must not reach a vault that was never unlocked');
+});
+
+// =====================================================
+// 13. สถานะกู้คืนของ A ต้องตั้ง PIN ให้บัญชี B ที่ล็อกอินต่อในเบราว์เซอร์เดียวกันไม่ได้
+// =====================================================
+
+test('safe: a recovery started by A cannot reset the PIN of the account that logs in next', function (TestClient $_c): void {
+    $a = safeClient('recoverswitcha');
+    safeSetup($a, '111111', 'คำถามของ A', 'answer A');
+
+    $b = safeClient('recoverswitchb');
+    $bPin = '654321';
+    safeSetup($b, $bPin, 'คำถามของ B', 'answer B');
+    $bItemId = safeCreateItem($b, 'ของ B ' . TEST_RUN_ID, 'b-secret-' . TEST_RUN_ID);
+    assertSame(200, $b->post('/api/safe/lock', [])['status'], 'B locks before the switch');
+
+    // A ผ่านคำถามกู้คืน (ได้ DK ของ A มาพักใน session) แล้วเบราว์เซอร์เดียวกันล็อกอินเป็น B
+    assertSame(200, $a->post('/api/safe/recover/check', ['answer' => 'answer A'])['status']);
+    $switched = $a->post('/api/auth/login', [
+        'identifier' => 'safe_recoverswitchb_' . TEST_RUN_ID,
+        'password'   => 'TestPass123!',
+    ]);
+    assertSame(200, $switched['status'], 'the second login should succeed: ' . substr($switched['body'], 0, 300));
+
+    // สถานะกู้คืนของ A ต้องใช้กับ B ไม่ได้
+    $attempt = $a->post('/api/safe/recover/pin', ['pin' => '999999', 'pin_confirm' => '999999']);
+    assertSame(403, $attempt['status'], 'B must not set a new PIN from A\'s recovery');
+
+    // PIN เดิมของ B ต้องยังเปิดตู้ของ B ได้ และรายการของ B ยังถอดรหัสได้
+    assertSame(200, $a->post('/api/safe/unlock', ['pin' => $bPin])['status'], 'B\'s old PIN must still open B\'s safe');
+    $got = $a->json($a->get('/api/safe/items/' . $bItemId . '/secret'));
+    assertSame('b-secret-' . TEST_RUN_ID, $got['secret'] ?? null, 'B\'s item must still decrypt');
+});

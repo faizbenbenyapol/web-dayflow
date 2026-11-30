@@ -445,13 +445,14 @@ class Router
         // โทเคนอาจมาใน header X-Share-Token แทน query ได้ด้วย (apiFetch เติมให้
         // ผู้ใช้ที่ล็อกอินอยู่ ซึ่งเซสชันจะไม่จำโทเคนของลิงก์ไว้)
         require_once dirname(__DIR__) . '/models/AppShare.php';
-        $requestShareToken = (string)Request::query('share', '');
-        if ($requestShareToken === '') {
-            $requestShareToken = trim((string)($_SERVER['HTTP_X_SHARE_TOKEN'] ?? ''));
+        $rawShareToken = (string)Request::query('share', '');
+        if ($rawShareToken === '') {
+            $rawShareToken = trim((string)($_SERVER['HTTP_X_SHARE_TOKEN'] ?? ''));
         }
-        $hasRequestShareToken = $requestShareToken !== ''
-            && (bool)preg_match('/^[a-f0-9]{64}$/i', $requestShareToken);
-        if (!$hasRequestShareToken) $requestShareToken = '';
+        $hasRequestShareToken = $rawShareToken !== '';
+        $requestShareToken = $hasRequestShareToken && preg_match('/^[a-f0-9]{64}$/i', $rawShareToken)
+            ? $rawShareToken
+            : '';
 
         $signedIn = !empty($_SESSION['user_id']);
 
@@ -464,10 +465,23 @@ class Router
         $activeShareToken = '';
         $activeShare = null;
         if ($hasRequestShareToken) {
-            $candidate = AppShare::getByToken($requestShareToken);
+            $candidate = $requestShareToken !== '' ? AppShare::getByToken($requestShareToken) : null;
             if ($candidate && AppShare::isValid($candidate)) {
                 $activeShareToken = $requestShareToken;
                 $activeShare = $candidate;
+            } else {
+                // EDGE-7: โทเคนที่คำขอนี้พามาเองแต่เปิดไม่ได้ (ผิดรูปแบบ ไม่รู้จัก
+                // หรือหมดอายุ) ต้องหยุดตรงนี้ ห้ามถอยไปตอบในนามผู้ใช้ที่ล็อกอินอยู่
+                // หรือบัญชีที่ session จำไว้ ไม่งั้น `?share=` ที่ตายแล้วจะกลายเป็น
+                // การอ่าน/เขียนบัญชีของคนที่เปิดหน้าแชร์ค้างไว้
+                if (!$signedIn) unset($_SESSION['app_share_token']);
+                if (Request::isApi()) {
+                    Response::json(['error' => 'ลิงก์แชร์นี้หมดอายุหรือถูกลบแล้ว', 'share_expired' => true], 410);
+                }
+                http_response_code(410);
+                $pageTitle = 'ลิงก์หมดอายุ';
+                require ROOT . '/views/share/expired.php';
+                exit;
             }
         } elseif (!$signedIn && !empty($_SESSION['app_share_token'])) {
             // ผู้เยี่ยมชมยังได้พฤติกรรมเดิม: โทเคนใน session เปิดลิงก์ต่อใน

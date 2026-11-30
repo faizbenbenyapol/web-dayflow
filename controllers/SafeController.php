@@ -37,7 +37,7 @@ class SafeController
      */
     private function dataKey(): string
     {
-        $dk = Safe::activeKey();
+        $dk = Safe::activeKey(Auth::userId());
         if ($dk === null) {
             Response::json(['error' => 'ตู้เซฟล็อกอยู่', 'locked' => true], 423);
         }
@@ -135,7 +135,8 @@ class SafeController
 
     public function apiRecoverPin(): void
     {
-        $dk = Safe::recoverKey();
+        $userId = Auth::userId();
+        $dk     = Safe::recoverKey($userId);
         if ($dk === null) {
             Response::json(['error' => 'ต้องผ่านคำถามกู้คืนก่อน'], 403);
         }
@@ -146,14 +147,14 @@ class SafeController
             Response::json(['error' => 'PIN ทั้งสองช่องไม่ตรงกัน'], 422);
         }
 
-        $ok = Safe::rewrapPin(Auth::userId(), $pin, $dk);
+        $ok = Safe::rewrapPin($userId, $pin, $dk);
         if (!$ok) {
             sodium_memzero($dk);
             Response::json(['error' => 'ไม่พบการตั้งค่าตู้เซฟ'], 409);
         }
 
         Safe::clearRecover();
-        Safe::setUnlocked($dk);
+        Safe::setUnlocked($userId, $dk);
         sodium_memzero($dk);
 
         Response::json(['ok' => true, 'unlocked' => true, 'seconds_left' => Safe::UNLOCK_TTL]);

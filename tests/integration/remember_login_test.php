@@ -164,3 +164,32 @@ test('leaving remember unticked issues no token', function (TestClient $_c): voi
     // session ยังใช้ได้ตามปกติ
     assertSame(200, $fresh->get('/api/tasks')['status']);
 });
+
+test('issuing a rotated token sweeps the user’s expired rows', function (TestClient $_c): void {
+    [, , , $login] = rememberAccount('sweep');
+    $cookie = rememberCookieFrom($login);
+    [$selector] = explode('.', $cookie, 2);
+    $userId = (int)DB::run('SELECT user_id FROM remember_tokens WHERE selector = ?', [$selector])->fetchColumn();
+    assertTrue($userId > 0, 'the login should leave a remember row');
+
+    // การหมุนครั้งแรกออกโทเคนใหม่ (คุกกี้ใหม่มาทาง Set-Cookie)
+    $fresh = new TestClient(TEST_BASE_URL);
+    $fresh->headers[] = 'Cookie: dayflow_remember=' . $cookie;
+    $rotated = $fresh->get('/api/tasks');
+    assertSame(200, $rotated['status'], 'the old token should rotate');
+    $newCookie = rememberCookieFrom($rotated);
+    assertTrue($newCookie !== '', 'the rotation should hand out a new cookie');
+
+    // แถวเก่าเลยช่วงผ่อนผัน 60 วินาทีแล้ว (ตารางนี้ไม่มี ON UPDATE จึงแก้ตรง ๆ ได้)
+    DB::run('UPDATE remember_tokens SET expires_at = NOW() - INTERVAL 1 SECOND WHERE selector = ?', [$selector]);
+
+    $next = new TestClient(TEST_BASE_URL);
+    $next->headers[] = 'Cookie: dayflow_remember=' . $newCookie;
+    assertSame(200, $next->get('/api/tasks')['status'], 'the new token should sign in');
+
+    $expired = (int)DB::run(
+        'SELECT COUNT(*) FROM remember_tokens WHERE user_id = ? AND expires_at < NOW()',
+        [$userId]
+    )->fetchColumn();
+    assertSame(0, $expired, 'issuing a token must sweep the user’s expired rows');
+});

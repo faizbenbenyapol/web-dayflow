@@ -95,7 +95,7 @@ class Safe
     public static function status(int $userId): array
     {
         $row     = self::settings($userId);
-        $seconds = self::secondsLeft();
+        $seconds = self::secondsLeft($userId);
 
         return [
             'setup'               => $row !== null,
@@ -133,7 +133,7 @@ class Safe
             [$userId, $question, $hint, $pinSalt, $pinWrap, $answerSalt, $answerWrap]
         );
 
-        self::setUnlocked($dk);
+        self::setUnlocked($userId, $dk);
         sodium_memzero($dk);
     }
 
@@ -192,7 +192,7 @@ class Safe
             );
             $db->commit();
 
-            self::setUnlocked($dk);
+            self::setUnlocked($userId, $dk);
             sodium_memzero($dk);
             return ['status' => 200];
         } catch (Throwable $e) {
@@ -256,6 +256,7 @@ class Safe
             $db->commit();
 
             $_SESSION['safe_recover'] = [
+                'user'  => $userId,
                 'key'   => base64_encode($dk),
                 'until' => time() + self::RECOVER_TTL,
             ];
@@ -299,24 +300,32 @@ class Safe
     }
 
     /**
-     * เก็บ DK ที่ปลดล็อกแล้วลง session พร้อมเวลาหมดอายุ
+     * เก็บ DK ที่ปลดล็อกแล้วลง session พร้อมเวลาหมดอายุและเจ้าของคีย์
+     *
+     * ผูกกับ user_id เพื่อไม่ให้คีย์ของบัญชีหนึ่งถูกอ่านในเซสชันของอีกบัญชี
      */
-    public static function setUnlocked(string $dk): void
+    public static function setUnlocked(int $userId, string $dk): void
     {
         $_SESSION['safe'] = [
+            'user'  => $userId,
             'key'   => base64_encode($dk),
             'until' => time() + self::UNLOCK_TTL,
         ];
     }
 
     /**
-     * คืน DK ที่ยังไม่หมดอายุ หรือ null เมื่อล็อก/หมดเวลา
+     * คืน DK ที่ยังไม่หมดอายุและเป็นของบัญชีนี้ หรือ null เมื่อล็อก/หมดเวลา/เป็นของคนอื่น
      *
-     * เวลาที่ผ่านไปแล้วถือว่าล็อกและล้างค่าออกทันที (REQ-15)
+     * เวลาที่ผ่านไปแล้วหรือเจ้าของไม่ตรงถือว่าล็อกและล้างค่าออกทันที (REQ-15)
      */
-    public static function activeKey(): ?string
+    public static function activeKey(int $userId): ?string
     {
         if (!isset($_SESSION['safe']['key'], $_SESSION['safe']['until'])) return null;
+
+        if ((int)($_SESSION['safe']['user'] ?? 0) !== $userId) {
+            unset($_SESSION['safe']);
+            return null;
+        }
 
         if ((int)$_SESSION['safe']['until'] <= time()) {
             unset($_SESSION['safe']);
@@ -347,11 +356,16 @@ class Safe
     }
 
     /**
-     * วินาทีที่เหลือก่อนล็อกอัตโนมัติ หรือ null เมื่อยังไม่ปลดล็อก
+     * วินาทีที่เหลือก่อนล็อกอัตโนมัติสำหรับบัญชีนี้ หรือ null เมื่อยังไม่ปลดล็อก
      */
-    public static function secondsLeft(): ?int
+    public static function secondsLeft(int $userId): ?int
     {
         if (!isset($_SESSION['safe']['until'])) return null;
+
+        if ((int)($_SESSION['safe']['user'] ?? 0) !== $userId) {
+            unset($_SESSION['safe']);
+            return null;
+        }
 
         $left = (int)$_SESSION['safe']['until'] - time();
         if ($left <= 0) {
@@ -370,11 +384,18 @@ class Safe
     }
 
     /**
-     * DK ที่ผ่านคำถามกู้คืนแล้วและยังไม่หมดอายุ หรือ null
+     * DK ที่ผ่านคำถามกู้คืนแล้วของบัญชีนี้และยังไม่หมดอายุ หรือ null
+     *
+     * สถานะที่เขียนไว้ตอนเป็นบัญชีอื่นต้องใช้กับบัญชีนี้ไม่ได้
      */
-    public static function recoverKey(): ?string
+    public static function recoverKey(int $userId): ?string
     {
         if (!isset($_SESSION['safe_recover']['key'], $_SESSION['safe_recover']['until'])) return null;
+
+        if ((int)($_SESSION['safe_recover']['user'] ?? 0) !== $userId) {
+            unset($_SESSION['safe_recover']);
+            return null;
+        }
 
         if ((int)$_SESSION['safe_recover']['until'] <= time()) {
             unset($_SESSION['safe_recover']);

@@ -14,6 +14,8 @@ class SafeItem
 
     /**
      * รายการทั้งหมดของผู้ใช้ (ไม่ส่ง secret ออกไป): ถอดรหัสเฉพาะฟิลด์ที่แสดง
+     *
+     * แถวที่ถอดรหัสไม่ได้ต้องไม่กลายเป็นรายการช่องว่าง: เขียน log และข้ามไป
      */
     public static function listForUser(int $userId, string $dk): array
     {
@@ -27,6 +29,10 @@ class SafeItem
         $items = [];
         foreach ($rows as $row) {
             $fields = self::decryptPayload((string)$row['payload'], $userId, $dk);
+            if ($fields === null) {
+                error_log('safe item ' . (int)$row['id'] . ' could not be decrypted');
+                continue;
+            }
             $items[] = [
                 'id'         => (int)$row['id'],
                 'name'       => (string)$row['name'],
@@ -42,6 +48,8 @@ class SafeItem
 
     /**
      * ความลับของรายการเดียว; id ของคนอื่นหรือที่ถูกลบตอบ null เหมือนกัน
+     *
+     * รายการที่ถอดรหัสไม่ได้ก็ตอบ null แต่เขียน log ไว้ให้เห็นว่าเกิดอะไรขึ้น
      */
     public static function secret(int $id, int $userId, string $dk): ?string
     {
@@ -53,6 +61,10 @@ class SafeItem
         if ($payload === false) return null;
 
         $fields = self::decryptPayload((string)$payload, $userId, $dk);
+        if ($fields === null) {
+            error_log('safe item ' . $id . ' could not be decrypted');
+            return null;
+        }
         return isset($fields['secret']) ? (string)$fields['secret'] : null;
     }
 

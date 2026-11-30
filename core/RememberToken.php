@@ -8,6 +8,10 @@ class RememberToken
     /** ออกโทเคนใหม่ให้อุปกรณ์นี้ (อายุเต็ม 90 วันทุกครั้ง) แล้วคืน selector ของแถวที่สร้าง */
     public static function issue(int $userId): string
     {
+        // แถวที่หมุนแล้วและพ้นช่วงผ่อนผันค้างอยู่ในตาราง: ลบทิ้งตอนออกโทเคนใหม่
+        // ด้วยคำสั่งเดียวต่อผู้ใช้ เพื่อไม่ให้ตารางโตขึ้นทุกครั้งที่จำอุปกรณ์
+        DB::run('DELETE FROM remember_tokens WHERE user_id = ? AND expires_at < NOW()', [$userId]);
+
         $selector = bin2hex(random_bytes(12));
         $validator = bin2hex(random_bytes(32));
         $expires = time() + (self::DAYS * 86400);

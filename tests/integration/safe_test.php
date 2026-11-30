@@ -329,3 +329,41 @@ test('safe: locking immediately makes item calls answer 423', function (TestClie
     assertSame(false, $status['unlocked'] ?? null);
     assertSame(null, $status['seconds_left'] ?? null);
 });
+
+// =====================================================
+// 11. ลิงก์แชร์และโทเคนของมันเปิดตู้เซฟไม่ได้ และไม่เห็นคำถาม
+// =====================================================
+
+test('safe: a share link and its token reveal nothing about the safe', function (TestClient $_c): void {
+    $owner = safeClient('shareleak');
+    $question = 'คำถามลับเฉพาะรอบนี้ ' . TEST_RUN_ID;
+    safeSetup($owner, '246810', $question, 'Answer-' . TEST_RUN_ID, 'คำใบ้ทดสอบ');
+
+    $share = $owner->post('/api/app-shares', [
+        'label' => 'safe leak ' . TEST_RUN_ID,
+        'menus' => ['tasks'],
+    ]);
+    assertSame(201, $share['status'], 'the share should be created: ' . substr($share['body'], 0, 300));
+    $token = (string)($owner->json($share)['token'] ?? '');
+    assertTrue($token !== '', 'share token expected');
+
+    // (a) แขกที่เปิดลิงก์แชร์: session จำโทเคนไว้ คำขอถัดไปจึงยังอยู่โหมดแชร์
+    $guest = new TestClient(TEST_BASE_URL);
+    $opened = $guest->get('/shared/' . $token);
+    assertTrue(in_array($opened['status'], [200, 302], true), 'the guest should open the shared link: ' . substr($opened['body'], 0, 200));
+    assertFalse(str_contains($opened['body'], $question), 'the shared page must not carry the safe question');
+
+    // (b) บัญชีอื่นที่ล็อกอินอยู่และส่งโทเคนมาทาง header
+    $other = new TestClient(TEST_BASE_URL);
+    $other->login('safe_share_other_' . TEST_RUN_ID, 'TestPass123!');
+    $other->headers[] = 'X-Share-Token: ' . $token;
+
+    $visitors = ['guest' => $guest, 'other account' => $other];
+    foreach ($visitors as $label => $visitor) {
+        foreach (['/api/safe/status', '/api/safe/items', '/safe'] as $path) {
+            $response = $visitor->get($path);
+            assertSame(403, $response['status'], $label . ' must be refused ' . $path . ': ' . substr($response['body'], 0, 200));
+            assertFalse(str_contains($response['body'], $question), $label . ' must not see the question at ' . $path);
+        }
+    }
+});

@@ -11,6 +11,18 @@ require_once ROOT . '/models/SafeItem.php';
 
 class SafeController
 {
+    /** หน้าตู้เซฟ: ตั้ง PIN ปลดล็อก กู้คืน และรายการที่เข้ารหัส */
+    public function index(): void
+    {
+        $pageTitle  = 'เซฟ';
+        $pageStyle  = 'safe';
+        $pageScript = 'safe';
+
+        require ROOT . '/views/layout/header.php';
+        require ROOT . '/views/safe/index.php';
+        require ROOT . '/views/layout/footer.php';
+    }
+
     /** รูปแบบ PIN: ตัวเลขหกหลักเท่านั้น (EDGE-3) */
     private function validPin(mixed $value): string
     {

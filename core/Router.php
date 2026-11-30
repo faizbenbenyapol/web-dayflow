@@ -194,6 +194,9 @@ class Router
         $this->add('POST', '/api/file-tools/zip/inspect',    'FileToolsController', 'apiZipInspect',true);
         $this->add('POST', '/api/file-tools/zip/extract',    'FileToolsController', 'apiZipExtract',true);
 
+        // --- Page: Safe (per-account vault) ---
+        $this->add('GET',    '/safe',                        'SafeController', 'index',          true);
+
         // --- Page & API: File Transfer ---
         $this->add('GET',    '/transfer',                    'FileTransferController', 'index',      true);
         $this->add('POST',   '/api/transfer/start',          'FileTransferController', 'apiStart',   true);

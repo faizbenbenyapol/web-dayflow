@@ -19,7 +19,7 @@ final class AppMenus
         'tasks', 'projects', 'planner',
         'habits', 'focus', 'skills', 'exercise', 'food-notes',
         'finance', 'subscriptions', 'stocks',
-        'notes', 'bookmarks', 'files', 'transfer',
+        'notes', 'bookmarks', 'files', 'safe', 'transfer',
         'file-tools', 'ai', 'calculator',
     ];
 
@@ -64,6 +64,7 @@ final class AppMenus
         'notes'         => ['group' => 'vault', 'label' => 'โน้ต',            'path' => '/notes'],
         'bookmarks'     => ['group' => 'vault', 'label' => 'ลิงก์',           'path' => '/bookmarks'],
         'files'         => ['group' => 'vault', 'label' => 'ไฟล์',            'path' => '/files'],
+        'safe'          => ['group' => 'vault', 'label' => 'เซฟ',             'path' => '/safe'],
         'transfer'      => ['group' => 'vault', 'label' => 'ส่งไฟล์',         'path' => '/transfer'],
         'file-tools'    => ['group' => 'tools', 'label' => 'แปลงไฟล์',        'path' => '/file-tools'],
         'ai'            => ['group' => 'tools', 'label' => 'ผู้ช่วย AI',      'path' => '/ai'],

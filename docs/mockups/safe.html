@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light" data-desk="sage" data-place="vault">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mockup — ตู้เซฟ (ฟีดแบ็กรอบ 3)</title>
+<!-- ใช้ CSS ตัวจริงของแอป หน้าตาจึงต่อจากของเดิม ส่วนที่เขียนในไฟล์นี้คือของใหม่ของเซฟเท่านั้น -->
+<link rel="stylesheet" href="../../public/assets/css/fonts.css">
+<link rel="stylesheet" href="../../public/assets/css/tokens.css">
+<link rel="stylesheet" href="../../public/assets/css/base.css">
+<link rel="stylesheet" href="../../public/assets/css/components.css">
+<style>
+/* ---------- แถบควบคุมของ mockup (ไม่ใช่ส่วนของแอป) ---------- */
+.mk-bar { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
+    padding: 8px 16px; background: var(--ink); color: var(--paper); font-size: .8125rem; }
+.mk-bar select, .mk-bar button { font: inherit; padding: 2px 6px; border-radius: 4px; }
+.mk-note { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 1.5px dashed var(--rule-strong);
+    border-radius: var(--r-card); background: var(--paper); font-size: .875rem; color: var(--pencil); }
+.mk-note strong { color: var(--ink); }
+[data-view] { display: none; }
+body[data-screen="setup"] [data-view~="setup"], body[data-screen="locked"] [data-view~="locked"],
+body[data-screen="forgot"] [data-view~="forgot"], body[data-screen="list"] [data-view~="list"],
+body[data-screen="edit"] [data-view~="edit"], body[data-screen="lockout"] [data-view~="lockout"],
+body[data-screen="empty"] [data-view~="empty"] { display: block; }
+.wrap { max-width: 880px; margin: 0 auto; padding: var(--space-6) 16px var(--space-12); }
+
+/* ---------- ประตูตู้เซฟ: กล่องเดียวกลางหน้า ใช้ทั้งตั้งค่า ใส่ PIN และลืม PIN ---------- */
+.safe-door { max-width: 420px; margin: var(--space-8) auto 0; padding: var(--space-6); border: 2px solid var(--edge);
+    border-radius: 10px; background: var(--paper); box-shadow: 0 4px 0 var(--edge); }
+.safe-door h2 { margin: 0 0 var(--space-1); font-family: var(--font-hand); font-size: 1.375rem; }
+.safe-door .lead { margin: 0 0 var(--space-5); color: var(--pencil); font-size: .9375rem; }
+.safe-step { display: flex; gap: var(--space-2); align-items: baseline; margin: var(--space-5) 0 var(--space-2); font-weight: 600; }
+.safe-step b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--peach-2);
+    color: var(--ink-fixed); font: 600 .75rem/1 var(--font-num); flex: none; }
+
+/* จุด PIN 6 จุด: หน้าปัดตู้เซฟ ช่อง input จริงซ้อนอยู่ข้างบน (โปร่งใส) จึงพิมพ์/วาง/ใช้แป้นตัวเลขของมือถือได้ */
+.pin { position: relative; display: flex; gap: 10px; justify-content: center; margin: var(--space-3) 0; }
+.pin i { width: 40px; height: 48px; border: 2px solid var(--rule-strong); border-radius: 8px; background: var(--paper-sunk);
+    display: grid; place-items: center; }
+.pin i.on::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
+.pin i.now { border-color: var(--edge); box-shadow: 0 0 0 3px var(--peach-2); }
+.pin.bad i { border-color: var(--stamp-red); }
+.pin-msg { min-height: 1.4em; margin: 0; text-align: center; font-size: .875rem; color: var(--stamp-red); }
+.safe-door .alt { display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-5); font-size: .875rem; }
+
+/* คำถามลืม PIN: แสดงเป็นบัตรที่เขียนไว้เอง */
+.q-card { margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); border-left: 4px solid var(--peach-2);
+    background: var(--peach); border-radius: 0 6px 6px 0; color: var(--ink); }
+.q-card .q { margin: 0; font-weight: 600; }
+.q-card .hint { margin: var(--space-1) 0 0; font-size: .875rem; color: var(--pencil); }
+
+/* ---------- เปิดอยู่: แถบบอกเวลาก่อนล็อกเอง ---------- */
+.safe-head { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+.safe-head h1 { margin: 0; font-family: var(--font-hand); }
+.open-tag { display: inline-flex; gap: 6px; align-items: center; padding: 2px 10px; border-radius: 999px; background: var(--peach);
+    font-size: .8125rem; color: var(--ink); }
+.open-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ledger-green, #2F7A55); }
+.tools { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.tools .search { flex: 1 1 220px; }
+.kind-filter { display: flex; gap: 4px; flex-wrap: wrap; }
+.kind-filter button { padding: 4px 10px; border: 1.5px solid var(--rule-strong); border-radius: 999px; background: var(--paper);
+    font: inherit; font-size: .8125rem; color: var(--ink); cursor: pointer; }
+.kind-filter button[aria-pressed="true"] { border-color: var(--edge); background: var(--peach); font-weight: 600; }
+
+/* ---------- ป้ายกุญแจ: รายการละแถว มีรูร้อยห่วงทางซ้าย ประเภทเป็นตราประทับ ---------- */
+.keys { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.keytag { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3);
+    align-items: center; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+    border: 1.5px solid var(--rule-strong); border-radius: 6px 18px 18px 6px; background: var(--paper); }
+.keytag .hole { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--rule-strong); background: var(--paper-sunk); justify-self: center; }
+.keytag .name { margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keytag .meta { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; font-size: .8125rem; color: var(--pencil); min-width: 0; }
+.keytag .user { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; }
+.stamp { padding: 0 6px; border: 1.5px solid currentColor; border-radius: 3px; font-size: .6875rem; font-weight: 700; letter-spacing: .02em;
+    transform: rotate(-2deg); display: inline-block; }
+/* แยกประเภทด้วยแบบเส้น (ทึบ / เส้นคู่ / ประ) ไม่ใช่สี จึงอ่านได้ทั้งสองธีมและคนที่แยกสีไม่ได้ */
+.stamp.pw { color: var(--ink); } .stamp.api { color: var(--ink); border-style: double; border-width: 3px; }
+.stamp.other { color: var(--pencil); border-style: dashed; }
+.secret { grid-column: 2; display: flex; gap: var(--space-2); align-items: center; min-width: 0; }
+.secret code { flex: 0 1 auto; min-width: 0; padding: 2px 8px; border-radius: 4px; background: var(--paper-sunk);
+    font: .875rem var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keytag .acts { grid-row: 1 / span 2; grid-column: 3; display: flex; gap: 4px; }
+.keytag .acts .btn { min-height: 44px; }
+.copied { color: var(--ledger-green, #2F7A55); font-size: .8125rem; }
+
+.empty { margin-top: var(--space-6); padding: var(--space-8) var(--space-4); text-align: center; border: 1.5px dashed var(--rule-strong); border-radius: 10px; }
+.empty p { margin: 0 0 var(--space-4); color: var(--pencil); }
+
+/* ---------- ฟอร์มรายการ (กล่อง) ---------- */
+.sheet { max-width: 520px; margin: var(--space-6) auto; padding: var(--space-5); border: 1.5px solid var(--edge); border-radius: 10px;
+    background: var(--paper); box-shadow: var(--lift-2); }
+.sheet h2 { margin: 0 0 var(--space-4); font-family: var(--font-hand); font-size: 1.25rem; }
+.kind-pick { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.kind-pick label { display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border: 1.5px solid var(--rule-strong);
+    border-radius: 6px; cursor: pointer; }
+.kind-pick input:checked + span { font-weight: 700; }
+.pw-row { display: flex; gap: var(--space-2); }
+.pw-row .form-control { font-family: var(--font-mono); }
+.sheet .foot { display: flex; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-5); }
+
+@media (max-width: 600px) {
+    .keytag { grid-template-columns: 20px minmax(0, 1fr); }
+    .keytag .acts { grid-row: auto; grid-column: 1 / -1; justify-content: flex-end; }
+    .pin i { width: 38px; height: 46px; }
+}
+</style>
+</head>
+<body data-screen="locked">
+
+<div class="mk-bar">
+    <strong>mockup ตู้เซฟ</strong>
+    <label>หน้าจอ
+        <select id="mkScreen">
+            <option value="setup">1 ตั้งค่าครั้งแรก</option>
+            <option value="locked" selected>2 ล็อกอยู่ ใส่ PIN</option>
+            <option value="lockout">3 PIN ผิด 5 ครั้ง</option>
+            <option value="forgot">4 ลืม PIN</option>
+            <option value="list">5 เปิดอยู่ (รายการ)</option>
+            <option value="empty">6 เปิดอยู่ ยังไม่มีรายการ</option>
+            <option value="edit">7 เพิ่ม/แก้รายการ</option>
+        </select>
+    </label>
+    <label>ธีม <select id="mkTheme"><option value="light">สว่าง</option><option value="dark">มืด</option></select></label>
+</div>
+
+<div class="wrap">
+    <p class="mk-note"><strong>หน้าตาเท่านั้น ยังไม่ใช่ของจริง</strong> เมนู "เซฟ" อยู่ในหมวดคลัง สลับหน้าจอได้จากแถบดำด้านบน ลองย่อหน้าต่างให้แคบเพื่อดูบนมือถือ</p>
+
+    <!-- 1 ตั้งค่าครั้งแรก -->
+    <section class="safe-door" data-view="setup">
+        <h2>ตั้งตู้เซฟ</h2>
+        <p class="lead">เก็บรหัสผ่านและ API key ไว้ที่นี่ ข้อมูลเข้ารหัสไว้ เปิดได้ด้วย PIN ของคุณเท่านั้น</p>
+        <p class="safe-step"><b>1</b> ตั้ง PIN ตัวเลข 6 หลัก</p>
+        <div class="pin" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+        <p class="safe-step"><b>2</b> พิมพ์ PIN อีกครั้ง</p>
+        <div class="pin" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="now"></i><i></i><i></i><i></i></div>
+        <p class="safe-step"><b>3</b> คำถามไว้ใช้ตอนลืม PIN</p>
+        <div class="form-group"><label class="form-label">คำถาม</label><input class="form-control" value="ร้านก๋วยเตี๋ยวร้านแรกที่ไปกับแม่"></div>
+        <div class="form-group"><label class="form-label">คำตอบ</label><input class="form-control" type="password" value="xxxxxxxx">
+            <p class="form-hint">พิมพ์เล็กหรือใหญ่ก็ถือว่าเหมือนกัน</p></div>
+        <div class="form-group"><label class="form-label">คำใบ้ (ไม่ใส่ก็ได้)</label><input class="form-control" value="แถวตลาดเก่า"></div>
+        <button class="btn btn-primary btn-block btn-lg" type="button">ตั้งตู้เซฟ</button>
+    </section>
+
+    <!-- 2 ล็อกอยู่ -->
+    <section class="safe-door" data-view="locked">
+        <h2>ตู้เซฟล็อกอยู่</h2>
+        <p class="lead">ใส่ PIN 6 หลัก ครบแล้วเปิดเอง</p>
+        <div class="pin bad" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+        <p class="pin-msg" role="alert">PIN ไม่ถูก เหลืออีก 3 ครั้งก่อนพัก 15 นาที</p>
+        <div class="alt"><button class="btn-link" type="button">ลืม PIN</button><span class="form-hint">ล็อกเองเมื่อไม่ได้ใช้ 15 นาที</span></div>
+    </section>
+
+    <!-- 3 พักหลังผิด 5 ครั้ง -->
+    <section class="safe-door" data-view="lockout">
+        <h2>พักก่อน 15 นาที</h2>
+        <p class="lead">ใส่ PIN ผิด 5 ครั้งติดกัน ลองใหม่ได้ตอน 14:42 น.</p>
+        <div class="pin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="alt"><button class="btn-link" type="button">ลืม PIN</button></div>
+    </section>
+
+    <!-- 4 ลืม PIN -->
+    <section class="safe-door" data-view="forgot">
+        <h2>ลืม PIN</h2>
+        <p class="lead">ตอบคำถามที่คุณตั้งไว้ ถูกแล้วตั้ง PIN ใหม่ได้ ของในเซฟอยู่ครบ</p>
+        <div class="q-card"><p class="q">ร้านก๋วยเตี๋ยวร้านแรกที่ไปกับแม่</p><p class="hint">คำใบ้: แถวตลาดเก่า</p></div>
+        <div class="form-group"><label class="form-label">คำตอบ</label><input class="form-control" type="text" value="เจ๊ไก่"></div>
+        <button class="btn btn-primary btn-block" type="button">ตรวจคำตอบ</button>
+        <div class="alt"><button class="btn-link" type="button">กลับไปใส่ PIN</button>
+            <button class="btn-link" type="button" style="color: var(--stamp-red)">ลืมคำตอบด้วย: ล้างตู้เซฟ</button></div>
+    </section>
+
+    <!-- 5 เปิดอยู่ -->
+    <section data-view="list empty">
+        <div class="safe-head">
+            <h1>เซฟ</h1>
+            <div style="display:flex; gap: var(--space-2); align-items:center; flex-wrap: wrap">
+                <span class="open-tag">เปิดอยู่ · ล็อกเองใน 14 นาที</span>
+                <button class="btn btn-ghost btn-sm" type="button">ล็อก</button>
+                <button class="btn btn-primary" type="button">+ เพิ่มรายการ</button>
+            </div>
+        </div>
+    </section>
+    <section data-view="list">
+        <div class="tools">
+            <input class="form-control search" type="search" placeholder="ค้นชื่อ เช่น ธนาคาร, github">
+            <div class="kind-filter" role="group" aria-label="ประเภท">
+                <button type="button" aria-pressed="true">ทั้งหมด 7</button><button type="button" aria-pressed="false">รหัสผ่าน 4</button>
+                <button type="button" aria-pressed="false">API key 2</button><button type="button" aria-pressed="false">อื่น ๆ 1</button>
+            </div>
+        </div>
+        <ul class="keys">
+            <li class="keytag"><span class="hole"></span>
+                <div><p class="name">กสิกร K PLUS</p><div class="meta"><span class="stamp pw">รหัสผ่าน</span><span class="user">0812345678</span></div></div>
+                <div class="acts"><button class="btn btn-ghost btn-sm" type="button">คัดลอกรหัส</button><button class="btn btn-ghost btn-sm" type="button" aria-label="ดูรายละเอียด">⋯</button></div>
+                <div class="secret"><code>••••••••••</code><button class="btn-link" type="button">แสดง</button></div>
+            </li>
+            <li class="keytag"><span class="hole"></span>
+                <div><p class="name">OpenAI โปรเจกต์ DayFlow</p><div class="meta"><span class="stamp api">API KEY</span><span class="user">platform.openai.com</span></div></div>
+                <div class="acts"><button class="btn btn-ghost btn-sm" type="button">คัดลอก key</button><button class="btn btn-ghost btn-sm" type="button" aria-label="ดูรายละเอียด">⋯</button></div>
+                <div class="secret"><code>sk-proj-4fQ…x9Lm</code><button class="btn-link" type="button">ซ่อน</button><span class="copied">คัดลอกแล้ว ล้างใน 30 วิ</span></div>
+            </li>
+            <li class="keytag"><span class="hole"></span>
+                <div><p class="name">Wi-Fi บ้านแม่ ชั้นสอง ห้องนั่งเล่นติดหน้าต่างบานใหญ่</p><div class="meta"><span class="stamp other">อื่น ๆ</span><span class="user">TRUE_5G_AB12</span></div></div>
+                <div class="acts"><button class="btn btn-ghost btn-sm" type="button">คัดลอก</button><button class="btn btn-ghost btn-sm" type="button" aria-label="ดูรายละเอียด">⋯</button></div>
+                <div class="secret"><code>••••••••••</code><button class="btn-link" type="button">แสดง</button></div>
+            </li>
+            <li class="keytag"><span class="hole"></span>
+                <div><p class="name">GitHub</p><div class="meta"><span class="stamp pw">รหัสผ่าน</span><span class="user">faizb</span></div></div>
+                <div class="acts"><button class="btn btn-ghost btn-sm" type="button">คัดลอกรหัส</button><button class="btn btn-ghost btn-sm" type="button" aria-label="ดูรายละเอียด">⋯</button></div>
+                <div class="secret"><code>••••••••••</code><button class="btn-link" type="button">แสดง</button></div>
+            </li>
+        </ul>
+    </section>
+
+    <!-- 6 ยังไม่มีรายการ -->
+    <section class="empty" data-view="empty">
+        <p>ตู้เซฟยังว่าง เก็บรหัสผ่านหรือ API key ชิ้นแรกได้เลย</p>
+        <button class="btn btn-primary" type="button">+ เพิ่มรายการแรก</button>
+    </section>
+
+    <!-- 7 เพิ่ม/แก้รายการ -->
+    <section class="sheet" data-view="edit">
+        <h2>เพิ่มรายการ</h2>
+        <div class="form-group"><label class="form-label">ชื่อ</label><input class="form-control" value="OpenAI โปรเจกต์ DayFlow"></div>
+        <div class="form-group"><span class="form-label">ประเภท</span>
+            <div class="kind-pick">
+                <label><input type="radio" name="k"><span>รหัสผ่าน</span></label>
+                <label><input type="radio" name="k" checked><span>API key</span></label>
+                <label><input type="radio" name="k"><span>อื่น ๆ</span></label>
+            </div></div>
+        <div class="form-group"><label class="form-label">ชื่อผู้ใช้ / อีเมล (ไม่ใส่ก็ได้)</label><input class="form-control" value=""></div>
+        <div class="form-group"><label class="form-label">ค่าลับ</label>
+            <div class="pw-row"><input class="form-control" type="password" value="sk-proj-4fQ7xx9Lm"><button class="btn btn-ghost" type="button">แสดง</button></div></div>
+        <div class="form-group"><label class="form-label">ลิงก์ (ไม่ใส่ก็ได้)</label><input class="form-control" value="https://platform.openai.com"></div>
+        <div class="form-group"><label class="form-label">โน้ต (ไม่ใส่ก็ได้)</label><textarea class="form-control" rows="2">ใช้กับผู้ช่วย AI ในเครื่อง หมดอายุ มี.ค. 2027</textarea></div>
+        <div class="foot"><button class="btn btn-ghost" type="button" style="color: var(--stamp-red)">ลบรายการ</button>
+            <span style="display:flex; gap: var(--space-2)"><button class="btn btn-ghost" type="button">ยกเลิก</button><button class="btn btn-primary" type="button">บันทึกรายการ</button></span></div>
+    </section>
+</div>
+
+<script>
+const sel = document.getElementById('mkScreen');
+sel.addEventListener('change', () => { document.body.dataset.screen = sel.value; });
+document.getElementById('mkTheme').addEventListener('change', e => { document.documentElement.dataset.theme = e.target.value; });
+</script>
+</body>
+</html>

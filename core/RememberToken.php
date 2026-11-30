@@ -3,10 +3,15 @@
 class RememberToken
 {
     public const COOKIE = 'dayflow_remember';
-    private const DAYS = 30;
+    private const DAYS = 90;
 
-    public static function issue(int $userId): void
+    /** ออกโทเคนใหม่ให้อุปกรณ์นี้ (อายุเต็ม 90 วันทุกครั้ง) แล้วคืน selector ของแถวที่สร้าง */
+    public static function issue(int $userId): string
     {
+        // แถวที่หมุนแล้วและพ้นช่วงผ่อนผันค้างอยู่ในตาราง: ลบทิ้งตอนออกโทเคนใหม่
+        // ด้วยคำสั่งเดียวต่อผู้ใช้ เพื่อไม่ให้ตารางโตขึ้นทุกครั้งที่จำอุปกรณ์
+        DB::run('DELETE FROM remember_tokens WHERE user_id = ? AND expires_at < NOW()', [$userId]);
+
         $selector = bin2hex(random_bytes(12));
         $validator = bin2hex(random_bytes(32));
         $expires = time() + (self::DAYS * 86400);
@@ -17,8 +22,13 @@ class RememberToken
             [$userId, $selector, hash('sha256', $validator), self::userAgent(), self::ip(), $expires]
         );
         self::setCookie($selector . '.' . $validator, $expires);
+        return $selector;
     }
 
+    /**
+     * แลกคุกกี้จำอุปกรณ์เป็นผู้ใช้: แถวที่ยังไม่หมุนจะถูกจองแบบ atomic แล้วออกโทเคนใหม่
+     * ส่วนแถวที่เพิ่งหมุนภายใน 60 วินาทีจะเข้าได้เลยโดยไม่ออกโทเคนซ้ำ (กันคำขอพร้อมกัน)
+     */
     public static function consume(string $value): ?array
     {
         [$selector, $validator] = array_pad(explode('.', $value, 2), 2, '');
@@ -35,13 +45,26 @@ class RememberToken
             return null;
         }
 
-        DB::run('DELETE FROM remember_tokens WHERE id = ?', [$row['id']]);
-        self::issue((int)$row['user_id']);
-        DB::run('UPDATE remember_tokens SET last_used_at = NOW() WHERE user_id = ? ORDER BY id DESC LIMIT 1', [(int)$row['user_id']]);
-        return [
+        $user = [
             'id' => (int)$row['uid'], 'username' => $row['username'], 'email' => $row['email'],
             'display_name' => $row['display_name'], 'password_hash' => $row['password_hash'], 'avatar_path' => $row['avatar_path'],
         ];
+
+        // แถวที่หมุนไปแล้วและยังไม่พ้น 60 วินาที (expires_at ถูกตัดไว้ตอนจอง) เข้าได้โดยไม่แตะคุกกี้
+        if ($row['rotated_at'] !== null) return $user;
+
+        // จองแถวนี้แบบ atomic: คำขอแรกที่เปลี่ยนได้ 1 แถวเป็นผู้ออกโทเคนใหม่ คนที่มาทีหลังได้ 0 แถว
+        $claimed = DB::run(
+            'UPDATE remember_tokens
+             SET rotated_at = NOW(), expires_at = LEAST(expires_at, NOW() + INTERVAL 60 SECOND)
+             WHERE id = ? AND rotated_at IS NULL',
+            [$row['id']]
+        );
+        if ($claimed->rowCount() !== 1) return $user;
+
+        $newSelector = self::issue((int)$row['user_id']);
+        DB::run('UPDATE remember_tokens SET last_used_at = NOW() WHERE selector = ?', [$newSelector]);
+        return $user;
     }
 
     public static function revokeCurrent(): void
@@ -52,12 +75,13 @@ class RememberToken
         setcookie(self::COOKIE, '', self::cookieOptions(time() - 3600));
     }
 
+    /** รายการอุปกรณ์ที่ยังใช้ได้ — แถวที่ถูกหมุนแล้วไม่นับเป็นอุปกรณ์แยก */
     public static function listForUser(int $userId): array
     {
         $current = self::currentSelector();
         $rows = DB::run(
             'SELECT id, selector, user_agent, ip_address, created_at, last_used_at, expires_at
-             FROM remember_tokens WHERE user_id = ? AND expires_at > NOW()
+             FROM remember_tokens WHERE user_id = ? AND rotated_at IS NULL AND expires_at > NOW()
              ORDER BY COALESCE(last_used_at, created_at) DESC, id DESC',
             [$userId]
         )->fetchAll();

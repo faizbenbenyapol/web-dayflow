@@ -9,17 +9,33 @@ class Auth
     private static bool $isShareMode = false;
     private static int $sharedUserId = 0;
     private static array $sharedMenus = [];
+    private static string $shareToken = '';
 
-    public static function setShareMode(int $userId, array $menus): void
+    /**
+     * เปิดโหมดแชร์ให้คำขอนี้ พร้อมจำโทเคนไว้ให้วิวและ JS ส่งต่อในทุกคำขอ
+     * (ผู้ใช้ที่ล็อกอินอยู่ต้องพาโทเคนมาเองทุกครั้ง ไม่เก็บใน session)
+     */
+    public static function setShareMode(int $userId, array $menus, string $token = ''): void
     {
         self::$isShareMode = true;
         self::$sharedUserId = $userId;
         self::$sharedMenus = $menus;
+        self::$shareToken = $token;
     }
 
     public static function isReadOnly(): bool
     {
         return self::$isShareMode;
+    }
+
+    /**
+     * โทเคนของลิงก์แชร์ที่คำขอนี้กำลังดูอยู่ (ว่างเมื่อไม่ได้อยู่ในโหมดแชร์)
+     * header.php ใช้ค่านี้แทนการอ่าน $_SESSION เพราะเจ้าของที่ล็อกอินอยู่
+     * จะไม่เก็บโทเคนในเซสชันอีกต่อไป
+     */
+    public static function shareToken(): string
+    {
+        return self::$shareToken;
     }
 
     public static function getSharedMenus(): array
@@ -71,9 +87,14 @@ class Auth
         return self::$cachedUser;
     }
 
+    /**
+     * เปิดเซสชันของผู้ใช้คนใหม่ และทิ้งคีย์ตู้เซฟ/สถานะกู้คืนของบัญชีก่อนหน้า
+     * เพราะเบราว์เซอร์เดิมอาจล็อกอินสลับบัญชีโดยไม่ผ่าน logout
+     */
     public static function login(array $user): void
     {
         session_regenerate_id(true);
+        unset($_SESSION['safe'], $_SESSION['safe_recover']);
         $_SESSION['user_id']      = $user['id'];
         $_SESSION['display_name'] = $user['display_name'] ?: $user['username'];
         self::$cachedUser = null;

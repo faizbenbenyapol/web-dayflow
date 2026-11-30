@@ -1,0 +1,99 @@
+/* =====================================================
+   modules/safe.css — ตู้เซฟ: ประตูใส่ PIN ป้ายกุญแจ และฟอร์มรายการ
+   ใช้เฉพาะหน้านี้ สีทั้งหมดมาจาก tokens.css เท่านั้น
+   ===================================================== */
+
+.safe-page { max-width: 880px; margin: 0 auto; }
+.safe-page [hidden] { display: none !important; }
+
+/* ---------- ประตูตู้เซฟ: กล่องเดียวกลางหน้า ใช้ทั้งตั้งค่า ใส่ PIN และลืม PIN ---------- */
+.safe-door { max-width: 420px; margin: var(--space-8) auto 0; padding: var(--space-6); border: 2px solid var(--edge);
+    border-radius: 10px; background: var(--paper); box-shadow: 0 4px 0 var(--edge); }
+.safe-door h2 { margin: 0 0 var(--space-1); font-family: var(--font-hand); font-size: 1.375rem; }
+.safe-door .lead { margin: 0 0 var(--space-5); color: var(--pencil); font-size: .9375rem; }
+.safe-step { display: flex; gap: var(--space-2); align-items: baseline; margin: var(--space-5) 0 var(--space-2); font-weight: 600; }
+.safe-step b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--peach-2);
+    color: var(--ink-fixed); font: 600 .75rem/1 var(--font-num); flex: none; }
+
+/* จุด PIN 6 จุด: หน้าปัดตู้เซฟ ช่อง input จริงซ้อนอยู่ข้างบน (โปร่งใส) จึงพิมพ์/วาง/ใช้แป้นตัวเลขของมือถือได้ */
+.pin { position: relative; display: flex; gap: 10px; justify-content: center; margin: var(--space-3) 0; }
+.pin i { width: 40px; height: 48px; border: 2px solid var(--rule-strong); border-radius: 8px; background: var(--paper-sunk);
+    display: grid; place-items: center; }
+.pin i.on::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
+.pin i.now { border-color: var(--edge); box-shadow: 0 0 0 3px var(--peach-2); }
+.pin.bad i { border-color: var(--stamp-red); }
+.pin input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; padding: 0;
+    border: 0; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; cursor: text; }
+.pin-msg { min-height: 1.4em; margin: 0; text-align: center; font-size: .875rem; color: var(--stamp-red); }
+.safe-door .alt { display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-5); font-size: .875rem; }
+
+/* คำถามลืม PIN: แสดงเป็นบัตรที่เขียนไว้เอง */
+.q-card { margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); border-left: 4px solid var(--peach-2);
+    background: var(--peach); border-radius: 0 6px 6px 0; color: var(--ink); }
+.q-card .q { margin: 0; font-weight: 600; }
+.q-card .hint { margin: var(--space-1) 0 0; font-size: .875rem; color: var(--pencil); }
+
+/* ---------- เปิดอยู่: แถบบอกเวลาก่อนล็อกเอง ---------- */
+.safe-head { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+.safe-head h1 { margin: 0; font-family: var(--font-hand); }
+.safe-head-actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.open-tag { display: inline-flex; gap: 6px; align-items: center; padding: 2px 10px; border-radius: 999px; background: var(--peach);
+    font-size: .8125rem; color: var(--ink); }
+.open-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ledger-green); }
+.tools { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.tools .search { flex: 1 1 220px; }
+.kind-filter { display: flex; gap: 4px; flex-wrap: wrap; }
+.kind-filter button { padding: 4px 10px; border: 1.5px solid var(--rule-strong); border-radius: 999px; background: var(--paper);
+    font: inherit; font-size: .8125rem; color: var(--ink); cursor: pointer; }
+.kind-filter button[aria-pressed="true"] { border-color: var(--edge); background: var(--peach); font-weight: 600; }
+
+/* ---------- ป้ายกุญแจ: รายการละแถว มีรูร้อยห่วงทางซ้าย ประเภทเป็นตราประทับ ---------- */
+.keys { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.keytag { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3);
+    align-items: center; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+    border: 1.5px solid var(--rule-strong); border-radius: 6px 18px 18px 6px; background: var(--paper); }
+.keytag .hole { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--rule-strong); background: var(--paper-sunk); justify-self: center; }
+.keytag .name { margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keytag .meta { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; font-size: .8125rem; color: var(--pencil); min-width: 0; }
+.keytag .user { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; }
+.stamp { padding: 0 6px; border: 1.5px solid currentColor; border-radius: 3px; font-size: .6875rem; font-weight: 700; letter-spacing: .02em;
+    transform: rotate(-2deg); display: inline-block; }
+/* แยกประเภทด้วยแบบเส้น (ทึบ / เส้นคู่ / ประ) ไม่ใช่สี จึงอ่านได้ทั้งสองธีมและคนที่แยกสีไม่ได้ */
+.stamp.pw { color: var(--ink); } .stamp.api { color: var(--ink); border-style: double; border-width: 3px; }
+.stamp.other { color: var(--pencil); border-style: dashed; }
+.secret { grid-column: 2; display: flex; gap: var(--space-2); align-items: center; min-width: 0; }
+.secret code { flex: 0 1 auto; min-width: 0; padding: 2px 8px; border-radius: 4px; background: var(--paper-sunk);
+    font: .875rem var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keytag .acts { grid-row: 1 / span 2; grid-column: 3; display: flex; gap: 4px; }
+.keytag .acts .btn { min-height: 44px; }
+.copied { color: var(--ledger-green); font-size: .8125rem; }
+
+.empty { margin-top: var(--space-6); padding: var(--space-8) var(--space-4); text-align: center; border: 1.5px dashed var(--rule-strong); border-radius: 10px; }
+.empty p { margin: 0 0 var(--space-4); color: var(--pencil); }
+
+/* ---------- ฟอร์มรายการ (กล่อง) ---------- */
+.sheet { max-width: 520px; margin: var(--space-6) auto; padding: var(--space-5); border: 1.5px solid var(--edge); border-radius: 10px;
+    background: var(--paper); box-shadow: var(--lift-2); }
+.sheet h2 { margin: 0 0 var(--space-4); font-family: var(--font-hand); font-size: 1.25rem; }
+.safe-sheet { padding: 0; }
+.safe-sheet form { display: flex; flex-direction: column; min-height: 0; }
+.safe-sheet .modal-body { overflow-y: auto; }
+.safe-sheet .modal-footer { justify-content: space-between; }
+.safe-foot-actions { display: flex; gap: var(--space-2); }
+.safe-danger { color: var(--stamp-red); }
+.kind-pick { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.kind-pick label { display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border: 1.5px solid var(--rule-strong);
+    border-radius: 6px; cursor: pointer; }
+.kind-pick input:checked + span { font-weight: 700; }
+.pw-row { display: flex; gap: var(--space-2); }
+.pw-row .form-control { font-family: var(--font-mono); }
+.sheet .foot { display: flex; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-5); }
+
+@media (max-width: 600px) {
+    .keytag { grid-template-columns: 20px minmax(0, 1fr); }
+    .keytag .acts { grid-row: auto; grid-column: 1 / -1; justify-content: flex-end; }
+    .pin i { width: 38px; height: 46px; }
+    .safe-page .btn,
+    .safe-page .btn-link,
+    .safe-page .kind-filter button { min-height: 44px; }
+}

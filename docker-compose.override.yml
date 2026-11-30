@@ -9,28 +9,13 @@
 services:
   app:
     environment:
-      # Google Drive (เฟส 4) ชี้ไป Google ปลอม ไม่ใช่ความลับจริง
-      # หน้าขออนุญาตเปิดในเบราว์เซอร์ จึงใช้ localhost ส่วน token และ API แอปเรียกจากในคอนเทนเนอร์
-      # ทดสอบกับ Google จริง: export GOOGLE_DRIVE_CLIENT_ID/SECRET ของจริง แล้วตั้ง 4 URL เป็นค่าว่าง
-      #   (docs/guides/google-drive-setup.md หัวข้อทดสอบบนเครื่อง)
-      GOOGLE_DRIVE_CLIENT_ID: ${GOOGLE_DRIVE_CLIENT_ID:-fake-client-id}
-      GOOGLE_DRIVE_CLIENT_SECRET: ${GOOGLE_DRIVE_CLIENT_SECRET:-fake-client-secret}
-      GOOGLE_AUTH_URL: ${GOOGLE_AUTH_URL-http://localhost:8090/auth}
-      GOOGLE_TOKEN_URL: ${GOOGLE_TOKEN_URL-http://fake-google:8090/token}
-      GOOGLE_REVOKE_URL: ${GOOGLE_REVOKE_URL-http://fake-google:8090/revoke}
-      GOOGLE_API_URL: ${GOOGLE_API_URL-http://fake-google:8090}
+      # Google ปลอมสำหรับตรวจ id_token ของปุ่ม Google Sign-In (service fake-google ด้านล่าง)
+      GOOGLE_TOKENINFO_URL: ${GOOGLE_TOKENINFO_URL-http://fake-google:8090/tokeninfo}
       # AI ปลอม (ด้านล่าง) อยู่ในเครือข่ายภายในของ Docker ผู้ใช้ที่กำหนด URL เองจึงต้องชี้ที่อยู่ภายในได้
       # production ไม่โหลดไฟล์นี้ ค่าเริ่มต้นยังบล็อกที่อยู่ภายใน (กัน SSRF)
       AI_ALLOW_PRIVATE_URLS: "true"
 
-  cron:
-    environment:
-      GOOGLE_DRIVE_CLIENT_ID: ${GOOGLE_DRIVE_CLIENT_ID:-fake-client-id}
-      GOOGLE_DRIVE_CLIENT_SECRET: ${GOOGLE_DRIVE_CLIENT_SECRET:-fake-client-secret}
-      GOOGLE_TOKEN_URL: ${GOOGLE_TOKEN_URL-http://fake-google:8090/token}
-      GOOGLE_API_URL: ${GOOGLE_API_URL-http://fake-google:8090}
-
-  # Google ปลอมสำหรับทดสอบ Drive (tests/fake-google/router.php)
+  # Google ปลอมสำหรับทดสอบ Google Sign-In (tests/fake-google/router.php)
   fake-google:
     build: .
     container_name: dayflow-fake-google

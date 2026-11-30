@@ -56,8 +56,9 @@ function noteRow(n) {
     // share a colour along the top.
     const tone = pastelFor(tags[0] || 'โน้ต');
 
+    // ลิงก์ที่สร้างใน JS ไม่ได้ผ่าน apiFetch จึงต้องพา ?share= มาด้วยในโหมดแชร์
     return '<li class="note-card" style="--nc: var(--' + tone + '-2)">'
-        + '<a class="note-card-title" href="' + BASE_URL + '/notes/' + n.id + '">' + title + '</a>'
+        + '<a class="note-card-title" href="' + withShare(BASE_URL + '/notes/' + n.id) + '">' + title + '</a>'
         + (locked
             ? '<span class="note-card-text note-locked"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>' + (IS_READ_ONLY ? 'เข้ารหัสไว้' : 'เข้ารหัสไว้ ใส่รหัสเพื่อเปิด') + '</span>'
             // ค้นเจอจากเนื้อหา → แสดง snippet รอบคำค้น ไม่งั้นแสดงข้อความบล็อกแรก
@@ -159,7 +160,8 @@ async function submitCreateNote() {
             body: JSON.stringify({ title: title || 'ไม่มีชื่อ', is_encrypted: encrypted, password })
         });
         closeModal('createNoteModal');
-        window.location.href = BASE_URL + '/notes/' + data.note.id;
+        // เปิดหน้าโน้ตใหม่แบบไม่ผ่าน apiFetch จึงพาโทเคนแชร์ไปด้วยถ้ามี
+        window.location.href = withShare(BASE_URL + '/notes/' + data.note.id);
     } catch (err) {
         createNoteError(err.message || 'สร้างโน้ตไม่สำเร็จ ลองอีกครั้ง');
     }
@@ -820,7 +822,8 @@ async function loadLinksPanel() {
         const out = data.outgoing || [];
         const inc = data.incoming || [];
         const tasks = data.tasks || [];
-        const chip = (href, label) => '<a class="nlink-chip" href="' + href + '">' + escHtml(label) + '</a>';
+        // ลิงก์การโยงสร้างด้วย JS จึงต้องพา ?share= มาด้วยในโหมดแชร์
+        const chip = (href, label) => '<a class="nlink-chip" href="' + withShare(href) + '">' + escHtml(label) + '</a>';
         panel.innerHTML = '<h3>การโยง</h3>'
             + '<div class="nlink-group"><span class="nlink-label">โยงออก ([[ชื่อโน้ต]])</span>'
             + (out.length ? out.map(n => chip(BASE_URL + '/notes/' + n.id, n.title)).join('') : '<span class="nlink-empty">ยังไม่มี — พิมพ์ [[ ในบล็อกข้อความเพื่อโยงไปโน้ตอื่น</span>')

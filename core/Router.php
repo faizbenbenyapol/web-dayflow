@@ -166,14 +166,6 @@ class Router
         $this->add('GET',    '/api/files/{id}/download',    'FileController', 'apiDownload',    true);
         $this->add('GET',    '/api/files/folders',          'FileController', 'apiFoldersList', true);
 
-        // --- Google Drive (เฟส 4) ---
-        $this->add('GET',    '/settings/drive/connect',     'DriveController', 'connect',       true);
-        $this->add('GET',    '/settings/drive/callback',    'DriveController', 'callback',      true);
-        $this->add('GET',    '/api/drive',                  'DriveController', 'apiStatus',     true);
-        $this->add('POST',   '/api/drive/migrate',          'DriveController', 'apiMigrate',    true);
-        $this->add('POST',   '/api/drive/resume',           'DriveController', 'apiResume',     true);
-        $this->add('POST',   '/api/drive/disconnect',       'DriveController', 'apiDisconnect', true);
-
         // --- Share Links (public, no auth) ---
         $this->add('GET', '/share/{token}',                     'ShareController', 'viewShare',      false);
         $this->add('GET', '/share/{token}/download/{fileId}',   'ShareController', 'publicDownload', false);
@@ -201,6 +193,9 @@ class Router
         $this->add('POST', '/api/file-tools/zip/create',     'FileToolsController', 'apiZipCreate', true);
         $this->add('POST', '/api/file-tools/zip/inspect',    'FileToolsController', 'apiZipInspect',true);
         $this->add('POST', '/api/file-tools/zip/extract',    'FileToolsController', 'apiZipExtract',true);
+
+        // --- Page: Safe (per-account vault) ---
+        $this->add('GET',    '/safe',                        'SafeController', 'index',          true);
 
         // --- Page & API: File Transfer ---
         $this->add('GET',    '/transfer',                    'FileTransferController', 'index',      true);
@@ -238,6 +233,20 @@ class Router
         $this->add('GET',  '/api/settings/export',   'AccountDataController', 'apiExport',   true);
         $this->add('POST', '/api/settings/import',   'AccountDataController', 'apiImport',   true);
         $this->add('POST', '/api/settings/delete',   'AccountDataController', 'apiDeleteAccount', true);
+
+        // --- API: Safe (per-account vault) ---
+        $this->add('GET',    '/api/safe/status',                    'SafeController', 'apiStatus',       true);
+        $this->add('POST',   '/api/safe/setup',                     'SafeController', 'apiSetup',        true);
+        $this->add('POST',   '/api/safe/unlock',                    'SafeController', 'apiUnlock',       true);
+        $this->add('POST',   '/api/safe/lock',                      'SafeController', 'apiLock',         true);
+        $this->add('POST',   '/api/safe/recover/check',             'SafeController', 'apiRecoverCheck', true);
+        $this->add('POST',   '/api/safe/recover/pin',               'SafeController', 'apiRecoverPin',   true);
+        $this->add('POST',   '/api/safe/reset',                     'SafeController', 'apiReset',        true);
+        $this->add('GET',    '/api/safe/items',                     'SafeController', 'apiItems',        true);
+        $this->add('GET',    '/api/safe/items/{id}/secret',         'SafeController', 'apiItemSecret',   true);
+        $this->add('POST',   '/api/safe/items',                     'SafeController', 'apiItemCreate',   true);
+        $this->add('PUT',    '/api/safe/items/{id}',                'SafeController', 'apiItemUpdate',   true);
+        $this->add('DELETE', '/api/safe/items/{id}',                'SafeController', 'apiItemDelete',   true);
 
         // --- API: AI ---
         $this->add('GET',    '/api/ai/keys',                  'AiController', 'apiKeysList',       true);
@@ -433,27 +442,67 @@ class Router
 
         // A shared menu URL can carry its token so mobile shortcuts and
         // browser back/forward navigation can restore read-only mode safely.
-        $shareQueryToken = (string)Request::query('share', '');
-        if ($shareQueryToken !== '' && preg_match('/^[a-f0-9]{64}$/i', $shareQueryToken)) {
-            require_once dirname(__DIR__) . '/models/AppShare.php';
-            $queryShare = AppShare::getByToken($shareQueryToken);
-            if ($queryShare && AppShare::isValid($queryShare)) {
-                $_SESSION['app_share_token'] = $shareQueryToken;
+        // โทเคนอาจมาใน header X-Share-Token แทน query ได้ด้วย (apiFetch เติมให้
+        // ผู้ใช้ที่ล็อกอินอยู่ ซึ่งเซสชันจะไม่จำโทเคนของลิงก์ไว้)
+        require_once dirname(__DIR__) . '/models/AppShare.php';
+        $rawShareToken = (string)Request::query('share', '');
+        if ($rawShareToken === '') {
+            $rawShareToken = trim((string)($_SERVER['HTTP_X_SHARE_TOKEN'] ?? ''));
+        }
+        $hasRequestShareToken = $rawShareToken !== '';
+        $requestShareToken = $hasRequestShareToken && preg_match('/^[a-f0-9]{64}$/i', $rawShareToken)
+            ? $rawShareToken
+            : '';
+
+        $signedIn = !empty($_SESSION['user_id']);
+
+        // เบราว์เซอร์ที่ล็อกอินอยู่ต้องไม่รับโหมดแชร์จาก session: เปิดลิงก์ของ
+        // คนอื่นแล้วกลับมาหน้าปกติ ต้องได้บัญชีของเจ้าของเครื่องคืนมา
+        if ($signedIn) {
+            unset($_SESSION['app_share_token']);
+        }
+
+        $activeShareToken = '';
+        $activeShare = null;
+        if ($hasRequestShareToken) {
+            $candidate = $requestShareToken !== '' ? AppShare::getByToken($requestShareToken) : null;
+            if ($candidate && AppShare::isValid($candidate)) {
+                $activeShareToken = $requestShareToken;
+                $activeShare = $candidate;
+            } else {
+                // EDGE-7: โทเคนที่คำขอนี้พามาเองแต่เปิดไม่ได้ (ผิดรูปแบบ ไม่รู้จัก
+                // หรือหมดอายุ) ต้องหยุดตรงนี้ ห้ามถอยไปตอบในนามผู้ใช้ที่ล็อกอินอยู่
+                // หรือบัญชีที่ session จำไว้ ไม่งั้น `?share=` ที่ตายแล้วจะกลายเป็น
+                // การอ่าน/เขียนบัญชีของคนที่เปิดหน้าแชร์ค้างไว้
+                // ลบ token ใน session ของแขกเฉพาะเมื่อเป็นตัวที่หมดอายุ: ค่าขยะใน URL ต้องไม่ทำให้ลิงก์ที่ยังใช้ได้หลุด
+                if (!$signedIn && ($_SESSION['app_share_token'] ?? '') === $rawShareToken) unset($_SESSION['app_share_token']);
+                if (Request::isApi()) {
+                    Response::json(['error' => 'ลิงก์แชร์นี้หมดอายุหรือถูกลบแล้ว', 'share_expired' => true], 410);
+                }
+                http_response_code(410);
+                $pageTitle = 'ลิงก์หมดอายุ';
+                require ROOT . '/views/share/expired.php';
+                exit;
+            }
+        } elseif (!$signedIn && !empty($_SESSION['app_share_token'])) {
+            // ผู้เยี่ยมชมยังได้พฤติกรรมเดิม: โทเคนใน session เปิดลิงก์ต่อใน
+            // คำขอถัดไปได้โดยไม่ต้องพา ?share= มาด้วย
+            $sessionToken = (string)$_SESSION['app_share_token'];
+            $candidate = AppShare::getByToken($sessionToken);
+            if ($candidate && AppShare::isValid($candidate)) {
+                $activeShareToken = $sessionToken;
+                $activeShare = $candidate;
             }
         }
 
-        // Check for App Share Token in session
-        if (!empty($_SESSION['app_share_token'])) {
-            require_once dirname(__DIR__) . '/models/AppShare.php';
-            $share = AppShare::getByToken($_SESSION['app_share_token']);
-            if ($share && AppShare::isValid($share)) {
-                // Rows written before menus were validated on save may still
-                // name anything, so the stored list is filtered again here.
-                $menus = AppShare::sanitizeMenus(json_decode($share['menus'], true) ?: []);
-                Auth::setShareMode((int)$share['user_id'], $menus);
-            } else {
-                unset($_SESSION['app_share_token']);
-            }
+        if ($activeShare !== null) {
+            // Rows written before menus were validated on save may still
+            // name anything, so the stored list is filtered again here.
+            $menus = AppShare::sanitizeMenus(json_decode($activeShare['menus'], true) ?: []);
+            Auth::setShareMode((int)$activeShare['user_id'], $menus, $activeShareToken);
+            if (!$signedIn) $_SESSION['app_share_token'] = $activeShareToken;
+        } elseif (!empty($_SESSION['app_share_token'])) {
+            unset($_SESSION['app_share_token']);
         }
 
         // Apply Read-Only restrictions. Authentication must remain available
@@ -554,7 +603,6 @@ class Router
     private const DEMO_RESTRICTED = [
         '#^/api/settings(/|$)#',
         '#^/api/files(/|$)#',
-        '#^/(api|settings)/drive(/|$)#',
         '#^/api/(shares|app-shares)(/|$)#',
         '#^/api/transfer/(start|\d+/(chunk|finish))$#',
         '#^/api/stocks/(screenshots|keys)(/|$)#',

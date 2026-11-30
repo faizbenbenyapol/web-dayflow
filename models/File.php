@@ -17,7 +17,7 @@ class FileModel
     {
         if ($parentId === null) {
             $stmt = DB::run(
-                'SELECT id, name, type, mime_type, file_size, file_path, drive_id, parent_id, created_at,
+                'SELECT id, name, type, mime_type, file_size, file_path, parent_id, created_at,
                         (SELECT COUNT(*) FROM project_task_files a WHERE a.file_id = files.id) AS attached_tasks
                  FROM files WHERE user_id = ? AND parent_id IS NULL
                  ORDER BY type DESC, name ASC',
@@ -25,7 +25,7 @@ class FileModel
             );
         } else {
             $stmt = DB::run(
-                'SELECT id, name, type, mime_type, file_size, file_path, drive_id, parent_id, created_at,
+                'SELECT id, name, type, mime_type, file_size, file_path, parent_id, created_at,
                         (SELECT COUNT(*) FROM project_task_files a WHERE a.file_id = files.id) AS attached_tasks
                  FROM files WHERE user_id = ? AND parent_id = ?
                  ORDER BY type DESC, name ASC',
@@ -126,7 +126,7 @@ class FileModel
     public static function listFolderPublic(int $folderId): array
     {
         return DB::run(
-            'SELECT id, name, type, mime_type, file_size, file_path, drive_id, parent_id, created_at
+            'SELECT id, name, type, mime_type, file_size, file_path, parent_id, created_at
              FROM files WHERE parent_id = ?
              ORDER BY type DESC, name ASC',
             [$folderId]
@@ -137,25 +137,44 @@ class FileModel
     // Writes
     // ------------------------------------------------------------------ //
 
-    /** เพิ่มโฟลเดอร์ในสารบัญ @param string|null $driveId id ใน Google Drive ถ้าสร้างใน Drive แล้ว */
-    public static function createFolder(int $userId, string $name, ?int $parentId, ?string $driveId = null): int
+    /** เพิ่มโฟลเดอร์ในสารบัญ @return int id ของแถวใหม่ */
+    public static function createFolder(int $userId, string $name, ?int $parentId): int
     {
         DB::run(
-            'INSERT INTO files (user_id, parent_id, name, type, drive_id) VALUES (?, ?, ?, "folder", ?)',
-            [$userId, $parentId, $name, $driveId]
+            'INSERT INTO files (user_id, parent_id, name, type) VALUES (?, ?, ?, "folder")',
+            [$userId, $parentId, $name]
         );
         return (int)DB::conn()->lastInsertId();
     }
 
     /**
-     * เพิ่มไฟล์ในสารบัญ ไฟล์อยู่ที่ใดที่หนึ่ง: $filePath (บนเซิร์ฟเวอร์) หรือ $driveId (ใน Google Drive)
+     * พื้นที่ที่นับโควตา (ไบต์): ไฟล์ origin 'menu' ทั้งหมด และไฟล์ 'project' ที่ไม่มีงาน
+     * ใบเสร็จ หรือโลโก้ไหนอ้างถึงแล้ว (CR-1) คำนวณตอนนับ ไม่ได้เก็บไว้ในแถว เพราะการลบงาน
+     * หรือโปรเจกต์ลบแถวไฟล์แนบด้วย FK cascade ซึ่งไม่ผ่านโค้ด PHP
      */
-    public static function createFile(int $userId, string $name, string $mimeType, ?string $filePath, int $fileSize, ?int $parentId, ?string $driveId = null): int
+    public static function menuUsage(int $userId): int
+    {
+        return (int)DB::run(
+            "SELECT COALESCE(SUM(f.file_size), 0) FROM files f
+             WHERE f.user_id = ? AND f.type = 'file'
+               AND (f.origin = 'menu'
+                    OR NOT (EXISTS (SELECT 1 FROM project_task_files a WHERE a.file_id = f.id)
+                         OR EXISTS (SELECT 1 FROM project_expense_receipts r WHERE r.file_id = f.id)
+                         OR EXISTS (SELECT 1 FROM projects p WHERE p.issuer_logo_file_id = f.id)))",
+            [$userId]
+        )->fetchColumn();
+    }
+
+    /**
+     * เพิ่มไฟล์ในสารบัญ ตัวไบต์อยู่บนเซิร์ฟเวอร์ที่ $filePath
+     * $origin = 'menu' สำหรับไฟล์ที่อัปจากเมนูไฟล์, 'project' สำหรับไฟล์แนบของโปรเจกต์
+     */
+    public static function createFile(int $userId, string $name, string $mimeType, ?string $filePath, int $fileSize, ?int $parentId, string $origin = 'menu'): int
     {
         DB::run(
-            'INSERT INTO files (user_id, parent_id, name, type, mime_type, file_path, drive_id, file_size)
+            'INSERT INTO files (user_id, parent_id, name, type, mime_type, file_path, file_size, origin)
              VALUES (?, ?, ?, "file", ?, ?, ?, ?)',
-            [$userId, $parentId, $name, $mimeType, $filePath, $driveId, $fileSize]
+            [$userId, $parentId, $name, $mimeType, $filePath, $fileSize, $origin]
         );
         return (int)DB::conn()->lastInsertId();
     }
@@ -174,13 +193,19 @@ class FileModel
         return $newParentId !== null && ($id === $newParentId || in_array($id, self::getAncestorIds($newParentId, $userId), true));
     }
 
-    /** ย้ายไฟล์หรือโฟลเดอร์ไปโฟลเดอร์อื่น (null = ราก) @return bool false เมื่อเกิดวงวน */
+    /**
+     * ย้ายไฟล์หรือโฟลเดอร์ไปโฟลเดอร์อื่น (null = ราก) @return bool false เมื่อเกิดวงวน
+     * ไฟล์ที่ย้ายไปโฟลเดอร์อื่นจริงกลายเป็นไฟล์ของเมนูไฟล์ (origin 'menu') จึงนับโควตา (CR-1)
+     * ตั้ง origin ก่อน parent_id เพราะ MariaDB อ่านค่าใหม่ของคอลัมน์ที่ SET ไปแล้วในคำสั่งเดียวกัน
+     */
     public static function move(int $id, int $userId, ?int $newParentId): bool
     {
         if (self::wouldCreateCycle($id, $userId, $newParentId)) return false;
         return DB::run(
-            'UPDATE files SET parent_id = ? WHERE id = ? AND user_id = ?',
-            [$newParentId, $id, $userId]
+            "UPDATE files
+             SET origin = IF(type = 'file' AND NOT (parent_id <=> ?), 'menu', origin), parent_id = ?
+             WHERE id = ? AND user_id = ?",
+            [$newParentId, $newParentId, $id, $userId]
         )->rowCount() > 0;
     }
 
@@ -204,15 +229,6 @@ class FileModel
 
         DB::run('DELETE FROM files WHERE id = ? AND user_id = ?', [$id, $userId]);
         return true;
-    }
-
-    /**
-     * บันทึกว่าแถวนี้อยู่ใน Google Drive แล้ว ไฟล์ล้าง file_path ด้วย (ผู้เรียกลบไฟล์บนดิสก์เอง หลังบันทึกแล้ว)
-     * ไม่ใช่การแก้ของผู้ใช้ จึงไม่มีเวลาแก้ไขให้เปลี่ยน
-     */
-    public static function setDriveId(int $id, string $driveId): void
-    {
-        DB::run('UPDATE files SET drive_id = ?, file_path = NULL WHERE id = ?', [$driveId, $id]);
     }
 
     // ------------------------------------------------------------------ //

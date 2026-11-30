@@ -252,7 +252,7 @@ async function main() {
         await tab.goto(BASE + '/tasks');
         await tab.settle();
         check(await tab.eval(`document.querySelectorAll('#matrixGrid .quadrant').length`) === 4, 'four boxes inside the matrix');
-        check(await tab.eval(`!!document.getElementById('inbox')`), 'the inbox box exists above the matrix');
+        check(await tab.eval(`(() => { const i = document.getElementById('inbox'), g = document.getElementById('matrixGrid'); return !!i && !!g && i.getBoundingClientRect().top >= g.getBoundingClientRect().bottom; })()`), 'the inbox box sits below the four boxes (REQ-8)');
         check(await tab.eval(`document.querySelectorAll('.task-item').length`) >= 1, 'tasks are listed');
         check(!(await tab.eval(`document.getElementById('tasksTally').textContent`)).includes('กำลัง'), 'the summary line is filled');
 
@@ -811,7 +811,7 @@ async function main() {
         check(!(await tab.eval(`!!document.querySelector('#appFlags [data-place="life"]')`)), 'a place with every page hidden loses its tab');
         check(await tab.eval(`document.querySelectorAll('#appFlags .flag').length`) === 4, 'the other tabs stay');
         // Put the choice back.
-        const everyMenu = ['tasks', 'projects', 'planner', 'habits', 'focus', 'skills', 'exercise', 'food-notes', 'finance', 'subscriptions', 'stocks', 'notes', 'bookmarks', 'files', 'transfer', 'file-tools', 'ai', 'calculator'];
+        const everyMenu = ['tasks', 'projects', 'planner', 'habits', 'focus', 'skills', 'exercise', 'food-notes', 'finance', 'subscriptions', 'stocks', 'notes', 'bookmarks', 'files', 'safe', 'transfer', 'file-tools', 'ai', 'calculator'];
         await api(tab, '/api/settings/menus', { method: 'POST', body: JSON.stringify({ menus: everyMenu, order: everyMenu }) });
 
         await click(tab, '.settings-tab[data-tab="app-shares"]');
@@ -2157,6 +2157,98 @@ async function main() {
         await tab.settle();
         check(await tab.eval(`document.getElementById('noteLinksPanel').textContent.includes('โยงมาจาก')`), 'the links panel renders');
         check(await tab.eval(`document.getElementById('noteLinksPanel').textContent.includes('จดด่วนจาก e2e ' + ${JSON.stringify(STAMP)})`), 'and names the note that linked here');
+
+        // ---------- safe ----------
+        console.log('Safe');
+        const clearedSafe = await api(tab, '/api/safe/reset', { method: 'POST', body: JSON.stringify({ confirm: true }) });
+        check(clearedSafe.status === 200, 'an earlier safe can be cleared before the run', JSON.stringify(clearedSafe.body));
+
+        await tab.goto(BASE + '/safe');
+        await tab.settle();
+        await sleep(500);
+        check(await tab.eval(`!document.querySelector('[data-safe-screen="setup"]').hidden`), 'an unset safe opens the setup screen');
+
+        await fill(tab, '#setupPin input', '246810');
+        await fill(tab, '#setupPinConfirm input', '246810');
+        await fill(tab, '#setupQuestion', 'ชื่อสัตว์เลี้ยงตัวแรก');
+        await fill(tab, '#setupAnswer', 'My Cat');
+        await fill(tab, '#setupHint', 'เริ่มด้วย M');
+        await click(tab, '#setupSubmit');
+        await sleep(1200);
+        check(await tab.eval(`!document.querySelector('[data-safe-screen="list"]').hidden`), 'setting up opens the list');
+        check(await tab.eval(`document.getElementById('safeOpenTag').textContent.includes('15 นาที')`), 'the open tag counts down from fifteen minutes');
+
+        const safeItemName = 'การ์ด ' + STAMP;
+        const safeSecret = 'S3cret-' + STAMP;
+        await click(tab, '#safeAdd');
+        await sleep(250);
+        check(await tab.eval(`document.getElementById('safeItemModal').classList.contains('active')`), 'add opens the item sheet');
+        await fill(tab, '#safeItemName', safeItemName);
+        await fill(tab, '#safeItemUsername', 'faizb');
+        await fill(tab, '#safeItemSecret', safeSecret);
+        await fill(tab, '#safeItemUrl', 'https://example.com');
+        await click(tab, '#safeItemForm button[type="submit"]');
+        await sleep(1000);
+        check(await tab.eval(`!document.getElementById('safeItemModal').classList.contains('active')`), 'saving closes the sheet');
+        check(await tab.eval(`document.getElementById('safeKeys').textContent.includes(${JSON.stringify(safeItemName)})`), 'the item is listed by name');
+        check(await tab.eval(`!document.getElementById('safeKeys').textContent.includes(${JSON.stringify(safeSecret)})`), 'the list does not show the secret');
+
+        await click(tab, '#safeKeys [data-act="reveal"]');
+        await sleep(600);
+        check(await tab.eval(`document.querySelector('#safeKeys .secret code').textContent.includes(${JSON.stringify(safeSecret)})`), '"แสดง" reveals the secret');
+
+        await tab.viewport({ width: 375, height: 812, mobile: true });
+        await sleep(300);
+        check(await tab.eval(`document.documentElement.scrollWidth <= window.innerWidth`), 'the safe list fits a 375px phone');
+        check(await tab.eval(`Math.min(...[...document.querySelectorAll('.safe-page .btn')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect().height))`) >= 44, 'every button on the phone is at least 44px tall');
+        await tab.viewport({ width: 1366, height: 900, mobile: false });
+        await sleep(300);
+
+        await click(tab, '#safeLock');
+        await sleep(500);
+        check(await tab.eval(`!document.querySelector('[data-safe-screen="locked"]').hidden`), 'locking returns to the PIN screen');
+        check(await tab.eval(`!document.body.innerHTML.includes(${JSON.stringify(safeSecret)})`), 'locking removes the revealed secret from the page');
+        await fill(tab, '#unlockPin input', '111111');
+        await sleep(900);
+        check(await tab.eval(`document.querySelector('#unlockPin').classList.contains('bad')`), 'a wrong PIN marks the dial');
+        check(await tab.eval(`document.getElementById('unlockMsg').textContent.includes('เหลืออีก 4 ครั้ง')`), 'and says how many tries are left');
+
+        await fill(tab, '#unlockPin input', '246810');
+        await sleep(1200);
+        check(await tab.eval(`!document.querySelector('[data-safe-screen="list"]').hidden`), 'the right PIN opens the list');
+        check(await tab.eval(`document.getElementById('safeKeys').textContent.includes(${JSON.stringify(safeItemName)})`), 'the item survived locking');
+
+        await click(tab, '#safeLock');
+        await sleep(400);
+        await click(tab, '#forgotLink');
+        await sleep(300);
+        check(await tab.eval(`document.getElementById('forgotQuestion').textContent`) === 'ชื่อสัตว์เลี้ยงตัวแรก', 'forgot shows the question');
+        check(await tab.eval(`!document.getElementById('forgotHint').hidden`), 'and its hint');
+        await fill(tab, '#forgotAnswer', 'mY cAt');
+        await click(tab, '#forgotCheck');
+        await sleep(1000);
+        check(await tab.eval(`!document.getElementById('safeForgotPin').hidden`), 'the answer is accepted in any case');
+        await fill(tab, '#recoverPin input', '135790');
+        await fill(tab, '#recoverPinConfirm input', '135790');
+        await click(tab, '#recoverSubmit');
+        await sleep(1200);
+        check(await tab.eval(`!document.querySelector('[data-safe-screen="list"]').hidden`), 'the new PIN opens the safe');
+        check(await tab.eval(`document.getElementById('safeKeys').textContent.includes(${JSON.stringify(safeItemName)})`), 'the item is still there after recovery');
+
+        await click(tab, '.desk-top [data-act="openMenuSheet"]');
+        await sleep(300);
+        check(await tab.eval(`(() => {
+            const vault = document.querySelector('#menuSheet .menu-place[data-place="vault"]');
+            return !!vault && [...vault.querySelectorAll('a[data-menu-key="safe"]')].some(a => a.textContent.trim() === 'เซฟ');
+        })()`), 'the vault section of the menu sheet links to เซฟ');
+        await tab.eval(`document.getElementById('menuSheet').close()`);
+
+        const resetSafe = await api(tab, '/api/safe/reset', { method: 'POST', body: JSON.stringify({ confirm: true }) });
+        check(resetSafe.status === 200, 'the safe can be reset at the end', JSON.stringify(resetSafe.body));
+        await tab.goto(BASE + '/safe');
+        await tab.settle();
+        await sleep(500);
+        check(await tab.eval(`!document.querySelector('[data-safe-screen="setup"]').hidden`), 'a reset safe is back to setup');
 
         // ---------- phone ----------
         console.log('Phone');

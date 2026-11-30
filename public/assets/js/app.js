@@ -24,6 +24,27 @@ const BASE_URL = (function () {
 // in this mode anyway.
 const IS_READ_ONLY = document.body.classList.contains('is-readonly');
 
+// โทเคนของลิงก์แชร์ที่หน้านี้กำลังดูอยู่ (header.php เขียน meta ไว้เฉพาะโหมดแชร์)
+// ผู้ใช้ที่ล็อกอินอยู่ไม่เก็บโทเคนใน session ทุกคำขอจึงต้องพาค่านี้ไปเอง
+const SHARE_TOKEN = (function () {
+    const meta = document.querySelector('meta[name="share-token"]');
+    return meta ? meta.content : '';
+})();
+
+/**
+ * เติม ?share=<token> ให้ URL ที่เปิดโดยไม่ผ่าน apiFetch (ดาวน์โหลด,
+ * window.location, ลิงก์ที่สร้างด้วย JS, src ของรูป) เมื่ออยู่ในโหมดแชร์
+ * URL ที่มี share= อยู่แล้วคืนค่าเดิม เพื่อไม่ให้ซ้ำ
+ */
+function withShare(url) {
+    if (!SHARE_TOKEN) return url;
+    const hashAt = url.indexOf('#');
+    const hash = hashAt === -1 ? '' : url.slice(hashAt);
+    const main = hashAt === -1 ? url : url.slice(0, hashAt);
+    if (/[?&]share=/.test(main)) return url;
+    return main + (main.includes('?') ? '&' : '?') + 'share=' + encodeURIComponent(SHARE_TOKEN) + hash;
+}
+
 /**
  * CSRF-aware fetch wrapper — sends JSON, returns JSON
  */
@@ -38,6 +59,12 @@ async function apiFetch(url, options = {}) {
             'X-CSRF-Token': csrf
         }
     };
+
+    // โหมดแชร์: ทุกคำขอ API ต้องบอกโทเคนของลิงก์นี้ เพราะเซสชันของผู้ใช้
+    // ที่ล็อกอินอยู่จะไม่ถูกใช้ตัดสินว่าอยู่ในโหมดแชร์หรือไม่
+    if (SHARE_TOKEN) {
+        defaults.headers['X-Share-Token'] = SHARE_TOKEN;
+    }
 
     const merged = {
         ...defaults,
@@ -66,6 +93,13 @@ async function apiFetch(url, options = {}) {
         data = JSON.parse(text);
     } catch {
         data = { error: text };
+    }
+
+    // ลิงก์แชร์ที่หน้านี้ถืออยู่หมดอายุ/ถูกลบแล้ว: โหลดหน้าใหม่ให้เซิร์ฟเวอร์
+    // แสดงหน้า "ลิงก์หมดอายุ" แทนการวาดข้อมูล (หรือข้อมูลของบัญชีผู้ดู) ลงหน้าเดิม
+    if (res.status === 410 && data && data.share_expired) {
+        window.location.reload();
+        return;
     }
 
     if (!res.ok) {

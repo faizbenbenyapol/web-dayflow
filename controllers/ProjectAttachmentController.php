@@ -68,9 +68,7 @@ class ProjectAttachmentController
         $store = FileStore::forUser($userId);
         try {
             $folderId = ProjectAttachment::folderFor($store, $userId, (string)$project['name']);
-            $fileId = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $folderId);
-        } catch (DriveError $e) {
-            $store->failDrive($e);
+            $fileId = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $folderId, 'project');
         } catch (RuntimeException) {
             Response::json(['error' => 'บันทึกไฟล์ไม่สำเร็จ'], 500);
         }
@@ -112,7 +110,7 @@ class ProjectAttachmentController
     {
         [$task] = $this->loadTask($tid);
         $file = ProjectAttachment::findOnTask((int)$task['id'], (int)$fid);
-        if (!$file || (!$file['file_path'] && !$file['drive_id'])) {
+        if (!$file || !$file['file_path']) {
             Response::json(['error' => 'ไม่พบไฟล์'], 404);
         }
         FileStore::send($file, [

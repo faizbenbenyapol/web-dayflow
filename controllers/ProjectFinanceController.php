@@ -320,9 +320,7 @@ class ProjectFinanceController
         $store = FileStore::forUser($userId);
         try {
             $folderId = $this->receiptFolder($store, $userId, (string)$project['name']);
-            $fileId = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $folderId);
-        } catch (DriveError $e) {
-            $store->failDrive($e);
+            $fileId = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $folderId, 'project');
         } catch (RuntimeException) {
             Response::json(['error' => 'บันทึกไฟล์ไม่สำเร็จ'], 500);
         }
@@ -345,7 +343,7 @@ class ProjectFinanceController
         $this->denyGuestWrites('ลิงก์แชร์ไม่เปิดใบเสร็จ');
         $this->requireRole($project, 'member', 'ดูใบเสร็จ');
         $file = ProjectFinance::findReceiptFile((int)$expense['id'], (int)$fid);
-        if (!$file || (!$file['file_path'] && !$file['drive_id'])) {
+        if (!$file || !$file['file_path']) {
             Response::json(['error' => 'ไม่พบไฟล์'], 404);
         }
         FileStore::send($file, [
@@ -758,9 +756,7 @@ class ProjectFinanceController
         $store = FileStore::forUser($userId);
         try {
             $folderId = $this->logoFolder($store, $userId);
-            $fileId = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $folderId);
-        } catch (DriveError $e) {
-            $store->failDrive($e);
+            $fileId = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $folderId, 'project');
         } catch (RuntimeException) {
             Response::json(['error' => 'บันทึกไฟล์ไม่สำเร็จ'], 500);
         }
@@ -781,7 +777,7 @@ class ProjectFinanceController
             Response::json(['error' => 'ยังไม่มีโลโก้'], 404);
         }
         $file = FileModel::getById($logoId, Auth::userId());
-        if (!$file || (!$file['file_path'] && !$file['drive_id'])) {
+        if (!$file || !$file['file_path']) {
             Response::json(['error' => 'ไม่พบไฟล์โลโก้'], 404);
         }
         FileStore::send($file, [

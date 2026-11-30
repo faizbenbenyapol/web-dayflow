@@ -9,6 +9,9 @@
 
 declare(strict_types=1);
 
+// ชุดนี้รันเดี่ยวด้วย (TEST_ONLY=account_data) ได้ จึงโหลด DB เอง
+require_once ROOT . '/config/database.php';
+
 function accountClient(string $label): TestClient
 {
     $client = new TestClient(TEST_BASE_URL);

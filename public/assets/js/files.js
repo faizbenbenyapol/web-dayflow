@@ -97,8 +97,8 @@ async function navigate(parentId) {
         const data = await apiFetch(BASE_URL + '/api/files' + (parentId !== null ? '?parent_id=' + parentId : ''));
         currentFiles = data.files || [];
         grid.removeAttribute('aria-busy');
-        renderDriveBanner(data.drive || {}, currentFiles);
         updateTally(currentFiles);
+        updateUsage(data.usage, data.quota);
         renderBreadcrumbs(data.breadcrumbs || []);
         renderFiles();
     } catch {
@@ -110,22 +110,6 @@ async function navigate(parentId) {
 }
 
 function reloadFiles() { navigate(currentParentId); }
-
-/**
- * แถบบอกสถานะ Google Drive ที่ผู้ใช้ต้องทำอะไรต่อ (เฟส 4): สิทธิ์หลุด (EDGE-11) หรือยกเลิกการเชื่อมแล้ว
- * แต่ในโฟลเดอร์นี้ยังมีไฟล์ที่อยู่ใน Drive ไม่มีอะไรต้องทำ แถบซ่อน
- * @param {{state?: string}} drive สถานะจาก /api/files
- * @param {Array<{drive_id?: string|null}>} files ไฟล์ในโฟลเดอร์ที่เปิดอยู่
- */
-function renderDriveBanner(drive, files) {
-    const banner = document.getElementById('driveBanner');
-    const link = ' <a href="' + BASE_URL + '/settings#drive">ไปหน้าตั้งค่า</a>';
-    let message = '';
-    if (drive.state === 'revoked') message = 'การเชื่อม Google Drive หลุด กดเชื่อมใหม่ แล้วไฟล์ที่อยู่ใน Drive จะเปิดได้อีกครั้ง';
-    else if (drive.state === 'disconnected' && files.some(f => f.drive_id)) message = 'บางไฟล์อยู่ใน Google Drive ที่ยกเลิกการเชื่อมแล้ว เชื่อมบัญชีเดิมเพื่อเปิดไฟล์เหล่านั้น';
-    banner.hidden = message === '';
-    banner.innerHTML = message === '' ? '' : escHtml(message) + link;
-}
 
 function renderBreadcrumbs(crumbs) {
     const el = document.getElementById('breadcrumb');
@@ -147,6 +131,29 @@ function updateTally(files) {
     document.getElementById('filesTally').textContent = files.length
         ? folders + ' โฟลเดอร์ · ' + plain.length + ' ไฟล์' + (plain.length ? ' · รวม ' + formatBytes(bytes) : '')
         : 'โฟลเดอร์นี้ยังว่างอยู่';
+}
+
+/** แถบพื้นที่ไฟล์จากเมนูไฟล์ อัปเดตทุกครั้งที่โหลดรายการ (จึงสดหลังอัปโหลดและลบ) */
+function updateUsage(usage, quota) {
+    const wrap = document.getElementById('filesUsage');
+    const text = document.getElementById('filesUsageText');
+    const bar = document.getElementById('filesUsageBar');
+    const fill = document.getElementById('filesUsageFill');
+    const max = parseInt(quota, 10) || 0;
+    if (!wrap || !text || !bar || !fill || max <= 0) return;
+
+    const used = Math.max(0, parseInt(usage, 10) || 0);
+    const percent = Math.min(100, Math.round(used / max * 100));
+
+    wrap.hidden = false;
+    wrap.classList.toggle('warn', percent >= 90 && used < max);
+    wrap.classList.toggle('full', used >= max);
+    fill.style.width = percent + '%';
+    bar.setAttribute('aria-valuenow', String(percent));
+
+    text.textContent = used >= max
+        ? 'พื้นที่เต็ม ลบไฟล์เพื่ออัปโหลดเพิ่ม'
+        : 'ใช้ไป ' + formatBytes(used) + ' จาก ' + formatBytes(max);
 }
 
 /* ── Listing ── */
@@ -554,6 +561,7 @@ async function uploadFiles(fileList) {
                     try { message = JSON.parse(xhr.responseText).error || message; } catch (_) { /* keep the default */ }
                     status.textContent = message;
                     status.classList.add('error');
+                    toast(message, 'danger');
                 }
                 resolve();
             };

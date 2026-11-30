@@ -57,7 +57,7 @@ class ShareController
             Response::abort(403, 'ไม่มีสิทธิ์ดาวน์โหลด');
         }
 
-        // ไฟล์ที่ย้ายขึ้น Google Drive แล้วก็เปิดจากลิงก์เดิมได้ (EDGE-14) FileStore อ่านตามที่ไฟล์อยู่จริง
+        // FileStore อ่านไฟล์จากที่อยู่บนเซิร์ฟเวอร์จริง
         $file = self::fileInShare($share, (int)$fileId);
         FileStore::send($file, [
             'Content-Type: ' . ($file['mime_type'] ?: 'application/octet-stream'),
@@ -131,8 +131,8 @@ class ShareController
             Response::abort(403, 'ไม่มีสิทธิ์ดาวน์โหลด');
         }
 
-        // ไฟล์อยู่บนเซิร์ฟเวอร์หรือใน Google Drive ก็ได้ FileStore::send ตรวจว่าเปิดได้จริงตอนส่ง
-        if (!$file['file_path'] && !$file['drive_id']) {
+        // FileStore::send ตรวจว่าเปิดไฟล์ได้จริงตอนส่ง
+        if (!$file['file_path']) {
             Response::abort(404, 'ไม่พบไฟล์');
         }
 

@@ -7,7 +7,7 @@ $isReadOnly = Auth::isReadOnly();
 // A visitor on a public project link, signed in to no account.
 $isGuest = empty($_SESSION['user_id']) && !empty($_SESSION['active_project_share_token']);
 $sharedMenus = $isReadOnly ? Auth::getSharedMenus() : [];
-$shareToken = $isReadOnly ? (string)($_SESSION['app_share_token'] ?? '') : '';
+$shareToken = $isReadOnly ? Auth::shareToken() : '';
 $shareQuery = $shareToken !== '' ? '?share=' . rawurlencode($shareToken) : '';
 $shareHomeUrl = $shareToken !== '' ? APP_URL . '/shared/' . rawurlencode($shareToken) : APP_URL . '/';
 
@@ -100,6 +100,10 @@ $chromeColors = ['light' => User::DESKS[$desk][0], 'dark' => User::DESKS[$desk][
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <meta name="csrf-token" content="<?= h(Csrf::token()) ?>">
+    <?php // คำขอทุกครั้งของหน้าแชร์ต้องพาโทเคนมาด้วย ผู้ใช้ที่ล็อกอินอยู่จึงไม่ต้องพึ่ง session ?>
+    <?php if ($isReadOnly && $shareToken !== ''): ?>
+    <meta name="share-token" content="<?= h($shareToken) ?>">
+    <?php endif; ?>
     <?php if ($theme === 'auto'): ?>
     <meta name="theme-color" content="<?= $chromeColors['light'] ?>" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="<?= $chromeColors['dark'] ?>" media="(prefers-color-scheme: dark)">

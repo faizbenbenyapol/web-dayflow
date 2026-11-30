@@ -29,10 +29,10 @@
 #q3 { --q: var(--butter-2); }
 #q4 { --q: var(--lilac-2); }
 
-/* Inbox: a loose note that has not been filed yet */
+/* Inbox: a loose note that has not been filed yet, under the four boxes */
 #inbox {
     min-height: auto;
-    margin-bottom: var(--space-5);
+    margin-top: var(--space-5);
     border-style: dashed;
     border-top: 1px dashed var(--rule);
 }

@@ -4,8 +4,9 @@
 ===================================================== */
 
 // uploads/ is not served directly; the image comes through an owner-checked endpoint.
+// รูปถูกโหลดด้วย <img src> ไม่ได้ผ่าน apiFetch จึงต้องพา ?share= มาด้วยในโหมดแชร์
 function screenshotUrl(s) {
-    return BASE_URL + '/api/stocks/screenshots/' + encodeURIComponent(s.id) + '/image';
+    return withShare(BASE_URL + '/api/stocks/screenshots/' + encodeURIComponent(s.id) + '/image');
 }
 
 async function loadScreenshots() {

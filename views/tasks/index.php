@@ -31,27 +31,6 @@ $readOnly = Auth::isReadOnly();
     <?php endif; ?>
 </div>
 
-<section class="quadrant" id="inbox" aria-labelledby="inbox-label">
-    <header class="quadrant-head">
-        <div>
-            <h2 class="quadrant-label" id="inbox-label">ยังไม่จัด</h2>
-            <p class="quadrant-title">ลากเข้าช่องด้านล่าง หรือใส่วันครบกำหนด</p>
-        </div>
-        <span class="quadrant-count" id="q0-count"></span>
-    </header>
-    <div class="quadrant-body" id="q0-list" data-quadrant="0" aria-busy="true">
-        <div class="skel-row"><span class="skel box"></span><span class="skel skel-w-60"></span></div>
-        <div class="skel-row"><span class="skel box"></span><span class="skel skel-w-45"></span></div>
-    </div>
-    <?php if (!$readOnly): ?>
-    <label class="add-row">
-        <span class="plus" aria-hidden="true">+</span>
-        <span class="sr-only">เพิ่มงานใน ยังไม่จัด</span>
-        <input type="text" class="quick-add" data-quadrant="0" maxlength="255" autocomplete="off" placeholder="จดไว้ก่อน แล้วกด Enter">
-    </label>
-    <?php endif; ?>
-</section>
-
 <div class="matrix-grid" id="matrixGrid">
     <?php foreach ($quadrants as $q => [$label, $title]): ?>
     <section class="quadrant" id="q<?= $q ?>" aria-labelledby="q<?= $q ?>-label">
@@ -76,6 +55,27 @@ $readOnly = Auth::isReadOnly();
     </section>
     <?php endforeach; ?>
 </div>
+
+<section class="quadrant" id="inbox" aria-labelledby="inbox-label">
+    <header class="quadrant-head">
+        <div>
+            <h2 class="quadrant-label" id="inbox-label">ยังไม่จัด</h2>
+            <p class="quadrant-title">ลากขึ้นไปช่องด้านบน หรือใส่วันครบกำหนด</p>
+        </div>
+        <span class="quadrant-count" id="q0-count"></span>
+    </header>
+    <div class="quadrant-body" id="q0-list" data-quadrant="0" aria-busy="true">
+        <div class="skel-row"><span class="skel box"></span><span class="skel skel-w-60"></span></div>
+        <div class="skel-row"><span class="skel box"></span><span class="skel skel-w-45"></span></div>
+    </div>
+    <?php if (!$readOnly): ?>
+    <label class="add-row">
+        <span class="plus" aria-hidden="true">+</span>
+        <span class="sr-only">เพิ่มงานใน ยังไม่จัด</span>
+        <input type="text" class="quick-add" data-quadrant="0" maxlength="255" autocomplete="off" placeholder="จดไว้ก่อน แล้วกด Enter">
+    </label>
+    <?php endif; ?>
+</section>
 
 <!-- Edit and add share one set of fields, written once. -->
 <?php if (!$readOnly): ?>

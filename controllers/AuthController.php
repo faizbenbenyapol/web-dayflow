@@ -180,6 +180,8 @@ class AuthController
         $user   = User::findById($userId);
         unset($_SESSION['app_share_token']);
         Auth::login($user);
+        // บัญชีใหม่จำอุปกรณ์ให้เลย: สมัครเสร็จกลับมาอีกครั้งไม่ต้องล็อกอินใหม่
+        RememberToken::issue((int)$user['id']);
         Response::json(['ok' => true, 'redirect' => APP_URL . '/'], 201);
     }
 
@@ -192,13 +194,14 @@ class AuthController
     public function apiGoogleLogin(): void
     {
         $credential = Request::rawInput('credential', '');
+        $remember   = filter_var(Request::rawInput('remember_device', false), FILTER_VALIDATE_BOOLEAN);
 
         if (!$credential) {
             Response::json(['error' => 'กรุณาส่ง Google credential'], 400);
         }
 
         // Verify Google Token using Google's secure tokeninfo API
-        $url = 'https://oauth2.googleapis.com/tokeninfo?id_token=' . urlencode($credential);
+        $url = GOOGLE_TOKENINFO_URL . '?id_token=' . urlencode($credential);
         
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
@@ -275,11 +278,12 @@ class AuthController
         // Google proves who owns the email, not the second factor. An account
         // with 2FA on gets the same pending challenge as a password login.
         if (TwoFactor::isEnabled((int)$user['id'])) {
-            $this->beginTwoFactorChallenge((int)$user['id'], false);
+            $this->beginTwoFactorChallenge((int)$user['id'], $remember);
         }
 
         unset($_SESSION['app_share_token']);
         Auth::login($user);
+        if ($remember) RememberToken::issue((int)$user['id']);
 
         Response::json(['ok' => true, 'redirect' => APP_URL . '/']);
     }

@@ -63,6 +63,8 @@ define('TIMEZONE', envValue('TIMEZONE', 'Asia/Bangkok'));
 
 // --- Google Sign-In ---
 define('GOOGLE_CLIENT_ID', envValue('GOOGLE_CLIENT_ID', ''));
+// ที่อยู่ตรวจ id_token ของปุ่มเข้าสู่ระบบ; ชุดทดสอบชี้ไป Google ปลอม (docker-compose.override.yml)
+define('GOOGLE_TOKENINFO_URL', envValue('GOOGLE_TOKENINFO_URL', 'https://oauth2.googleapis.com/tokeninfo'));
 
 // --- Google Drive (เฟส 4, docs/guides/google-drive-setup.md) ---
 // client ID/secret ว่าง = ปิดความสามารถนี้ เมนูไฟล์เก็บบนเซิร์ฟเวอร์อย่างเดียว (REQ-23)

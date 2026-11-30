@@ -265,7 +265,11 @@ async function handleCredentialResponse(response) {
 
     setBusy(buttonId, true, 'กำลังตรวจสอบกับ Google…');
     try {
-        const { ok, data } = await postJson('/api/auth/google', { credential: response.credential });
+        // จากแท็บล็อกอินใช้ค่าช่องจดจำอุปกรณ์; จากแท็บสมัครบัญชีใหม่จำให้เลย
+        const rememberDevice = tab === 'login' ? $id('rememberDevice').checked : true;
+        const { ok, data } = await postJson('/api/auth/google', {
+            credential: response.credential, remember_device: rememberDevice,
+        });
 
         if (ok && data.two_factor_required) {
             // Google vouched for the email only; an account with 2FA still needs its code.

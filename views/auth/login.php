@@ -63,8 +63,8 @@ require ROOT . '/views/partials/outside-head.php';
                     </div>
 
                     <div class="check-item">
-                        <input type="checkbox" id="rememberDevice" name="remember_device">
-                        <label for="rememberDevice">จดจำอุปกรณ์นี้ 30 วัน</label>
+                        <input type="checkbox" id="rememberDevice" name="remember_device" checked>
+                        <label for="rememberDevice">จดจำอุปกรณ์นี้ 90 วัน</label>
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-lg btn-block auth-submit" id="loginBtn">เข้าสู่ระบบ</button>

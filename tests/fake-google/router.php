@@ -99,6 +99,22 @@ if ($path === '/_fake/files') {
 }
 
 // ---------- OAuth ----------
+if ($path === '/tokeninfo' && $method === 'GET') {
+    // ใช้กับปุ่ม "เข้าสู่ระบบด้วย Google": credential อยู่ในรูป fake|client_id|email
+    // โดย client_id ต้องตรงกับ GOOGLE_CLIENT_ID ของแอป (test อ่านจากหน้า /login มาส่ง)
+    $credential = (string)($query['id_token'] ?? '');
+    $parts = explode('|', $credential, 3);
+    $aud = count($parts) === 3 ? $parts[1] : '';
+    $email = count($parts) === 3 ? $parts[2] : 'tester@example.com';
+    reply(200, [
+        'aud' => $aud,
+        'sub' => 'fake-' . substr(hash('sha256', $email), 0, 16),
+        'email' => $email,
+        'email_verified' => true,
+        'name' => 'Google Tester',
+        'picture' => '',
+    ]);
+}
 if ($path === '/auth') {
     // อนุญาตทันที อีเมลมาจาก login_hint (ค่าเริ่มต้น tester@example.com) ผู้ใช้กดปฏิเสธจำลองด้วย ?deny=1
     if (!empty($query['deny'])) {

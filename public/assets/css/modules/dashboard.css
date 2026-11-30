@@ -48,6 +48,20 @@
     margin-top: var(--space-6);
 }
 
+/* โทนสีของการ์ดแต่ละแผนก: PHP เลือก class แทนการเขียน style inline
+   (ต่อจากค่าเดิมที่เคยเขียน inline ใน views/dashboard/index.php ทีละตัวแปร) */
+.sec-tone-sky    { --sec-c: var(--sky-2);    --sec-c2: var(--sky);    --sec-bg: var(--sky); }
+.sec-tone-butter { --sec-c: var(--butter-2); --sec-c2: var(--butter); --sec-bg: var(--butter); }
+.sec-tone-blush  { --sec-c: var(--blush-2);  --sec-c2: var(--blush);  --sec-bg: var(--blush); }
+.sec-tone-mint   { --sec-c: var(--mint-2);   --sec-c2: var(--mint);   --sec-bg: var(--mint); }
+.sec-tone-peach  { --sec-c: var(--peach-2);  --sec-c2: var(--peach);  --sec-bg: var(--peach); }
+.sec-tone-rose   { --sec-c: var(--rose-2);   --sec-c2: var(--rose);   --sec-bg: var(--rose); }
+/* การ์ดย่อยของกลุ่มงานตั้งชุดตัวแปรไม่ครบเหมือนการ์ดเต็ม จึงแยกเป็น class ของตัวเอง */
+.sec-tone-welcome   { --sec-bg: var(--mint); }
+.sec-tone-overdue   { --sec-c: var(--rose-2);   --sec-c2: var(--rose);   --sec-bg: var(--rose); }
+.sec-tone-today     { --sec-c: var(--butter-2); --sec-c2: var(--butter); }
+.sec-tone-myproject { --sec-c: var(--sky-2);    --sec-c2: var(--sky); }
+
 .today .cols > * > .sec:first-child {
     margin-top: 0;
 }

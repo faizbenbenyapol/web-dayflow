@@ -39,7 +39,11 @@ h1, h2, h3, h4 {
     letter-spacing: 0;
 }
 
+/* attribute hidden ต้องชนะ display ที่กฎอื่นตั้งไว้ (เช่น .modal-overlay.active) จึงใช้ !important */
 [hidden] { display: none !important; }
+
+/* ชุดไอคอนใน views/partials/icons.php — ย่อส่วนวาดออกนอกจอ */
+.svg-sprite { position: absolute; }
 
 a { color: inherit; text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -75,6 +79,7 @@ hr {
 .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
+    /* ต้องชนะ transition/animation ทุกตัวที่กำหนดที่อื่น จึงใช้ !important (การเข้าถึง: ลดการเคลื่อนไหว) */
     *, *::before, *::after {
         scroll-behavior: auto !important;
         animation-duration: 0.01ms !important;

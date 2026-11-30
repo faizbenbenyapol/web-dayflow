@@ -135,6 +135,7 @@
     z-index: 1;
 }
 
+/* !important จำเป็น: ต้องชนะ .note-card .icon-btn { position: relative } ที่เจาะจงกว่า เพื่อปักหมุดมุมการ์ด */
 .note-pin {
     position: absolute !important;
     top: 6px;

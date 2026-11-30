@@ -2009,6 +2009,7 @@ dialog.sheet.df-dialog[data-tone="danger"]::before {
    Phone adjustments shared by every page
 --------------------------------------------------------------- */
 @media (max-width: 767px) {
+    /* utility ซ่อนบนมือถือ: ต้องชนะ display เจาะจงอื่น (เช่น .toast, .modal) จึงใช้ !important */
     .hidden-mobile {
         display: none !important;
     }
@@ -2026,6 +2027,7 @@ dialog.sheet.df-dialog[data-tone="danger"]::before {
 }
 
 /* The dialog some pages open with a [hidden] overlay (files, notes, stocks). */
+/* [hidden] ต้องชนะ .modal-overlay.active ที่ตั้ง display ไว้ จึงใช้ !important */
 .modal-overlay[hidden] { display: none !important; }
 
 .modal-overlay {

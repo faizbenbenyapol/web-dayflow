@@ -93,6 +93,12 @@ table.items th, table.items td {
 table.items th { background: #f2f2f2; }
 table.items td.n, table.items th.n { text-align: right; font-variant-numeric: tabular-nums; }
 table.items td.c { text-align: center; }
+/* ความกว้างคงที่ของคอลัมน์เลข (เคยเขียน inline ที่ th) */
+table.items th.w-seq   { width: 8mm; }
+table.items th.w-qty   { width: 20mm; }
+table.items th.w-price { width: 26mm; }
+table.items th.w-disc  { width: 22mm; }
+table.items th.w-total { width: 26mm; }
 .totals {
     margin-top: 12px;
     margin-left: auto;
@@ -179,12 +185,12 @@ table.items td.c { text-align: center; }
     <table class="items">
         <thead>
         <tr>
-            <th class="c" style="width: 8mm;">ลำดับ</th>
+            <th class="c w-seq">ลำดับ</th>
             <th>รายการ</th>
-            <th class="n" style="width: 20mm;">จำนวน</th>
-            <th class="n" style="width: 26mm;">ราคา/หน่วย</th>
-            <th class="n" style="width: 22mm;">ส่วนลด</th>
-            <th class="n" style="width: 26mm;">จำนวนเงิน</th>
+            <th class="n w-qty">จำนวน</th>
+            <th class="n w-price">ราคา/หน่วย</th>
+            <th class="n w-disc">ส่วนลด</th>
+            <th class="n w-total">จำนวนเงิน</th>
         </tr>
         </thead>
         <tbody>

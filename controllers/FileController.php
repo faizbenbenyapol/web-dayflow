@@ -8,15 +8,6 @@ require_once ROOT . '/core/FileStore.php';
 
 class FileController
 {
-    /**
-     * ตอบ error ของ Google Drive เป็นภาษาไทยที่บอกว่าทำอะไรต่อ (ไม่ใช่ข้อความดิบของ Google) แล้วจบคำขอ
-     * สิทธิ์หลุดถูกบันทึกให้เมนูไฟล์ขึ้นแถบ "เชื่อมใหม่" (EDGE-11)
-     */
-    private function driveFailed(FileStore $store, DriveError $error): never
-    {
-        $store->failDrive($error);
-    }
-
     private function validateName(mixed $name, string $kind = 'ไฟล์'): string
     {
         $name = trim(basename((string)$name));
@@ -67,12 +58,8 @@ class FileController
 
         $files       = FileModel::listFolder($userId, $parentId);
         $breadcrumbs = $parentId ? FileModel::getBreadcrumbs($parentId, $userId) : [];
-        $link        = DriveLink::find($userId);
 
-        Response::json(['files' => $files, 'breadcrumbs' => $breadcrumbs, 'drive' => [
-            'state'  => $link['state'] ?? 'none',
-            'usable' => DriveLink::isUsable($link),
-        ]]);
+        Response::json(['files' => $files, 'breadcrumbs' => $breadcrumbs]);
     }
 
     public function apiFolder(): void
@@ -87,11 +74,7 @@ class FileController
         $name = $this->validateName($name, 'โฟลเดอร์');
         $this->validateParent($userId, $parentId);
         $store = FileStore::forUser($userId);
-        try {
-            $id = $store->createFolder($name, $parentId);
-        } catch (DriveError $e) {
-            $this->driveFailed($store, $e);
-        }
+        $id = $store->createFolder($name, $parentId);
         Response::json(['ok' => true, 'id' => $id], 201);
     }
 
@@ -106,12 +89,10 @@ class FileController
         // ตรวจขนาด ชนิดจริง และนามสกุลที่ห้าม ที่เดียวกับไฟล์แนบของงาน
         $upload = FileStore::acceptUpload($_FILES['file'] ?? null);
 
-        // เก็บบนเซิร์ฟเวอร์ หรือใน Google Drive ของผู้ใช้ถ้าเชื่อมอยู่ (REQ-21, REQ-23)
+        // เก็บไฟล์บนเซิร์ฟเวอร์
         $store = FileStore::forUser($userId);
         try {
             $id = $store->upload($upload['tmp'], $upload['name'], $upload['mime'], $upload['size'], $parentId);
-        } catch (DriveError $e) {
-            $this->driveFailed($store, $e);
         } catch (RuntimeException) {
             Response::json(['error' => 'บันทึกไฟล์ไม่สำเร็จ'], 500);
         }
@@ -131,11 +112,7 @@ class FileController
         if (!$file) Response::json(['error' => 'ไม่พบไฟล์'], 404);
 
         $store = FileStore::forUser($userId);
-        try {
-            $store->rename($file, $newName);
-        } catch (DriveError $e) {
-            $this->driveFailed($store, $e);
-        }
+        $store->rename($file, $newName);
         Response::json(['ok' => true]);
     }
 
@@ -151,11 +128,7 @@ class FileController
         if (!$file) Response::json(['error' => 'ไม่พบไฟล์'], 404);
 
         $store = FileStore::forUser($userId);
-        try {
-            $ok = $store->move($file, $newParentId);
-        } catch (DriveError $e) {
-            $this->driveFailed($store, $e);
-        }
+        $ok = $store->move($file, $newParentId);
         if (!$ok) Response::json(['error' => 'ย้ายโฟลเดอร์ไปไว้ในตัวเองหรือโฟลเดอร์ย่อยของมันไม่ได้'], 422);
 
         Response::json(['ok' => true]);
@@ -170,11 +143,7 @@ class FileController
         if (!$file) Response::json(['error' => 'ไม่พบไฟล์'], 404);
 
         $store = FileStore::forUser($userId);
-        try {
-            $store->delete($file);
-        } catch (DriveError $e) {
-            $this->driveFailed($store, $e);
-        }
+        $store->delete($file);
         Response::json(['ok' => true]);
     }
 
@@ -184,7 +153,7 @@ class FileController
         $fileId = (int)$id;
 
         $file = FileModel::getById($fileId, $userId);
-        if (!$file || $file['type'] !== 'file' || (!$file['file_path'] && !$file['drive_id'])) {
+        if (!$file || $file['type'] !== 'file' || !$file['file_path']) {
             Response::abort(404, 'ไม่พบไฟล์');
         }
 

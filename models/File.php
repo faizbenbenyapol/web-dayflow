@@ -17,7 +17,7 @@ class FileModel
     {
         if ($parentId === null) {
             $stmt = DB::run(
-                'SELECT id, name, type, mime_type, file_size, file_path, drive_id, parent_id, created_at,
+                'SELECT id, name, type, mime_type, file_size, file_path, parent_id, created_at,
                         (SELECT COUNT(*) FROM project_task_files a WHERE a.file_id = files.id) AS attached_tasks
                  FROM files WHERE user_id = ? AND parent_id IS NULL
                  ORDER BY type DESC, name ASC',
@@ -25,7 +25,7 @@ class FileModel
             );
         } else {
             $stmt = DB::run(
-                'SELECT id, name, type, mime_type, file_size, file_path, drive_id, parent_id, created_at,
+                'SELECT id, name, type, mime_type, file_size, file_path, parent_id, created_at,
                         (SELECT COUNT(*) FROM project_task_files a WHERE a.file_id = files.id) AS attached_tasks
                  FROM files WHERE user_id = ? AND parent_id = ?
                  ORDER BY type DESC, name ASC',
@@ -126,7 +126,7 @@ class FileModel
     public static function listFolderPublic(int $folderId): array
     {
         return DB::run(
-            'SELECT id, name, type, mime_type, file_size, file_path, drive_id, parent_id, created_at
+            'SELECT id, name, type, mime_type, file_size, file_path, parent_id, created_at
              FROM files WHERE parent_id = ?
              ORDER BY type DESC, name ASC',
             [$folderId]
@@ -137,25 +137,25 @@ class FileModel
     // Writes
     // ------------------------------------------------------------------ //
 
-    /** เพิ่มโฟลเดอร์ในสารบัญ @param string|null $driveId id ใน Google Drive ถ้าสร้างใน Drive แล้ว */
-    public static function createFolder(int $userId, string $name, ?int $parentId, ?string $driveId = null): int
+    /** เพิ่มโฟลเดอร์ในสารบัญ @return int id ของแถวใหม่ */
+    public static function createFolder(int $userId, string $name, ?int $parentId): int
     {
         DB::run(
-            'INSERT INTO files (user_id, parent_id, name, type, drive_id) VALUES (?, ?, ?, "folder", ?)',
-            [$userId, $parentId, $name, $driveId]
+            'INSERT INTO files (user_id, parent_id, name, type) VALUES (?, ?, ?, "folder")',
+            [$userId, $parentId, $name]
         );
         return (int)DB::conn()->lastInsertId();
     }
 
     /**
-     * เพิ่มไฟล์ในสารบัญ ไฟล์อยู่ที่ใดที่หนึ่ง: $filePath (บนเซิร์ฟเวอร์) หรือ $driveId (ใน Google Drive)
+     * เพิ่มไฟล์ในสารบัญ ตัวไบต์อยู่บนเซิร์ฟเวอร์ที่ $filePath
      */
-    public static function createFile(int $userId, string $name, string $mimeType, ?string $filePath, int $fileSize, ?int $parentId, ?string $driveId = null): int
+    public static function createFile(int $userId, string $name, string $mimeType, ?string $filePath, int $fileSize, ?int $parentId): int
     {
         DB::run(
-            'INSERT INTO files (user_id, parent_id, name, type, mime_type, file_path, drive_id, file_size)
-             VALUES (?, ?, ?, "file", ?, ?, ?, ?)',
-            [$userId, $parentId, $name, $mimeType, $filePath, $driveId, $fileSize]
+            'INSERT INTO files (user_id, parent_id, name, type, mime_type, file_path, file_size)
+             VALUES (?, ?, ?, "file", ?, ?, ?)',
+            [$userId, $parentId, $name, $mimeType, $filePath, $fileSize]
         );
         return (int)DB::conn()->lastInsertId();
     }
@@ -204,15 +204,6 @@ class FileModel
 
         DB::run('DELETE FROM files WHERE id = ? AND user_id = ?', [$id, $userId]);
         return true;
-    }
-
-    /**
-     * บันทึกว่าแถวนี้อยู่ใน Google Drive แล้ว ไฟล์ล้าง file_path ด้วย (ผู้เรียกลบไฟล์บนดิสก์เอง หลังบันทึกแล้ว)
-     * ไม่ใช่การแก้ของผู้ใช้ จึงไม่มีเวลาแก้ไขให้เปลี่ยน
-     */
-    public static function setDriveId(int $id, string $driveId): void
-    {
-        DB::run('UPDATE files SET drive_id = ?, file_path = NULL WHERE id = ?', [$driveId, $id]);
     }
 
     // ------------------------------------------------------------------ //

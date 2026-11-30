@@ -51,7 +51,7 @@ if ('serviceWorker' in navigator) {
     $pageScriptParts = [
         'ai'         => ['ai-chat'],
         'finance'    => ['finance-report'],
-        'settings'   => ['settings-categories', 'settings-stock-keys', 'settings-menus', 'settings-telegram', 'settings-two-factor', 'settings-push', 'settings-app-shares', 'settings-install', 'settings-drive', 'shares'],
+        'settings'   => ['settings-categories', 'settings-stock-keys', 'settings-menus', 'settings-telegram', 'settings-two-factor', 'settings-push', 'settings-app-shares', 'settings-install', 'shares'],
         'projects'   => ['projects-board', 'projects-team', 'projects-share', 'projects-comments', 'projects-files', 'projects-fields', 'projects-software', 'projects-tasklinks', 'projects-marketing', 'projects-finance', 'projects-sprints', 'projects-roadmap', 'projects-releases', 'projects-reports', 'projects-views'],
         'stocks'     => ['stocks-analysis', 'stocks-capital', 'stocks-screenshots'],
         'calculator' => ['calculator-finance', 'calculator-convert', 'calculator-math'],

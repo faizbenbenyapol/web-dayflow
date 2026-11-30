@@ -1370,7 +1370,7 @@
                             <button type="button" class="btn btn-link btn-sm" data-act="closeTaskFilePicker">ปิด</button></div>
                         <div id="taskFilePickerList"></div>
                     </div>
-                    <p class="proj-note">ไฟล์เก็บในคลังไฟล์ของคนแนบ (รวม Google Drive ถ้าเปิดไว้) ทุกคนในโปรเจคเปิดได้</p>
+                    <p class="proj-note">ไฟล์เก็บในคลังไฟล์ของคนแนบ ทุกคนในโปรเจคเปิดได้</p>
                 </section>
 
                 <!-- ความเห็น: แขกจากลิงก์แชร์ไม่เห็น (D-5) ผู้ดูอย่างเดียวอ่านได้แต่เขียนไม่ได้ -->

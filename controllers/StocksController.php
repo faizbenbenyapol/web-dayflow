@@ -16,7 +16,7 @@ class StocksController
     private const MAX_WITHDRAW_AMOUNT = 99999999999999;
 
     /** AI providers tried for an analysis, in order, until one answers. */
-    private const ANALYSIS_PROVIDERS = ['gemini', 'openai', 'anthropic', 'kimi', 'openrouter'];
+    private const ANALYSIS_PROVIDERS = ['gemini', 'openai', 'anthropic', 'kimi', 'openrouter', 'custom'];
 
     public function index(): void
     {

@@ -471,6 +471,7 @@ window.dashboardDefaults = <?= jsonForScript(DashboardLayout::defaults()) ?>;
             <li>Anthropic Claude (<a href="https://console.anthropic.com/" target="_blank" rel="noopener">console.anthropic.com</a>)</li>
             <li>Moonshot Kimi (<a href="https://platform.moonshot.cn/" target="_blank" rel="noopener">platform.moonshot.cn</a>)</li>
             <li>OpenRouter (<a href="https://openrouter.ai/" target="_blank" rel="noopener">openrouter.ai</a>) รวมโมเดลหลายค่ายใน API เดียว</li>
+            <li>OpenAI compatible ใส่ URL ของเซิร์ฟเวอร์เองได้ เช่น Ollama, LM Studio, vLLM หรือ LiteLLM</li>
         </ul>
     </div>
 </section>

@@ -38,8 +38,8 @@ for (const zone of ZONES) {
     process.env.TZ = zone;   // Node re-reads the zone when TZ changes
     const today = helpers.todayISO();
 
-    expect(zone, 'formatDate', helpers.formatDate('2026-10-24'), '24 ต.ค. 2569');
-    expect(zone, 'formatDateTime', helpers.formatDateTime('2026-10-24 09:30:00'), '24 ต.ค. 2569 09:30 น.');
+    expect(zone, 'formatDate', helpers.formatDate('2026-10-24'), '24/10/2026');
+    expect(zone, 'formatDateTime', helpers.formatDateTime('2026-10-24 09:30:00'), '24/10/2026 09:30 น.');
     expect(zone, 'due today', helpers.daysUntil(today), 0);
     expect(zone, 'parse keeps the day', helpers.parseServerDate('2026-01-01').getDate(), 1);
 }

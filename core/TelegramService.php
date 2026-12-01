@@ -30,7 +30,7 @@ class TelegramService
             }
         }
         
-        return self::sendMessage($settings['telegram_bot_token'], $settings['telegram_chat_id'], $message);
+        return static::sendMessage($settings['telegram_bot_token'], $settings['telegram_chat_id'], $message);
     }
 
     /**

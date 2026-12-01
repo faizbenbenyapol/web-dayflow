@@ -59,6 +59,44 @@ if ($path === '/_fake/requests') {
     reply(200, ['requests' => withState(fn(array $s) => $s['requests'])]);
 }
 
+// ---------- แหล่งราคาหุ้นปลอม (ให้ StockQuote ใช้ตอนทดสอบ) ----------
+// Yahoo: GET /v8/finance/chart/{ticker}
+if (preg_match('#^/v8/finance/chart/([^/]+)$#', $path, $m) && $method === 'GET') {
+    $symbol = urldecode($m[1]);
+    reply(200, ['chart' => ['result' => [['meta' => [
+        'currency'           => str_ends_with($symbol, '.BK') ? 'THB' : 'USD',
+        'regularMarketPrice' => 101.5,
+        'chartPreviousClose' => 100.0,
+    ]]]]]);
+}
+
+// FMP: GET /stable/quote?symbol=...&apikey=...
+if ($path === '/stable/quote' && $method === 'GET') {
+    $symbol = (string)($_GET['symbol'] ?? '');
+    // ticker ที่ขึ้นต้นด้วย FMPFAIL ใช้ทดสอบว่าล้มแล้วตกลงไปหา Yahoo ได้
+    if (str_starts_with($symbol, 'FMPFAIL')) {
+        reply(500, ['error' => 'fake fmp failure']);
+    }
+    reply(200, [[
+        'symbol'        => $symbol,
+        'price'         => 202.5,
+        'previousClose' => 200.0,
+        'pe'            => 18.4,
+        'eps'           => 11.0,
+    ]]);
+}
+
+// Alpaca: GET /v2/stocks/{symbol}/snapshot (ต้องมีคีย์คู่ KEY_ID:SECRET)
+if (preg_match('#^/v2/stocks/([^/]+)/snapshot$#', $path, $m) && $method === 'GET') {
+    if (empty($_SERVER['HTTP_APCA_API_KEY_ID']) || empty($_SERVER['HTTP_APCA_API_SECRET_KEY'])) {
+        reply(401, ['message' => 'unauthorized']);
+    }
+    reply(200, [
+        'latestTrade'  => ['p' => 301.25],
+        'prevDailyBar' => ['c' => 300.0],
+    ]);
+}
+
 // ---------- ตรวจคีย์ปลอม ----------
 $token = preg_replace('/^Bearer\s+/i', '', $_SERVER['HTTP_AUTHORIZATION'] ?? '');
 if ($token === 'bad-key')  reply(401, ['error' => ['message' => 'Incorrect API key provided']]);

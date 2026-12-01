@@ -104,7 +104,7 @@ class StocksController
     // PRICE REFRESH
     // ============================================================
 
-    /** Refreshes quotes for the given tickers, or for every holding and watchlist entry. */
+    /** ดึงราคาของ ticker ที่ขอ (หรือทุกตัวที่ถือ/เฝ้าดู) โดยไล่ผู้ให้บริการจนได้ราคา */
     public function apiRefresh(): void
     {
         $userId  = Auth::userId();
@@ -120,19 +120,10 @@ class StocksController
         if (count($tickers) > 50) Response::json(['error' => 'ขอข้อมูลหุ้นได้ไม่เกิน 50 สัญลักษณ์ต่อครั้ง'], 422);
         if (!$tickers) Response::json(['ok' => true, 'updated' => [], 'skipped' => [], 'errors' => []]);
 
-        $keyInfo = StockApiKey::getFirstAvailable($userId);
-        if (!$keyInfo) {
-            // The page asks on its own when it opens; having no key is normal
-            // then, so answer 200 instead of an error the console would log.
-            if (Request::rawInput('auto', false)) {
-                Response::json(['ok' => true, 'configured' => false, 'updated' => [], 'skipped' => [], 'errors' => []]);
-            }
-            Response::json(['error' => 'กรุณาตั้งค่า API หุ้นก่อน (ตั้งค่า → API หุ้น)'], 422);
-        }
-
-        $updated = [];
-        $skipped = [];
-        $errors  = [];
+        $updated       = [];
+        $skipped       = [];
+        $errors        = [];
+        $providerCount = [];
 
         foreach ($tickers as $ticker) {
             if (!preg_match('/^[A-Z0-9.\-]+$/', $ticker)) {
@@ -144,16 +135,28 @@ class StocksController
                 continue;
             }
             try {
-                StockQuote::refresh($keyInfo['provider'], $keyInfo['key'], $ticker);
+                $quote = StockQuote::refreshAny($userId, $ticker);
+                $used  = (string)($quote['provider'] ?? '');
+                if ($used !== '') $providerCount[$used] = ($providerCount[$used] ?? 0) + 1;
                 $updated[] = $ticker;
             } catch (Throwable $e) {
                 $errors[$ticker] = $e->getMessage();
             }
         }
 
+        // provider = เจ้าที่ตอบมากที่สุด (เสมอกันให้เจ้าที่เจอก่อน)
+        $provider = '';
+        $best     = 0;
+        foreach ($providerCount as $name => $count) {
+            if ($count > $best) {
+                $provider = $name;
+                $best     = $count;
+            }
+        }
+
         Response::json([
             'ok'       => true,
-            'provider' => $keyInfo['provider'],
+            'provider' => $provider,
             'updated'  => $updated,
             'skipped'  => $skipped,
             'errors'   => $errors,
@@ -190,13 +193,10 @@ class StocksController
             Response::json(['error' => 'กรุณาตั้งค่า API Key สำหรับ AI ก่อนใช้งาน ในส่วน "API สำหรับการวิเคราะห์หุ้นด้วย AI" ในหน้า ตั้งค่า → API หุ้น'], 422);
         }
 
-        // A live price makes the analysis far better, but it is optional.
-        $keyInfo = StockApiKey::getFirstAvailable($userId);
-        if ($keyInfo) {
-            try {
-                StockQuote::refresh($keyInfo['provider'], $keyInfo['key'], $ticker);
-            } catch (Throwable) {}
-        }
+        // ราคาล่าสุดช่วยให้ผลวิเคราะห์ดีขึ้นมาก แต่ไม่บังคับ ถ้าดึงไม่ได้ก็วิเคราะห์ต่อ
+        try {
+            StockQuote::refreshAny($userId, $ticker);
+        } catch (Throwable) {}
 
         $prompt = self::analysisPrompt($ticker, $market, StockPriceCache::get($ticker));
 

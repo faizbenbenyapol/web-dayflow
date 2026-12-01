@@ -30,6 +30,9 @@ parameters:
         - DB_PASS
         - GOOGLE_CLIENT_ID
         - GOOGLE_TOKENINFO_URL
+        - STOCK_YAHOO_BASE
+        - STOCK_FMP_BASE
+        - STOCK_ALPACA_BASE
         - VAPID_PUBLIC_KEY
         - VAPID_PRIVATE_KEY
         - VAPID_SUBJECT

@@ -68,6 +68,12 @@ define('GOOGLE_CLIENT_ID', envValue('GOOGLE_CLIENT_ID', ''));
 // ที่อยู่ตรวจ id_token ของปุ่มเข้าสู่ระบบ; ชุดทดสอบชี้ไป Google ปลอม (docker-compose.override.yml)
 define('GOOGLE_TOKENINFO_URL', envValue('GOOGLE_TOKENINFO_URL', 'https://oauth2.googleapis.com/tokeninfo'));
 
+// --- Stock quote providers ---
+// ที่อยู่ต้นทางของแหล่งราคาหุ้น; ชุดทดสอบชี้ไปตัวปลอม (docker-compose.override.yml)
+define('STOCK_YAHOO_BASE',  envValue('STOCK_YAHOO_BASE', 'https://query1.finance.yahoo.com'));
+define('STOCK_FMP_BASE',    envValue('STOCK_FMP_BASE', 'https://financialmodelingprep.com'));
+define('STOCK_ALPACA_BASE', envValue('STOCK_ALPACA_BASE', 'https://data.alpaca.markets'));
+
 // --- Web Push (VAPID) ---
 // Generate once with: php scripts/generate-vapid-keys.php
 // Leaving these empty simply disables browser notifications.

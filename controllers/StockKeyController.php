@@ -13,6 +13,7 @@ class StockKeyController
         ]);
     }
 
+    /** บันทึกคีย์ของผู้ให้บริการ; คีย์ว่างคือลบ และ Alpaca ต้องเป็นรูปแบบ KEY_ID:SECRET */
     public function apiSave(): void
     {
         $userId   = Auth::userId();
@@ -26,6 +27,9 @@ class StockKeyController
             StockApiKey::delete($userId, $provider);
             Response::json(['ok' => true, 'deleted' => true]);
         }
+        if ($provider === 'alpaca' && !preg_match('/^[^:\s]+:[^:\s]+$/', $apiKey)) {
+            Response::json(['error' => 'คีย์ Alpaca ต้องอยู่ในรูปแบบ KEY_ID:SECRET'], 422);
+        }
         if (strlen($apiKey) < 8) {
             Response::json(['error' => 'API key สั้นเกินไป'], 422);
         }
@@ -33,7 +37,7 @@ class StockKeyController
         Response::json(['ok' => true]);
     }
 
-    /** Proves a key works by quoting AAPL with it; the saved key when none is sent. */
+    /** ทดสอบคีย์ด้วยการขอราคา AAPL โดยใช้คีย์ที่ส่งมาหรือคีย์ที่บันทึกไว้ */
     public function apiTest(): void
     {
         $userId   = Auth::userId();

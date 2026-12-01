@@ -5,7 +5,7 @@
 
 class StockApiKey
 {
-    const PROVIDERS = ['finnhub', 'alphavantage', 'twelvedata'];
+    const PROVIDERS = ['finnhub', 'fmp', 'alpaca', 'twelvedata', 'alphavantage'];
 
     public static function listForUser(int $userId): array
     {

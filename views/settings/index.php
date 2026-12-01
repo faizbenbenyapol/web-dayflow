@@ -455,8 +455,11 @@ window.dashboardDefaults = <?= jsonForScript(DashboardLayout::defaults()) ?>;
     <h2>API สำหรับราคาหุ้น</h2>
     <p class="form-hint">เชื่อมต่อผู้ให้บริการเพื่อดึงราคาปัจจุบันมาคำนวณกำไรขาดทุนในหน้า "หุ้น" ใช้ฟรีได้ตามโควตาของแต่ละเจ้า ลงทะเบียนแล้วนำ API key มาใส่</p>
     <div id="stockKeysList"><div class="skel-row"><span class="skel skel-w-52"></span></div></div>
+    <p class="form-hint">Yahoo Finance ใช้ได้เลยไม่ต้องมีคีย์ ใช้เป็นตัวสำรองสุดท้าย</p>
     <ul class="help-list">
         <li>Finnhub (<a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io</a>) 60 ครั้งต่อนาที รองรับ US และ SET (<code>.BK</code>)</li>
+        <li>Financial Modeling Prep (<a href="https://financialmodelingprep.com/" target="_blank" rel="noopener">financialmodelingprep.com</a>) ฟรีแบบจำกัดจำนวนครั้งต่อวัน รองรับหุ้นสหรัฐ</li>
+        <li>Alpaca (<a href="https://alpaca.markets/" target="_blank" rel="noopener">alpaca.markets</a>) ใส่เป็น <code>KEY_ID:SECRET</code> รองรับหุ้นสหรัฐเท่านั้น</li>
         <li>Alpha Vantage (<a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">alphavantage.co</a>) 25 ครั้งต่อวัน</li>
         <li>Twelve Data (<a href="https://twelvedata.com/register" target="_blank" rel="noopener">twelvedata.com</a>) 800 ครั้งต่อวัน</li>
     </ul>

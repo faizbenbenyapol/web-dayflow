@@ -10,6 +10,8 @@
     // ---------- Stock API keys ----------
     const STOCK_PROVIDERS = [
         { id: 'finnhub',      label: 'Finnhub',       help: 'ฟรี 60 req/min รองรับ US + SET (.BK)' },
+        { id: 'fmp',          label: 'Financial Modeling Prep (FMP)', help: 'ฟรีแบบจำกัดจำนวนครั้งต่อวัน · หุ้นสหรัฐ' },
+        { id: 'alpaca',       label: 'Alpaca',        help: 'ใส่เป็น KEY_ID:SECRET · หุ้นสหรัฐเท่านั้น' },
         { id: 'alphavantage', label: 'Alpha Vantage', help: 'ฟรี 25 req/day' },
         { id: 'twelvedata',   label: 'Twelve Data',   help: 'ฟรี 800 req/day' },
     ];

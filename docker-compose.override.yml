@@ -14,6 +14,10 @@ services:
       # AI ปลอม (ด้านล่าง) อยู่ในเครือข่ายภายในของ Docker ผู้ใช้ที่กำหนด URL เองจึงต้องชี้ที่อยู่ภายในได้
       # production ไม่โหลดไฟล์นี้ ค่าเริ่มต้นยังบล็อกที่อยู่ภายใน (กัน SSRF)
       AI_ALLOW_PRIVATE_URLS: "true"
+      # แหล่งราคาหุ้นปลอม (router เดียวกับ fake-llm) เพื่อไม่ให้การทดสอบออกอินเทอร์เน็ตจริง
+      STOCK_YAHOO_BASE: ${STOCK_YAHOO_BASE-http://fake-llm:8091}
+      STOCK_FMP_BASE: ${STOCK_FMP_BASE-http://fake-llm:8091}
+      STOCK_ALPACA_BASE: ${STOCK_ALPACA_BASE-http://fake-llm:8091}
 
   # Google ปลอมสำหรับทดสอบ Google Sign-In (tests/fake-google/router.php)
   fake-google:

@@ -73,7 +73,7 @@ function eventsOn(date) {
 }
 
 function renderCalendar(year, month) {
-    document.getElementById('calMonthLabel').textContent = THAI_MONTHS[month - 1] + ' ' + (year + 543);
+    document.getElementById('calMonthLabel').textContent = THAI_MONTHS[month - 1] + ' ' + year;
 
     const total = monthEvents.length;
     document.getElementById('plannerTally').textContent =
@@ -119,7 +119,7 @@ function renderCalendar(year, month) {
         const cell = document.createElement('button');
         cell.type = 'button';
         cell.className = 'calendar-cell';
-        cell.setAttribute('aria-label', when.getDate() + ' ' + THAI_MONTHS[when.getMonth()] + ' ' + (when.getFullYear() + 543)
+        cell.setAttribute('aria-label', formatDate(date)
             + (evs.length ? ' มี ' + evs.length + ' กิจกรรม' : ''));
         cell.setAttribute('aria-pressed', date === selectedDate ? 'true' : 'false');
         if (isOther) cell.classList.add('other-month');
@@ -198,7 +198,7 @@ async function loadDayPanel(date, animate) {
     document.getElementById('dayMon').textContent = THAI_MONTHS[d.getMonth()].slice(0, 3) + '.';
     document.getElementById('dayPanelDate').textContent = 'วัน' + THAI_DAYS_FULL[d.getDay()];
     document.getElementById('dayPanelSub').textContent =
-        d.getDate() + ' ' + THAI_MONTHS[d.getMonth()] + ' ' + (d.getFullYear() + 543)
+        formatDate(date)
         + ' · ' + (days === 0 ? 'วันนี้' : days > 0 ? 'อีก ' + days + ' วัน' : Math.abs(days) + ' วันที่แล้ว');
     if (animate) turnSheet();
 

@@ -261,18 +261,14 @@ function appDecrypt(string $payload): string
 }
 
 /**
- * Format date in Thai Buddhist calendar style
+ * วันที่แบบวัน/เดือน/ปี ค.ศ. สองหลัก เช่น 01/12/2026 (ไม่ใช่วันที่ พ.ศ.)
  */
 function thaiDate(string $date): string
 {
     if (!$date) return '';
     $ts = strtotime($date);
-    $months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.',
-               'ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-    $d = (int)date('j', $ts);
-    $m = $months[(int)date('n', $ts) - 1];
-    $y = (int)date('Y', $ts) + 543;
-    return "$d $m $y";
+    if ($ts === false) return '';
+    return date('d/m/Y', $ts);
 }
 
 /**

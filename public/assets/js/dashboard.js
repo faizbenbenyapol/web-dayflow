@@ -81,12 +81,9 @@
 
     /* ---------- sections ---------- */
 
-    /** แปลงวันที่ YYYY-MM-DD เป็นรูปแบบสั้น เช่น "20 พ.ย." */
+    /** วันที่แบบวัน/เดือน/ปี ค.ศ. เช่น 20/11/2026 */
     function formatShortDate(dateStr) {
-        if (!dateStr) return '';
-        const d = parseServerDate(dateStr);
-        const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-        return d.getDate() + ' ' + months[d.getMonth()];
+        return formatDate(dateStr);
     }
 
     /** สร้างบรรทัดเมต้าของงานค้าง: "เลย N วัน · วันเดิม" พร้อมบอกงานทำซ้ำ */
@@ -368,7 +365,7 @@
             const days = daysUntil(sub.next_due_date);
             const late = days < 0;
             sum += Number(sub.amount) || 0;
-            return `<tr><td>${esc(sub.name)}<span class="meta">${WEEKDAY[when.getDay()]} ${formatDate(sub.next_due_date).replace(/ \d{4}$/, '')} · `
+            return `<tr><td>${esc(sub.name)}<span class="meta">${WEEKDAY[when.getDay()]} ${formatDate(sub.next_due_date)} · `
                 + `${late ? `<span class="text-danger">เกิน ${Math.abs(days)} วัน</span>` : dayWord(sub.next_due_date)}</span></td>`
                 + `<td class="num">${money(Number(sub.amount) || 0)}</td></tr>`;
         });

@@ -150,7 +150,7 @@ $renderSection = function (string $key) use ($sectionDef, $skeleton, $sectionTon
     <header class="page-head today-head">
         <div class="today-title">
             <h1><?= h($thaiDays[(int)$now->format('w')]) ?> <?= (int)$now->format('j') ?> <?= h($thaiMonthsShort[$month]) ?></h1>
-            <div class="sub"><?= (int)$now->format('Y') + 543 ?> · สัปดาห์ที่ <?= (int)$now->format('W') ?></div>
+            <div class="sub"><?= (int)$now->format('Y') ?> · สัปดาห์ที่ <?= (int)$now->format('W') ?></div>
             <div class="tally" id="todayTally" aria-live="polite"><span class="skel skel-wide"></span></div>
         </div>
     </header>

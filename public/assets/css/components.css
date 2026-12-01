@@ -584,6 +584,60 @@
     cursor: not-allowed;
 }
 
+/* The native date control keeps the value but is moved out of sight; a text
+   field beside it shows DD/MM/YYYY (Gregorian) and a button opens the picker. */
+.date-field {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-1);
+}
+
+.date-field .date-display {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.date-field .date-picker-btn {
+    width: 40px;
+    height: auto;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r-control);
+    background: var(--paper);
+    color: var(--pencil);
+}
+
+.date-field .date-picker-btn:hover {
+    border-color: var(--edge);
+    background: var(--paper-sunk);
+    color: var(--ink);
+}
+
+.date-field .date-picker-btn:disabled {
+    background: var(--paper-sunk);
+    color: var(--pencil);
+    cursor: not-allowed;
+}
+
+.date-display[aria-invalid="true"] {
+    border-color: var(--stamp-red);
+}
+
+/* Visually hidden, not display:none: the picker still needs a rendered control. */
+.date-native-hidden {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    min-height: 0 !important;
+    max-height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0 0 0 0) !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
 textarea.form-control {
     min-height: 88px;
     resize: vertical;

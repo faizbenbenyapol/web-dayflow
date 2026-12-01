@@ -752,11 +752,9 @@ async function loadTaskHistory(taskId) {
     }
 }
 
-/** วันเวลาสั้น ๆ ของบรรทัดประวัติ เช่น "24 พ.ย. 09:02" */
+/** วันเวลาสั้น ๆ ของบรรทัดประวัติ เช่น "01/12/2026 09:02 น." */
 function historyWhen(stamp) {
-    const d = new Date(String(stamp).replace(' ', 'T'));
-    return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' '
-        + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    return formatDateTime(stamp);
 }
 
 /**

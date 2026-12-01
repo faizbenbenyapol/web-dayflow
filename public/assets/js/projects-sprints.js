@@ -63,20 +63,12 @@ function sumTaskPoints(tasks) {
     return { total, done };
 }
 
-/** วันที่สั้นแบบ "16–29 พ.ย." หรือ "30 พ.ย.–13 ธ.ค." ของช่วงรอบงาน */
+/** วันที่สั้นแบบวัน/เดือน/ปี ค.ศ. เช่น "16/11/2026 – 29/11/2026" ของช่วงรอบงาน */
 function sprintRange(startDate, endDate) {
-    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
-        'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     if (!startDate && !endDate) return '';
     if (!startDate) return formatDate(endDate);
     if (!endDate) return formatDate(startDate);
-    const start = parseServerDate(startDate);
-    const end = parseServerDate(endDate);
-    if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) {
-        return start.getDate() + '–' + end.getDate() + ' ' + months[end.getMonth()];
-    }
-    return start.getDate() + ' ' + months[start.getMonth()] + '–'
-        + end.getDate() + ' ' + months[end.getMonth()];
+    return formatDate(startDate) + ' – ' + formatDate(endDate);
 }
 
 /** คำบอกเวลาที่เหลือถึงวันจบของรอบ โดยนับจากวันของเซิร์ฟเวอร์ */

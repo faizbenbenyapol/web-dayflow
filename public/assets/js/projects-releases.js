@@ -31,7 +31,7 @@ function releaseTasks(id) {
         .sort((a, b) => Number(a.number) - Number(b.number));
 }
 
-/** หัวบรรทัดของข้อความที่คัดลอก: "v1.4 (10 พ.ย. 2569)" */
+/** หัวบรรทัดของข้อความที่คัดลอก: "v1.4 (10/11/2026)" */
 function releaseTitleLine(release) {
     const date = release.released_at || release.release_date;
     return release.name + (date ? ' (' + formatDate(String(date).slice(0, 10)) + ')' : '');

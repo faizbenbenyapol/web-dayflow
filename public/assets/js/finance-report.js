@@ -40,10 +40,7 @@ function setExportType(type) {
 }
 
 function buildPrintTemplate(list, totals, periodText) {
-    const today = new Date().toLocaleDateString('th-TH', {
-        year: 'numeric', month: 'long', day: 'numeric',
-        hour: '2-digit', minute: '2-digit'
-    });
+    const today = formatDateTime(new Date().toISOString());
 
     // Sort transactions chronologically
     const sortedList = [...list].sort((a, b) => new Date(a.txn_date) - new Date(b.txn_date));
@@ -223,7 +220,7 @@ async function generatePdfReport() {
             const [y, m] = mVal.split('-');
             const thaiMonthsFull = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
                 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-            periodText = `ประจำเดือน ${thaiMonthsFull[parseInt(m) - 1]} ${parseInt(y) + 543}`;
+            periodText = `ประจำเดือน ${thaiMonthsFull[parseInt(m) - 1]} ${parseInt(y)}`;
         } else {
             const start = document.getElementById('exportStartDate').value;
             const end = document.getElementById('exportEndDate').value;

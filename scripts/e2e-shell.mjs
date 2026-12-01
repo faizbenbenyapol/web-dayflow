@@ -314,6 +314,14 @@ async function main() {
         await click(tab, '[data-act="openAddEvent"]');
         await sleep(300);
         check(await tab.eval(`document.getElementById('eventModal').classList.contains('active')`), '"เพิ่มกิจกรรม" opens the dialog');
+        // ช่องวันที่จริงยังเก็บค่า YYYY-MM-DD แต่สิ่งที่คนเห็นเป็น วัน/เดือน/ปี ค.ศ.
+        const eventStartDisplay = await tab.eval(`document.getElementById('eventStart-display')?.value || ''`);
+        check(/^\d{2}\/\d{2}\/\d{4} 08:00$/.test(eventStartDisplay), 'the start date is shown as DD/MM/YYYY', eventStartDisplay);
+        await fill(tab, '#eventRepeatUntil-display', '05/12/2026');
+        check(await tab.eval(`document.getElementById('eventRepeatUntil').value`) === '2026-12-05', 'typing DD/MM/YYYY writes the native value');
+        await tab.eval(`document.getElementById('eventRepeatUntil').value = '2026-12-07'`);
+        check(await tab.eval(`document.getElementById('eventRepeatUntil-display').value`) === '07/12/2026', 'setting the native value redraws the visible field');
+        await tab.eval(`document.getElementById('eventRepeatUntil').value = ''`);
         await click(tab, '.color-dot[aria-label="เขียว"]');
         check(await tab.eval(`document.getElementById('eventColor').value`) === '#10b981', 'a colour can be picked');
         check(await tab.eval(`document.querySelector('.color-dot[aria-label="เขียว"]').getAttribute('aria-checked')`) === 'true', 'and says it is chosen');

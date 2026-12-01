@@ -74,9 +74,7 @@
         const formatDate = value => {
             if (!value) return 'ยังไม่มีข้อมูล';
             const date = new Date(String(value).replace(' ', 'T'));
-            return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('th-TH', {
-                dateStyle: 'medium', timeStyle: 'short'
-            });
+            return Number.isNaN(date.getTime()) ? String(value) : formatDateTime(value);
         };
         const deviceName = ua => {
             const value = String(ua || '');
@@ -281,9 +279,13 @@
         if (!sel || !clock) return;
         const update = () => {
             try {
-                clock.textContent = new Date().toLocaleString('th-TH', {
-                    timeZone: sel.value, dateStyle: 'full', timeStyle: 'medium'
-                });
+                // en-GB ให้วันมาก่อนเดือนและปี ค.ศ.; รูปแบบมี comma คั่นวันที่กับเวลา
+                clock.textContent = new Intl.DateTimeFormat('en-GB', {
+                    timeZone: sel.value,
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit',
+                    hourCycle: 'h23'
+                }).format(new Date()).replace(',', '');
             } catch (_) { clock.textContent = new Date().toString(); }
         };
         update();

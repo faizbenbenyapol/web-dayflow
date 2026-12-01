@@ -558,9 +558,9 @@ function taskCalChipHtml(task) {
         + escHtml(task.title || '') + '</button>';
 }
 
-/** ป้ายวันที่ในรายการตามวัน (agenda) เช่น '5 พ.ย.' และต่อท้าย ' (วันนี้)' เมื่อเป็นวันนี้ */
+/** ป้ายวันที่ในรายการตามวัน (agenda) เช่น '01/12/2026' และต่อท้าย ' (วันนี้)' เมื่อเป็นวันนี้ */
 function agendaDayLabel(dateStr, today) {
-    const text = formatDate(dateStr).replace(/\s*\d{4}\s*$/, '');
+    const text = formatDate(dateStr);
     return escHtml(text) + (dateStr === today ? ' (วันนี้)' : '');
 }
 
@@ -575,7 +575,7 @@ function renderTaskCalendar() {
     const monthPrefix = isoDateStr(year, month + 1, 1).slice(0, 7);
 
     const titleEl = document.getElementById('taskCalTitle');
-    if (titleEl) titleEl.textContent = THAI_MONTHS[month] + ' ' + (year + 543);
+    if (titleEl) titleEl.textContent = THAI_MONTHS[month] + ' ' + year;
 
     const byDate = new Map();
     tasks.forEach(task => {

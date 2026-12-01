@@ -10,7 +10,7 @@
     // ---- Helpers ----
     function fmtDate(d) {
         if (!d) return null;
-        return parseServerDate(d).toLocaleString('th-TH');
+        return formatDateTime(d);
     }
     // The server says whether a link has run out; its expires_at is a wall
     // clock in the server's time zone, not one this browser can compare.

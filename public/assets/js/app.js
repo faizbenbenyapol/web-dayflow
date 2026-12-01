@@ -444,21 +444,18 @@ function parseServerDate(value) {
     return new Date(s);
 }
 
+/** วันที่แบบวัน/เดือน/ปี ค.ศ. เช่น 01/12/2026 (เดิมเป็น พ.ศ.) */
 function formatDate(dateStr) {
     if (!dateStr) return '';
     const d = parseServerDate(dateStr);
-    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
-        'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-    return d.getDate() + ' ' + months[d.getMonth()] + ' ' + (d.getFullYear() + 543);
+    return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
 }
 
+/** วันที่และเวลาแบบวัน/เดือน/ปี ค.ศ. เช่น 01/12/2026 08:00 น. */
 function formatDateTime(dateStr) {
     if (!dateStr) return '';
     const d = parseServerDate(dateStr);
-    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
-        'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-    const time = d.toTimeString().slice(0, 5);
-    return d.getDate() + ' ' + months[d.getMonth()] + ' ' + (d.getFullYear() + 543) + ' ' + time + ' น.';
+    return formatDate(dateStr) + ' ' + d.toTimeString().slice(0, 5) + ' น.';
 }
 
 /** Today as YYYY-MM-DD in the visitor's own time zone (toISOString would give UTC's date). */
@@ -725,3 +722,197 @@ function hideElement(id) {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
 }
+
+/* =====================================================
+   Date inputs show day first
+   A browser draws <input type="date"> in the OS locale (12/01/2026, month
+   first). The real control stays in the form and keeps the value the API
+   expects (YYYY-MM-DD / YYYY-MM-DDTHH:MM); a text field beside it speaks
+   DD/MM/YYYY (Gregorian, ค.ศ.) and writes the value back.
+===================================================== */
+
+const DATE_INPUT_SELECTOR = 'input[type="date"], input[type="datetime-local"]';
+
+/** แปลงค่าจริง YYYY-MM-DD[T]HH:MM เป็นข้อความ DD/MM/YYYY (และเวลาเมื่อเป็น datetime) */
+function dateInputDisplayValue(iso, withTime) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(iso || ''));
+    if (!m) return '';
+    const date = m[3] + '/' + m[2] + '/' + m[1];
+    return withTime ? date + ' ' + (m[4] || '00') + ':' + (m[5] || '00') : date;
+}
+
+/** อ่านข้อความ DD/MM/YYYY (หรือ D/M/YYYY [HH:MM]) คืนค่าจริง หรือ null เมื่อไม่ถูกต้อง */
+function parseDateInputDisplay(text, withTime, currentValue) {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2}))?$/.exec(String(text).trim());
+    if (!m) return null;
+    const day = Number(m[1]);
+    const month = Number(m[2]);
+    const year = Number(m[3]);
+    const check = new Date(year, month - 1, day);
+    if (check.getFullYear() !== year || check.getMonth() !== month - 1 || check.getDate() !== day) return null;
+    const pad = n => String(n).padStart(2, '0');
+    if (!withTime) return year + '-' + pad(month) + '-' + pad(day);
+    let hour;
+    let minute;
+    if (m[4] !== undefined) {
+        hour = Number(m[4]);
+        minute = Number(m[5]);
+    } else {
+        // ไม่ได้พิมพ์เวลามา: คงเวลาเดิมของช่องไว้
+        const current = /T(\d{2}):(\d{2})/.exec(String(currentValue || ''));
+        hour = current ? Number(current[1]) : 0;
+        minute = current ? Number(current[2]) : 0;
+    }
+    if (hour > 23 || minute > 59) return null;
+    return year + '-' + pad(month) + '-' + pad(day) + 'T' + pad(hour) + ':' + pad(minute);
+}
+
+/** เพิ่มช่องข้อความ DD/MM/YYYY คู่กับอินพุตวันที่จริง โดยของจริงยังเก็บค่าที่ API ต้องการ */
+function enhanceDateInput(native) {
+    if (!native || native.dataset.dateEnhanced) return;
+    const withTime = native.type === 'datetime-local';
+    native.dataset.dateEnhanced = '1';
+
+    const display = document.createElement('input');
+    display.type = 'text';
+    display.className = 'form-control date-display';
+    display.autocomplete = 'off';
+    display.inputMode = 'numeric';
+    display.placeholder = withTime ? 'DD/MM/YYYY HH:MM' : 'DD/MM/YYYY';
+    display.setAttribute('data-date-display-for', native.id || '');
+    if (native.id) display.id = native.id + '-display';
+
+    const picker = document.createElement('button');
+    picker.type = 'button';
+    picker.className = 'icon-btn date-picker-btn';
+    picker.setAttribute('aria-label', 'เปิดปฏิทิน');
+    picker.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-today"/></svg>';
+
+    const wrap = document.createElement('span');
+    wrap.className = 'date-field';
+    wrap.appendChild(display);
+    wrap.appendChild(picker);
+    native.parentNode.insertBefore(wrap, native.nextSibling);
+
+    // ของจริงยังอยู่ในฟอร์มและเก็บค่า แต่ซ่อนจากสายตาและแท็บ
+    native.classList.add('date-native-hidden');
+    native.tabIndex = -1;
+    native.setAttribute('aria-hidden', 'true');
+
+    // ป้ายที่ชี้ของจริงควรชี้ช่องที่คนเห็นและพิมพ์แทน
+    if (native.id) {
+        const labelTarget = window.CSS && CSS.escape ? CSS.escape(native.id) : native.id;
+        document.querySelectorAll('label[for="' + labelTarget + '"]').forEach(label => {
+            label.htmlFor = display.id;
+        });
+    }
+    ['aria-label', 'aria-labelledby', 'aria-describedby'].forEach(attr => {
+        if (native.hasAttribute(attr)) display.setAttribute(attr, native.getAttribute(attr));
+    });
+
+    if (native.required) {
+        display.required = true;
+        native.required = false; // browser ไม่ควรชี้ validation ไปที่ช่องที่ซ่อนอยู่
+    }
+    if (native.hasAttribute('min')) display.dataset.min = native.getAttribute('min');
+    if (native.hasAttribute('max')) display.dataset.max = native.getAttribute('max');
+    display.disabled = native.disabled;
+    picker.disabled = native.disabled;
+
+    // อ่าน/เขียนค่าจริงผ่าน accessor ของเบราว์เซอร์; ห่อ value ของ instance
+    // เพื่อให้ native.value = ... จากโค้ดเดิมอัปเดตช่องที่เห็นด้วย
+    const valueDescriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+
+    function refresh() {
+        const next = dateInputDisplayValue(valueDescriptor.get.call(native), withTime);
+        if (display.value !== next) display.value = next;
+        display.removeAttribute('aria-invalid');
+    }
+
+    function write(iso) {
+        valueDescriptor.set.call(native, iso);
+        refresh();
+        native.dispatchEvent(new Event('input', { bubbles: true }));
+        native.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function validRange(iso) {
+        const datePart = iso.slice(0, 10);
+        if (display.dataset.min && datePart < display.dataset.min) return false;
+        if (display.dataset.max && datePart > display.dataset.max) return false;
+        return true;
+    }
+
+    display.addEventListener('input', () => {
+        const iso = parseDateInputDisplay(display.value, withTime, valueDescriptor.get.call(native));
+        if (iso === null) {
+            display.removeAttribute('aria-invalid');
+            return;
+        }
+        if (!validRange(iso)) {
+            display.setAttribute('aria-invalid', 'true');
+            return;
+        }
+        write(iso);
+    });
+
+    display.addEventListener('blur', () => {
+        const iso = parseDateInputDisplay(display.value, withTime, valueDescriptor.get.call(native));
+        if (display.value.trim() === '') {
+            if (valueDescriptor.get.call(native) !== '') write('');
+            else display.removeAttribute('aria-invalid');
+            return;
+        }
+        if (iso === null) {
+            display.setAttribute('aria-invalid', 'true');
+            return;
+        }
+        refresh();
+    });
+
+    picker.addEventListener('click', () => {
+        try {
+            if (typeof native.showPicker === 'function') native.showPicker();
+            else native.focus();
+        } catch (_) {
+            native.focus();
+        }
+    });
+
+    // ตัวเลือกของเบราว์เซอร์เขียนค่าลงของจริงโดยไม่ยิง event ที่โค้ดนี้ห่อไว้
+    native.addEventListener('input', refresh);
+    native.addEventListener('change', refresh);
+    if (native.form) native.form.addEventListener('reset', () => setTimeout(refresh, 0));
+
+    Object.defineProperty(native, 'value', {
+        configurable: true,
+        enumerable: true,
+        get() { return valueDescriptor.get.call(this); },
+        set(value) {
+            valueDescriptor.set.call(this, value);
+            refresh();
+        },
+    });
+
+    refresh();
+}
+
+/** ปรับอินพุตวันที่ทั้งหมดใต้ root; เรียกซ้ำได้เมื่อมีอินพุตใหม่ */
+function enhanceDateInputs(root) {
+    (root || document).querySelectorAll(DATE_INPUT_SELECTOR + ':not([data-date-enhanced])').forEach(enhanceDateInput);
+}
+
+(function watchDateInputs() {
+    const start = () => {
+        enhanceDateInputs(document);
+        new MutationObserver(records => {
+            records.forEach(record => record.addedNodes.forEach(node => {
+                if (node.nodeType !== Node.ELEMENT_NODE) return;
+                if (node.matches && node.matches(DATE_INPUT_SELECTOR)) enhanceDateInput(node);
+                if (node.querySelectorAll) enhanceDateInputs(node);
+            }));
+        }).observe(document.body, { childList: true, subtree: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();

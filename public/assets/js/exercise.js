@@ -29,7 +29,7 @@ function showListError(id, retry) {
 
 async function loadWorkouts() {
     const [year, month] = exMonth.split('-').map(Number);
-    document.getElementById('monthLabel').textContent = MONTHS_FULL[month - 1] + ' ' + (year + 543);
+    document.getElementById('monthLabel').textContent = MONTHS_FULL[month - 1] + ' ' + year;
     try {
         const data = await apiFetch(BASE_URL + '/api/exercise?limit=100&month=' + exMonth);
         workouts = data.workouts || [];

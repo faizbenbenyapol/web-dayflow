@@ -350,37 +350,3 @@
     }
 }
 
-/* ---------- จดด่วนบนหน้าวันนี้ (โน้ต v2, REQ-N1) ---------- */
-.qc-today {
-    margin-bottom: var(--space-4);
-}
-.qc-today-text {
-    display: block;
-    width: 100%;
-    min-height: 56px;
-    resize: vertical;
-    padding: var(--space-3) var(--space-4);
-    border: 1.5px solid var(--edge);
-    border-radius: var(--r-card);
-    background: var(--paper);
-    color: var(--ink);
-    font: inherit;
-}
-.qc-today-text:focus-visible {
-    outline: 2.5px solid var(--ink);
-    outline-offset: -2px;
-}
-.qc-today-foot {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    margin-top: var(--space-2);
-}
-.qc-today-hint {
-    font-size: 0.75rem;
-    color: var(--pencil);
-    margin-right: auto;
-}
-@media (max-width: 640px) {
-    .qc-today-hint { display: none; }
-}

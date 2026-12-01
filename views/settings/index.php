@@ -377,7 +377,6 @@ $groupNotes = [
                 'subscriptions' => 'ตัดเงินใน 7 วัน',
                 'workout'       => 'ร่างกายและโฟกัส',
                 'projects'      => 'โปรเจคล่าสุด',
-                'notes'         => 'โน้ตล่าสุด',
                 'stocks'        => 'หุ้น',
                 'transfer'      => 'ส่งไฟล์ล่าสุด',
             ];

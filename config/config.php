@@ -74,6 +74,18 @@ define('STOCK_YAHOO_BASE',  envValue('STOCK_YAHOO_BASE', 'https://query1.finance
 define('STOCK_FMP_BASE',    envValue('STOCK_FMP_BASE', 'https://financialmodelingprep.com'));
 define('STOCK_ALPACA_BASE', envValue('STOCK_ALPACA_BASE', 'https://data.alpaca.markets'));
 
+// --- Stock news and economic feeds ---
+// ที่อยู่ต้นทางของแหล่งข่าว/ข้อมูลเศรษฐกิจ; ชุดทดสอบชี้ไปตัวปลอม (docker-compose.override.yml)
+define('STOCK_MARKETAUX_BASE',      envValue('STOCK_MARKETAUX_BASE', 'https://api.marketaux.com'));
+define('STOCK_FRED_BASE',           envValue('STOCK_FRED_BASE', 'https://api.stlouisfed.org'));
+define('STOCK_BOT_BASE',            envValue('STOCK_BOT_BASE', 'https://apigw1.bot.or.th'));
+define('STOCK_SEC_TICKERS_BASE',    envValue('STOCK_SEC_TICKERS_BASE', 'https://www.sec.gov'));
+define('STOCK_SEC_SUBMISSIONS_BASE', envValue('STOCK_SEC_SUBMISSIONS_BASE', 'https://data.sec.gov'));
+// ลิงก์เอกสารใน SEC ต้องเป็น sec.gov จริงเสมอ จึงไม่ให้ env ของแท่นทดสอบเขียนทับ
+define('STOCK_SEC_ARCHIVE_BASE', 'https://www.sec.gov');
+// SEC บังคับให้ระบุผู้เรียกใน User-Agent และอีเมลต้องเป็นโดเมนจริง (admin@localhost โดน 403) ควรตั้งเป็นอีเมลของเจ้าของเว็บ
+define('SEC_USER_AGENT', envValue('SEC_USER_AGENT', 'DayFlow/1.0 (self-hosted; admin@example.com)'));
+
 // --- Web Push (VAPID) ---
 // Generate once with: php scripts/generate-vapid-keys.php
 // Leaving these empty simply disables browser notifications.

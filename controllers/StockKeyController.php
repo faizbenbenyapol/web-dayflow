@@ -51,8 +51,11 @@ class StockKeyController
         if ($apiKey === '') Response::json(['error' => 'ยังไม่มี API key'], 422);
 
         try {
-            $q = StockQuote::fetch($provider, $apiKey, 'AAPL');
-            Response::json(['ok' => true, 'message' => 'ใช้งานได้ · AAPL = ' . $q['price']]);
+            if (in_array($provider, StockApiKey::PRICE_PROVIDERS, true)) {
+                $q = StockQuote::fetch($provider, $apiKey, 'AAPL');
+                Response::json(['ok' => true, 'message' => 'ใช้งานได้ · AAPL = ' . $q['price']]);
+            }
+            Response::json(['ok' => true, 'message' => StockFeed::testProvider($provider, $apiKey)]);
         } catch (Throwable $e) {
             Response::json(['error' => $e->getMessage()], 400);
         }

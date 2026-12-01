@@ -34,7 +34,7 @@ final class StockQuote
     {
         $lastError = null;
 
-        foreach (StockApiKey::PROVIDERS as $provider) {
+        foreach (StockApiKey::PRICE_PROVIDERS as $provider) {
             $key = StockApiKey::get($userId, $provider);
             if ($key === '') continue;
             try {

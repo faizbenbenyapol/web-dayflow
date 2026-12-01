@@ -109,6 +109,9 @@ $readOnly = Auth::isReadOnly();
         <button class="tab" type="button" role="tab" aria-selected="false" data-stk-tab="screenshots">รูปภาพพอร์ต</button>
         <button class="tab" type="button" role="tab" aria-selected="false" data-stk-tab="chart">กราฟ</button>
         <button class="tab" type="button" role="tab" aria-selected="false" data-stk-tab="analysis">วิเคราะห์ด้วย AI</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-stk-tab="news">ข่าว</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-stk-tab="filings">งบ/เอกสาร (SEC)</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-stk-tab="economy">เศรษฐกิจ</button>
     </div>
 
     <!-- Trades -->
@@ -244,6 +247,65 @@ $readOnly = Auth::isReadOnly();
         </div>
 
         <div id="stkAnalyzeResult" class="stk-result" aria-live="polite" hidden></div>
+    </div>
+
+    <!-- Marketaux headlines -->
+    <div class="stk-panel" data-stk-panel="news" hidden>
+        <p class="stk-note">พาดหัวข่าวล่าสุดของหุ้นในพอร์ตและรายการที่ติดตาม จาก Marketaux</p>
+        <div class="table-wrap">
+            <table class="table" aria-label="ข่าวหุ้น">
+                <thead>
+                    <tr>
+                        <th scope="col">พาดหัว</th>
+                        <th scope="col">แหล่งข่าว</th>
+                        <th scope="col">เวลา</th>
+                        <th scope="col">หุ้นที่เกี่ยวข้อง</th>
+                    </tr>
+                </thead>
+                <tbody id="stkNewsList">
+                    <tr><td colspan="4"><span class="skel skel-w-60"></span></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- SEC EDGAR filings -->
+    <div class="stk-panel" data-stk-panel="filings" hidden>
+        <p class="stk-note">เอกสาร 10-K, 10-Q และ 8-K ล่าสุดที่บริษัทสหรัฐยื่นต่อ SEC EDGAR ไม่ต้องใช้คีย์</p>
+        <div class="stk-filters">
+            <label class="form-label" for="stkSecTicker">หุ้นสหรัฐในพอร์ต</label>
+            <select class="form-control" id="stkSecTicker" data-act="loadStockFilings" data-args='["$value"]' data-on="change">
+                <option value="">กำลังโหลด…</option>
+            </select>
+        </div>
+        <div class="table-wrap">
+            <table class="table" aria-label="เอกสาร SEC">
+                <thead>
+                    <tr>
+                        <th scope="col">แบบฟอร์ม</th>
+                        <th scope="col">วันที่ยื่น</th>
+                        <th scope="col">รอบบัญชี</th>
+                        <th scope="col">เอกสาร</th>
+                    </tr>
+                </thead>
+                <tbody id="stkFilingsList">
+                    <tr><td colspan="4"><span class="skel skel-w-52"></span></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- FRED and BOT economic data -->
+    <div class="stk-panel" data-stk-panel="economy" hidden>
+        <p class="stk-note">ภาพรวมเศรษฐกิจสหรัฐจาก FRED และอัตราแลกเปลี่ยน USD/THB จากธนาคารแห่งประเทศไทย</p>
+        <div class="stk-note" id="stkEconomyStatus" aria-live="polite" hidden></div>
+        <div class="facts stk-econ" id="stkEconomyCards" aria-live="polite">
+            <div class="fact"><div class="k"><span class="skel skel-w-45"></span></div><div class="v"><span class="skel skel-w-52"></span></div></div>
+            <div class="fact"><div class="k"><span class="skel skel-w-45"></span></div><div class="v"><span class="skel skel-w-52"></span></div></div>
+            <div class="fact"><div class="k"><span class="skel skel-w-45"></span></div><div class="v"><span class="skel skel-w-52"></span></div></div>
+            <div class="fact"><div class="k"><span class="skel skel-w-45"></span></div><div class="v"><span class="skel skel-w-52"></span></div></div>
+            <div class="fact"><div class="k"><span class="skel skel-w-45"></span></div><div class="v"><span class="skel skel-w-52"></span></div></div>
+        </div>
     </div>
 </section>
 

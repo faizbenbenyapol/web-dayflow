@@ -85,6 +85,9 @@ function showStockPanel(tab) {
         if (stkValueChart) stkValueChart.resize();
         if (stkPlChart) stkPlChart.resize();
     }
+    if (name === 'news') loadStockNews();
+    if (name === 'filings') loadStockFilings();
+    if (name === 'economy') loadStockEconomy();
 }
 
 /** Opens a sub-tab from code, as the AI button on a row does. */
@@ -611,6 +614,206 @@ function drawStockCharts() {
                 return options;
             })(),
         });
+    }
+}
+
+/* ── News, SEC filings and economic data ── */
+
+/** ลิงก์ไปแท็บคีย์หุ้นในหน้าตั้งค่า ใช้ในข้อความ "ยังไม่มีคีย์" */
+function stkSettingsLink(text) {
+    return '<a href="' + escHtml(BASE_URL + '/settings#stock-api') + '">' + escHtml(text) + '</a>';
+}
+
+/** ข้อความบอกว่าขาดคีย์ของแหล่งไหน พร้อมลิงก์ไปหน้าตั้งค่า */
+function stkNeedKeyMessage(label) {
+    return '<strong>ยังไม่ได้ตั้งค่าคีย์ ' + escHtml(label) + '</strong>'
+        + 'เพิ่มคีย์ได้ที่ ' + stkSettingsLink('ตั้งค่า API หุ้น') + ' แล้วกลับมาเปิดแท็บนี้ใหม่';
+}
+
+/** แถว skeleton สำหรับตารางที่กำลังโหลด */
+function stkLoadingRow(colspan, width = 'skel-w-60') {
+    return '<tr><td colspan="' + colspan + '"><span class="skel ' + width + '"></span></td></tr>';
+}
+
+/** skeleton ของการ์ดเศรษฐกิจหนึ่งใบ */
+function stkSkeletonFacts(count) {
+    let out = '';
+    for (let i = 0; i < count; i++) {
+        out += '<div class="fact"><div class="k"><span class="skel skel-w-45"></span></div>'
+            + '<div class="v"><span class="skel skel-w-52"></span></div></div>';
+    }
+    return out;
+}
+
+/** ตัวเลขพร้อมเครื่องหมายบวก/ลบ (จุดทศนิยมตามที่กำหนด) */
+function stkSignedNumber(value, digits = 2) {
+    const n = Number(value);
+    return (n > 0 ? '+' : n < 0 ? STK_MINUS : '') + Math.abs(n).toFixed(digits);
+}
+
+/** โหลดพาดหัวข่าวล่าสุดของหุ้นในพอร์ต/รายการที่ติดตามจาก Marketaux */
+async function loadStockNews() {
+    const body = document.getElementById('stkNewsList');
+    if (!body) return;
+    body.innerHTML = stkLoadingRow(4);
+
+    try {
+        const data = await apiFetch(BASE_URL + '/api/stocks/news');
+        const articles = data.articles || [];
+
+        if (!articles.length) {
+            const hint = (data.symbols || []).length
+                ? 'ยังไม่มีข่าวของหุ้นเหล่านี้ในขณะนี้ ลองรีเฟรชใหม่ภายหลัง'
+                : 'ยังไม่มีหุ้นในพอร์ตหรือรายการที่ติดตาม เพิ่มหุ้นก่อนแล้วข่าวจะมาแสดงที่นี่';
+            body.innerHTML = '<tr><td colspan="4"><div class="stk-empty"><strong>ยังไม่มีข่าว</strong>' + hint + '</div></td></tr>';
+            return;
+        }
+
+        body.innerHTML = articles.map(a => {
+            const title = a.url
+                ? '<a href="' + escHtml(a.url) + '" target="_blank" rel="noopener">' + escHtml(a.title) + '</a>'
+                : escHtml(a.title);
+            const symbols = (a.symbols || []).map(s => '<span class="tag">' + escHtml(s) + '</span>').join(' ');
+            return '<tr><td>' + title + '</td>'
+                + '<td>' + escHtml(a.source || '—') + '</td>'
+                + '<td>' + escHtml(formatDateTime(a.published_at) || '—') + '</td>'
+                + '<td>' + (symbols || STK_DASH) + '</td></tr>';
+        }).join('');
+    } catch (err) {
+        if (err.data && err.data.needs_key) {
+            body.innerHTML = '<tr><td colspan="4"><div class="stk-empty">' + stkNeedKeyMessage('Marketaux') + '</div></td></tr>';
+            return;
+        }
+        body.innerHTML = '<tr><td colspan="4"><div class="stk-empty"><strong>โหลดข่าวไม่สำเร็จ</strong>'
+            + escHtml(err.message || 'ลองอีกครั้งภายหลัง') + '</div></td></tr>';
+    }
+}
+
+/** ใส่รายชื่อหุ้นสหรัฐใน dropdown ของแท็บ SEC */
+function renderSecTickers(select, tickers, active) {
+    if (!select) return;
+    if (!tickers.length) {
+        select.innerHTML = '<option value="">ไม่มีหุ้นสหรัฐ</option>';
+        select.disabled = true;
+        return;
+    }
+    select.disabled = false;
+    select.innerHTML = tickers.map(t =>
+        '<option value="' + escHtml(t) + '"' + (t === active ? ' selected' : '') + '>' + escHtml(t) + '</option>'
+    ).join('');
+}
+
+/** โหลดเอกสาร 10-K/10-Q/8-K ของหุ้นสหรัฐจาก SEC (ไม่ต้องใช้คีย์) */
+async function loadStockFilings(ticker) {
+    const body = document.getElementById('stkFilingsList');
+    const select = document.getElementById('stkSecTicker');
+    if (!body) return;
+
+    const chosen = typeof ticker === 'string' ? ticker : (select?.value || '');
+    body.innerHTML = stkLoadingRow(4, 'skel-w-52');
+
+    try {
+        const params = new URLSearchParams();
+        if (chosen) params.set('ticker', chosen);
+        const data = await apiFetch(BASE_URL + '/api/stocks/filings?' + params.toString());
+        renderSecTickers(select, data.tickers || [], data.ticker || '');
+
+        if (data.us_only) {
+            body.innerHTML = '<tr><td colspan="4"><div class="stk-empty"><strong>SEC ใช้กับบริษัทสหรัฐเท่านั้น</strong>'
+                + escHtml(data.message || '') + '</div></td></tr>';
+            return;
+        }
+        if (!(data.tickers || []).length) {
+            body.innerHTML = '<tr><td colspan="4"><div class="stk-empty"><strong>ยังไม่มีหุ้นสหรัฐในพอร์ต</strong>'
+                + escHtml(data.message || 'SEC แสดงเอกสารของบริษัทสหรัฐเท่านั้น') + '</div></td></tr>';
+            return;
+        }
+
+        const filings = data.filings || [];
+        if (!filings.length) {
+            body.innerHTML = '<tr><td colspan="4"><div class="stk-empty"><strong>ยังไม่มีเอกสาร</strong>ไม่พบ 10-K, 10-Q หรือ 8-K ของ '
+                + escHtml(data.ticker || '') + '</div></td></tr>';
+            return;
+        }
+
+        body.innerHTML = filings.map(f => {
+            const link = f.url
+                ? '<a href="' + escHtml(f.url) + '" target="_blank" rel="noopener">เปิดเอกสาร</a>'
+                : STK_DASH;
+            return '<tr><td><span class="tag">' + escHtml(f.form) + '</span></td>'
+                + '<td>' + escHtml(formatDate(f.filed_at) || '—') + '</td>'
+                + '<td>' + escHtml(formatDate(f.period) || '—') + '</td>'
+                + '<td>' + link + '</td></tr>';
+        }).join('');
+    } catch (err) {
+        body.innerHTML = '<tr><td colspan="4"><div class="stk-empty"><strong>โหลดเอกสาร SEC ไม่สำเร็จ</strong>'
+            + escHtml(err.message || 'ลองอีกครั้งภายหลัง') + '</div></td></tr>';
+    }
+}
+
+/** การ์ดเศรษฐกิจหนึ่งใบ (ใช้สไตล์ .fact เดียวกับยอดรวมด้านบน) */
+function stkEconomyCard(label, value, unit, change, date) {
+    const changeClass = Number(change) > 0 ? 'gain' : Number(change) < 0 ? 'loss' : '';
+    return '<div class="fact"><div class="k">' + escHtml(label) + '</div>'
+        + '<div class="v">' + escHtml(value) + '<small>' + escHtml(unit) + '</small></div>'
+        + (change != null
+            ? '<div class="note ' + changeClass + '">' + escHtml(stkSignedNumber(change)) + ' จากครั้งก่อน</div>'
+            : '')
+        + '<div class="note">' + escHtml(formatDate(date) || '—') + '</div>'
+        + '</div>';
+}
+
+/** โหลดค่าเศรษฐกิจจาก FRED และอัตรา USD/THB จาก BOT */
+async function loadStockEconomy() {
+    const cards = document.getElementById('stkEconomyCards');
+    const status = document.getElementById('stkEconomyStatus');
+    if (!cards) return;
+
+    cards.innerHTML = stkSkeletonFacts(5);
+    if (status) { status.hidden = true; status.innerHTML = ''; }
+
+    try {
+        const data = await apiFetch(BASE_URL + '/api/stocks/economy');
+        const fred = data.fred || {};
+        const bot = data.bot || {};
+        const parts = [];
+        const notes = [];
+
+        if (fred.needs_key) notes.push('FRED: ' + stkSettingsLink('เพิ่มคีย์ FRED'));
+        else if (fred.error) notes.push('FRED: ' + escHtml(fred.error));
+        (fred.cards || []).forEach(c => {
+            parts.push(stkEconomyCard(c.label, Number(c.value).toFixed(2), c.unit || '', c.change, c.date));
+        });
+
+        if (bot.needs_key) notes.push('BOT: ' + stkSettingsLink('เพิ่มคีย์ BOT'));
+        else if (bot.error) notes.push('BOT: ' + escHtml(bot.error));
+        else if (bot.rate != null) {
+            parts.push(stkEconomyCard('USD/THB (BOT)', Number(bot.rate).toFixed(4), 'บาท', null, bot.date));
+            if (bot.policy_rate != null) {
+                parts.push(stkEconomyCard('อัตราดอกเบี้ยนโยบาย (BOT)', Number(bot.policy_rate).toFixed(2), '%', null, bot.policy_date));
+            }
+        }
+
+        cards.innerHTML = parts.length
+            ? parts.join('')
+            : '<div class="fact"><div class="k">ข้อมูลเศรษฐกิจ</div><div class="v">—</div></div>';
+        if (status && notes.length) {
+            status.hidden = false;
+            status.innerHTML = notes.join(' · ');
+        }
+    } catch (err) {
+        if (err.data && err.data.needs_key) {
+            const keys = Array.isArray(err.data.needs_key) ? err.data.needs_key : [err.data.needs_key];
+            const links = keys.map(k => {
+                const label = String(k).toUpperCase();
+                return stkSettingsLink('เพิ่มคีย์ ' + label);
+            }).join(' · ');
+            cards.innerHTML = '<div class="fact"><div class="k">ข้อมูลเศรษฐกิจ</div><div class="v">—</div>'
+                + '<div class="note">ยังไม่ได้ตั้งค่าคีย์ FRED/BOT · ' + links + '</div></div>';
+            return;
+        }
+        cards.innerHTML = '<div class="fact"><div class="k">ข้อมูลเศรษฐกิจ</div><div class="v">—</div>'
+            + '<div class="note">' + escHtml(err.message || 'โหลดไม่สำเร็จ ลองอีกครั้งภายหลัง') + '</div></div>';
     }
 }
 

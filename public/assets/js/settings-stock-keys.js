@@ -14,6 +14,9 @@
         { id: 'alpaca',       label: 'Alpaca',        help: 'ใส่เป็น KEY_ID:SECRET · หุ้นสหรัฐเท่านั้น' },
         { id: 'alphavantage', label: 'Alpha Vantage', help: 'ฟรี 25 req/day' },
         { id: 'twelvedata',   label: 'Twelve Data',   help: 'ฟรี 800 req/day' },
+        { id: 'marketaux',    label: 'Marketaux',     help: 'ข่าวหุ้น · สมัครฟรีที่ marketaux.com' },
+        { id: 'fred',         label: 'FRED (St. Louis Fed)', help: 'ข้อมูลเศรษฐกิจสหรัฐ · ขอคีย์ที่ fred.stlouisfed.org/docs/api/api_key.html' },
+        { id: 'bot',          label: 'ธนาคารแห่งประเทศไทย (BOT)', help: 'อัตราแลกเปลี่ยน USD/THB · สมัครที่ apiportal.bot.or.th' },
     ];
 
     async function loadStockKeys() {

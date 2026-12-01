@@ -5,7 +5,11 @@
 
 class StockApiKey
 {
-    const PROVIDERS = ['finnhub', 'fmp', 'alpaca', 'twelvedata', 'alphavantage'];
+    /** คีย์ทั้งหมดที่ผู้ใช้บันทึกได้: ผู้ให้บริการราคาและแหล่งข้อมูลข่าว/เศรษฐกิจ */
+    const PROVIDERS = ['finnhub', 'fmp', 'alpaca', 'twelvedata', 'alphavantage', 'marketaux', 'fred', 'bot'];
+
+    /** เฉพาะเจ้าที่ให้ราคาหุ้นได้; marketaux/fred/bot ไม่ใช่แหล่งราคาและต้องข้ามไป */
+    const PRICE_PROVIDERS = ['finnhub', 'fmp', 'alpaca', 'twelvedata', 'alphavantage'];
 
     public static function listForUser(int $userId): array
     {
@@ -37,9 +41,10 @@ class StockApiKey
         return appDecrypt($row['api_key_enc']);
     }
 
+    /** คีย์ราคาหุ้นตัวแรกที่มี (ไม่นับคีย์ข่าว/เศรษฐกิจ) */
     public static function getFirstAvailable(int $userId): array
     {
-        foreach (self::PROVIDERS as $p) {
+        foreach (self::PRICE_PROVIDERS as $p) {
             $k = self::get($userId, $p);
             if ($k !== '') return ['provider' => $p, 'key' => $k];
         }

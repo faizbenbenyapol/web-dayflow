@@ -306,6 +306,9 @@ class Router
         $this->add('GET',    '/api/stocks/chart',             'StocksController', 'apiChart',      true);
         $this->add('POST',   '/api/stocks/refresh',           'StocksController', 'apiRefresh',    true);
         $this->add('POST',   '/api/stocks/analyze',           'StocksController', 'apiAnalyze',    true);
+        $this->add('GET',    '/api/stocks/news',              'StockFeedController', 'apiNews',    true);
+        $this->add('GET',    '/api/stocks/filings',           'StockFeedController', 'apiFilings', true);
+        $this->add('GET',    '/api/stocks/economy',           'StockFeedController', 'apiEconomy', true);
         $this->add('GET',    '/api/stocks/watchlists',        'StockWatchlistController', 'apiList', true);
         $this->add('POST',   '/api/stocks/watchlists/toggle', 'StockWatchlistController', 'apiToggle', true);
 

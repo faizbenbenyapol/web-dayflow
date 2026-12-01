@@ -33,6 +33,12 @@ parameters:
         - STOCK_YAHOO_BASE
         - STOCK_FMP_BASE
         - STOCK_ALPACA_BASE
+        - STOCK_MARKETAUX_BASE
+        - STOCK_FRED_BASE
+        - STOCK_BOT_BASE
+        - STOCK_SEC_TICKERS_BASE
+        - STOCK_SEC_SUBMISSIONS_BASE
+        - SEC_USER_AGENT
         - VAPID_PUBLIC_KEY
         - VAPID_PRIVATE_KEY
         - VAPID_SUBJECT

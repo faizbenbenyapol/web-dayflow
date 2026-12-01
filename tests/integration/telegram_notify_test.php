@@ -27,17 +27,18 @@ final class SpyTelegramService extends TelegramService
 /**
  * ตั้งค่า Telegram ของผู้ใช้ทดสอบชั่วคราว เรียก sendNotification แล้วคืนค่าเดิม
  * @param string $storedToken ค่าที่ใส่ลงคอลัมน์ telegram_bot_token ตรง ๆ
+ * @param string|null $eventsJson ค่า JSON ของ telegram_notify_events หรือ null = เปิดทุกเหตุการณ์
  * @return array{0: bool, 1: list<string>} ผลที่คืน และ token ที่ถูกส่งออก
  */
-function notifyWithStoredToken(string $storedToken): array
+function notifyWithStoredToken(string $storedToken, ?string $eventsJson = null): array
 {
     $userId = (int)DB::run("SELECT id FROM users WHERE username = 'dayflow_test_user'")->fetchColumn();
     $before = User::getSettings($userId);
 
     DB::run(
-        'INSERT INTO user_settings (user_id, telegram_bot_token, telegram_chat_id, telegram_notify_events) VALUES (?, ?, ?, NULL)
-         ON DUPLICATE KEY UPDATE telegram_bot_token = VALUES(telegram_bot_token), telegram_chat_id = VALUES(telegram_chat_id), telegram_notify_events = NULL',
-        [$userId, $storedToken, '12345']
+        'INSERT INTO user_settings (user_id, telegram_bot_token, telegram_chat_id, telegram_notify_events) VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE telegram_bot_token = VALUES(telegram_bot_token), telegram_chat_id = VALUES(telegram_chat_id), telegram_notify_events = VALUES(telegram_notify_events)',
+        [$userId, $storedToken, '12345', $eventsJson]
     );
     SpyTelegramService::$tokens = [];
 
@@ -70,5 +71,12 @@ test('a token that cannot be decrypted reports failure and sends nothing', funct
     [$ok, $tokens] = notifyWithStoredToken('tg1:broken');
 
     assertFalse($ok);
+    assertSame([], $tokens);
+});
+
+test('a disabled reminder toggle suppresses the message', function (): void {
+    [$ok, $tokens] = notifyWithStoredToken('333:plain-token', '{"reminder":false}');
+
+    assertTrue($ok);
     assertSame([], $tokens);
 });

@@ -509,12 +509,17 @@ window.dashboardDefaults = <?= jsonForScript(DashboardLayout::defaults()) ?>;
         $tgEvents = !empty($settings['telegram_notify_events']) ? json_decode($settings['telegram_notify_events'], true) : [];
         $isTgEnabled = fn(string $event): bool => !isset($tgEvents[$event]) || $tgEvents[$event] !== false;
         $tgLabels = [
-            'project'      => 'โปรเจค (สร้างใหม่ / ทีม)',
-            'task'         => 'งาน (เมื่อทำเสร็จ)',
-            'note'         => 'โน้ต (สร้างใหม่)',
-            'planner'      => 'แพลนเนอร์ (กิจกรรมใหม่)',
-            'focus'        => 'โฟกัส (เมื่อสิ้นสุดเวลา)',
-            'subscription' => 'รายจ่ายประจำ (เมื่อสร้างใหม่)',
+            'project'          => 'โปรเจค (สร้างใหม่ / มอบหมาย / ถูกกล่าวถึง)',
+            'task'             => 'งาน (เมื่อทำเสร็จ)',
+            'note'             => 'โน้ต (สร้างใหม่ / จดด่วน)',
+            'planner'          => 'แพลนเนอร์ (เมื่อสร้างกิจกรรมใหม่)',
+            'focus'            => 'โฟกัส (เมื่อจบเซสชัน)',
+            'subscription'     => 'รายจ่ายประจำ (เมื่อสร้างรายการใหม่)',
+            'reminder'         => 'เตือนงานตามเวลาที่ตั้ง',
+            'due'              => 'งานครบกำหนดวันนี้/พรุ่งนี้',
+            'overdue'          => 'สรุปงานเกินกำหนด วันละครั้ง',
+            'event_reminder'   => 'กิจกรรมวันนี้/พรุ่งนี้',
+            'subscription_due' => 'รายจ่ายประจำใกล้ตัดเงิน',
         ];
         ?>
         <fieldset class="form-group">

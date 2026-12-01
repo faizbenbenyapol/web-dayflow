@@ -109,13 +109,15 @@ class ProjectController
         $projectId = Project::create($userId, $data);
         ProjectActivity::log($projectId, $userId, 'สร้างโปรเจคใหม่: "' . $name . '"');
 
-        $msg = TelegramService::formatMessage(
-            "📁 โปรเจคใหม่ถูกสร้างขึ้น",
+        $msg = TelegramService::card(
+            '📁',
+            'โปรเจคใหม่ถูกสร้างขึ้น',
+            $name,
             [
-                'ชื่อโปรเจค' => htmlspecialchars($name),
-                'สถานะ' => $status,
-                'ความสำคัญ' => $priority
-            ]
+                ['📊', 'สถานะ: ' . $status],
+                ['⚡', 'ความสำคัญ: ' . $priority],
+            ],
+            '/projects?project=' . $projectId
         );
         TelegramService::sendNotification($userId, 'project', $msg);
 

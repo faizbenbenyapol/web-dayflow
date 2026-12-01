@@ -88,12 +88,12 @@ class NoteController
 
         $id = Note::create($userId, $title, $encrypted, $password);
         $note = Note::getById($id, $userId);
-        $msg = TelegramService::formatMessage(
-            "📝 โน้ตใหม่ถูกสร้างขึ้น",
-            [
-                'หัวข้อ' => htmlspecialchars($title),
-                'ประเภท' => $encrypted ? 'เข้ารหัส' : 'ปกติ'
-            ]
+        $msg = TelegramService::card(
+            '📝',
+            'โน้ตใหม่ถูกสร้างขึ้น',
+            $title,
+            [['🔒', $encrypted ? 'เข้ารหัส' : 'ปกติ']],
+            '/notes'
         );
         TelegramService::sendNotification($userId, 'note', $msg);
 
@@ -126,10 +126,7 @@ class NoteController
         Note::syncTags($id, ['จดด่วน'], $userId);
         if ($body !== '') NoteBlock::create($id, 'text', $body);
 
-        $msg = TelegramService::formatMessage(
-            "📝 จดด่วนถูกเก็บเป็นโน้ต",
-            ['หัวข้อ' => htmlspecialchars($title)]
-        );
+        $msg = TelegramService::card('📝', 'จดด่วนถูกเก็บเป็นโน้ต', $title, [], '/notes');
         TelegramService::sendNotification($userId, 'note', $msg);
 
         Response::json(['ok' => true, 'id' => $id, 'title' => $title], 201);

@@ -4,12 +4,10 @@
 class TelegramService
 {
     /**
-     * Send a message to a user's Telegram chat if configured and event is enabled.
-     * 
-     * @param int $userId The user ID to send the notification to.
-     * @param string $event The event name (e.g., 'project', 'task', 'note').
-     * @param string $message The message content (HTML formatted).
-     * @return bool True if sent or skipped intentionally, false on error.
+     * ส่งข้อความเข้า Telegram ของผู้ใช้ ถ้าตั้งค่าไว้และเปิดรับเหตุการณ์นั้น
+     * @param string $event ชื่อเหตุการณ์ เช่น 'project', 'task', 'note'
+     * @param string $message ข้อความรูปแบบ HTML
+     * @return bool true = ส่งสำเร็จหรือตั้งใจข้าม, false = ส่งไม่สำเร็จหรือถอดรหัส token ไม่ได้
      */
     public static function sendNotification(int $userId, string $event, string $message): bool
     {
@@ -30,7 +28,13 @@ class TelegramService
             }
         }
         
-        return self::sendMessage($settings['telegram_bot_token'], $settings['telegram_chat_id'], $message);
+        // ในฐานข้อมูลเป็นค่าเข้ารหัส (tg1:) ต้องถอดก่อนส่งให้ Telegram
+        $botToken = User::decryptTelegramToken($settings['telegram_bot_token']);
+        if ($botToken === '') {
+            return false;
+        }
+
+        return static::sendMessage($botToken, $settings['telegram_chat_id'], $message);
     }
 
     /**

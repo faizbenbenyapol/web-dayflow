@@ -78,7 +78,7 @@ test('a signed-in owner returns to the dashboard when the token leaves the URL',
     $home = $owner->get('/');
     assertSame(200, $home['status'], 'the owner dashboard should render');
     assertFalse(str_contains($home['body'], APP_SHARE_TOPBAR), 'no share bar without a token in the request');
-    assertStringContains('qcTodayForm', $home['body'], 'and it is really the dashboard');
+    assertStringContains('todayTally', $home['body'], 'and it is really the dashboard');
 });
 
 test('a signed-in viewer reaches the owner data only through the X-Share-Token header', function (TestClient $_c): void {

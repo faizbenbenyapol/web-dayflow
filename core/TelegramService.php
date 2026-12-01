@@ -4,6 +4,23 @@
 class TelegramService
 {
     /**
+     * เหตุการณ์ทั้งหมดที่บันทึกได้ใน telegram_notify_events (ใช้กรองค่าจากหน้าตั้งค่า)
+     */
+    public const NOTIFY_EVENTS = [
+        'project',
+        'task',
+        'note',
+        'planner',
+        'focus',
+        'subscription',
+        'reminder',
+        'due',
+        'overdue',
+        'event_reminder',
+        'subscription_due',
+    ];
+
+    /**
      * ส่งข้อความเข้า Telegram ของผู้ใช้ ถ้าตั้งค่าไว้และเปิดรับเหตุการณ์นั้น
      * @param string $event ชื่อเหตุการณ์ เช่น 'project', 'task', 'note'
      * @param string $message ข้อความรูปแบบ HTML
@@ -80,44 +97,66 @@ class TelegramService
         return $result !== false;
     }
 
+    /**
+     * วันที่แบบ วัน/เดือน/ปี ค.ศ. สองหลัก เช่น 01/12/2026
+     */
     public static function formatThaiDate(string $dateString): string
     {
         $time = strtotime($dateString);
         if (!$time) return '-';
-        $months = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-        $d = date('j', $time);
-        $m = $months[(int)date('n', $time)];
-        $y = date('Y', $time);
-        return "$d $m $y";
+        return date('d/m/Y', $time);
     }
     
+    /**
+     * วันและเวลาแบบ วัน/เดือน/ปี ค.ศ. สองหลัก พร้อมนาที เช่น 01/12/2026 08:00 น.
+     */
     public static function formatThaiDateTime(string $dateString): string
     {
         $time = strtotime($dateString);
         if (!$time) return '-';
-        $months = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-        $d = date('j', $time);
-        $m = $months[(int)date('n', $time)];
-        $y = date('Y', $time);
-        $t = date('H:i', $time);
-        return "$d $m $y เวลา $t น.";
+        return date('d/m/Y H:i', $time) . ' น.';
     }
 
-    public static function formatMessage(string $title, array $details, ?string $status = null): string
+    /**
+     * สร้างการ์ดข้อความ Telegram: หัวข้อ ชื่อ รายละเอียดเป็นบรรทัด และลิงก์เปิดในแอป
+     *
+     * ข้อความที่ผู้ใช้พิมพ์ถูก escape ที่นี่ที่เดียว ผู้เรียกส่งข้อความดิบมา และใช้ได้เฉพาะแท็กที่ Telegram รองรับ
+     *
+     * @param string $icon อีโมจิหน้าหัวข้อ
+     * @param string $heading หัวข้อการ์ด
+     * @param string $name ชื่อรายการ (งาน กิจกรรม โน้ต ฯลฯ)
+     * @param array<int, array{0: string, 1: string}> $lines คู่ [อีโมจิ, ข้อความ] ต่อบรรทัด
+     * @param string|null $path path ในแอปสำหรับลิงก์ หรือ null = ไม่แสดงลิงก์
+     * @param string|null $footer บรรทัดท้าย เช่น สถานะ
+     * @return string ข้อความ HTML พร้อมส่งด้วย parse_mode=HTML
+     */
+    public static function card(string $icon, string $heading, string $name, array $lines, ?string $path = null, ?string $footer = null): string
     {
-        $msg = "<b>[ DayFlow ]</b>\n\n";
-        $msg .= "<b>{$title}</b>\n\n";
-        $msg .= "────────────────────────\n\n";
-        
-        foreach ($details as $k => $v) {
-            $msg .= "{$k}\n{$v}\n\n";
+        $esc = static fn(string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        $out = $esc($icon) . ' <b>' . $esc($heading) . "</b>\n";
+        $out .= "━━━━━━━━━━━━\n";
+
+        if ($name !== '') {
+            $out .= '<b>' . $esc($name) . "</b>\n";
         }
-        
-        $msg .= "────────────────────────\n";
-        if ($status) {
-            $msg .= "\n{$status}";
+
+        foreach ($lines as $line) {
+            $lineIcon = $esc($line[0]);
+            $lineText = $esc($line[1]);
+            $out .= ($lineIcon !== '' ? $lineIcon . ' ' : '') . $lineText . "\n";
         }
-        
-        return $msg;
+
+        if ($footer !== null && $footer !== '') {
+            $out .= "\n" . $esc($footer) . "\n";
+        }
+
+        if ($path !== null) {
+            $out .= "\n" . '<a href="' . $esc(APP_URL . $path) . '">เปิดใน DayFlow →</a>';
+        } else {
+            $out = rtrim($out, "\n");
+        }
+
+        return $out;
     }
 }

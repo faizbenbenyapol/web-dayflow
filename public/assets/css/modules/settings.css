@@ -618,6 +618,19 @@ fieldset.form-group {
     color: var(--pencil);
 }
 
+/* ช่อง URL/โมเดลของแถว OpenAI compatible กินเต็มความกว้างใต้แถว */
+.stock-key-extra {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.stock-key-extra .form-group {
+    flex: 1 1 12rem;
+    margin: 0;
+}
+
 .stock-key-actions {
     display: flex;
     gap: var(--space-2);

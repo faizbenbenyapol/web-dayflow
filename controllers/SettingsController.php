@@ -213,14 +213,30 @@ class SettingsController
         Response::json(['ok' => true, 'hidden_menus' => $hiddenMenus, 'menu_order' => $normalizedOrder, 'menu_layout' => $layout]);
     }
 
+    /**
+     * บันทึก Bot Token, Chat ID และสวิตช์เหตุการณ์ที่ผู้ใช้เปิดรับ
+     * รับเฉพาะคีย์ที่อยู่ใน TelegramService::NOTIFY_EVENTS เท่านั้น คีย์อื่นถูกทิ้ง
+     */
     public function apiTelegram(): void
     {
         $userId = Auth::userId();
         $botToken = Request::input('telegram_bot_token', '');
         $chatId = Request::input('telegram_chat_id', '');
-        
+
         $notifyEvents = Request::input('telegram_notify_events', []);
-        $jsonEvents = empty($notifyEvents) ? null : json_encode($notifyEvents);
+        if (!is_array($notifyEvents)) {
+            $notifyEvents = [];
+        }
+
+        $allowed = array_flip(TelegramService::NOTIFY_EVENTS);
+        $filtered = [];
+        foreach ($notifyEvents as $event => $enabled) {
+            if (is_string($event) && isset($allowed[$event])) {
+                $filtered[$event] = (bool)$enabled;
+            }
+        }
+
+        $jsonEvents = $filtered === [] ? null : json_encode($filtered);
 
         User::updateTelegramSettings($userId, $botToken, $chatId, $jsonEvents);
         Response::json(['ok' => true]);
@@ -241,13 +257,13 @@ class SettingsController
         }
 
         require_once ROOT . '/core/TelegramService.php';
-        $msg = TelegramService::formatMessage(
-            "✅ การทดสอบระบบแจ้งเตือน",
-            [
-                'บริการ' => 'Telegram Bot',
-                'การเชื่อมต่อ' => 'สำเร็จ'
-            ],
-            'พร้อมใช้งาน'
+        $msg = TelegramService::card(
+            '🤖',
+            'การทดสอบระบบแจ้งเตือน',
+            'DayFlow พร้อมใช้งาน',
+            [['📡', 'เชื่อมต่อ Telegram Bot สำเร็จ']],
+            null,
+            'ส่งจากหน้าตั้งค่า'
         );
         $success = TelegramService::sendMessage($botToken, $chatId, $msg);
 

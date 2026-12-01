@@ -8,7 +8,6 @@
 const habitsState = { items: [], logs: {}, weekStart: null };
 const HABIT_DAYS_SHORT = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 const HABIT_DAYS_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
-const HABIT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
 /** YYYY-MM-DD for a Date, in local time. */
 function habitIso(date) {
@@ -59,9 +58,8 @@ async function loadHabits() {
 function renderWeekLabel(days) {
     const first = days[0];
     const last = days[6];
-    const a = first.getDate() + (first.getMonth() === last.getMonth() ? '' : ' ' + HABIT_MONTHS[first.getMonth()]);
     document.getElementById('weekLabel').textContent =
-        a + ' – ' + last.getDate() + ' ' + HABIT_MONTHS[last.getMonth()] + ' ' + (last.getFullYear() + 543);
+        formatDate(habitIso(first)) + ' – ' + formatDate(habitIso(last));
 
     const current = habitIso(weekStartOf(habitToday())) === habitIso(first);
     document.getElementById('weekToday').hidden = current;
@@ -106,7 +104,7 @@ function renderHabits() {
         const cells = days.map(day => {
             const iso = habitIso(day);
             const future = iso > today;
-            const label = name + ' วัน' + HABIT_DAYS_FULL[day.getDay()] + 'ที่ ' + day.getDate() + ' ' + HABIT_MONTHS[day.getMonth()];
+            const label = name + ' วัน' + HABIT_DAYS_FULL[day.getDay()] + 'ที่ ' + formatDate(iso);
             return '<td class="habit-cell' + (iso === today ? ' is-today' : '') + (future ? ' future' : '') + '">'
                 + '<label><input type="checkbox" class="star-tick" data-habit="' + h.id + '" data-date="' + iso + '"'
                 + (done.has(iso) ? ' checked' : '') + (future ? ' disabled' : '') + ' aria-label="' + label + '"></label></td>';

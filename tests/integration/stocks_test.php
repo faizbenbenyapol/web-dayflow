@@ -289,6 +289,25 @@ test('saving an empty key removes it', function (TestClient $_c): void {
     assertTrue(empty($listing['keys']['finnhub']['set']), 'the key should be gone');
 });
 
+// Alpaca เก็บคีย์คู่ในช่องเดียวเป็น KEY_ID:SECRET และห้ามส่งคีย์เต็มกลับออกไป
+test('an Alpaca key must be KEY_ID:SECRET and is never sent back in full', function (TestClient $_c): void {
+    $client = stocksClient('alpaca_key');
+
+    $bad = $client->post('/api/stocks/keys', ['provider' => 'alpaca', 'api_key' => 'no-colon-key-123456']);
+    assertSame(422, $bad['status'], 'a key without a colon is refused');
+    assertStringContains('KEY_ID:SECRET', $bad['body']);
+
+    $secret = 'AKID123456:SECRET7890';
+    assertSame(200, $client->post('/api/stocks/keys', ['provider' => 'alpaca', 'api_key' => $secret])['status'], 'the KEY_ID:SECRET form is accepted');
+
+    $listing = $client->get('/api/stocks/keys');
+    assertTrue(!str_contains($listing['body'], $secret), 'the raw Alpaca key must not leave the server');
+    assertTrue($client->json($listing)['keys']['alpaca']['set'] ?? false, 'the key is stored');
+
+    $test = $client->post('/api/stocks/keys/test', ['provider' => 'alpaca']);
+    assertSame(200, $test['status'], 'the key-test endpoint must work for Alpaca: ' . $test['body']);
+});
+
 // --- Access ---
 
 test('every stocks endpoint needs a session', function (TestClient $_c): void {
@@ -304,22 +323,50 @@ test('every stocks endpoint needs a session', function (TestClient $_c): void {
 // Refresh, analysis and key checks — the paths that need no outside API
 // =====================================================
 
-test('refreshing prices without a price provider asks for one', function (TestClient $_c): void {
-    $client = stocksClient('noprovider');
-    trade($client, 'MSFT', 'buy', 1, 100);
+// ไม่มีคีย์เลย: Yahoo ไม่ต้องใช้คีย์ จึงต้องดึงราคาได้เป็นตัวสำรองสุดท้าย
+test('refreshing prices without any key uses Yahoo', function (TestClient $_c): void {
+    $client = stocksClient('nokey');
+    $ticker = 'YH' . strtoupper(substr(TEST_RUN_ID, 0, 6));
+    trade($client, $ticker, 'buy', 1, 100);
 
-    $response = $client->post('/api/stocks/refresh', []);
-    assertSame(422, $response['status']);
-    assertStringContains('API หุ้น', $response['body']);
+    $response = $client->post('/api/stocks/refresh', ['tickers' => [$ticker]]);
+    assertSame(200, $response['status'], $response['body']);
+
+    $data = $client->json($response);
+    assertContains($ticker, $data['updated'] ?? [], 'the fake Yahoo quote is stored');
+    assertSame('yahoo', $data['provider'] ?? null, 'Yahoo answers when no key is set');
 });
 
-test('the automatic refresh on page load is quiet when no provider is set', function (TestClient $_c): void {
-    $client = stocksClient('noprovider');
-    trade($client, 'MSFT', 'buy', 1, 100);
+// คีย์ที่บันทึกไว้ต้องถูกใช้ก่อน Yahoo
+test('a saved FMP key is used for a refresh', function (TestClient $_c): void {
+    $client = stocksClient('fmp_provider');
+    $ticker = 'FM' . strtoupper(substr(TEST_RUN_ID, 0, 6));
+    trade($client, $ticker, 'buy', 1, 100);
 
-    $response = $client->post('/api/stocks/refresh', ['auto' => true]);
-    assertSame(200, $response['status'], 'the page must not log an error for an unconfigured provider');
-    assertSame(false, $client->json($response)['configured']);
+    assertSame(200, $client->post('/api/stocks/keys', ['provider' => 'fmp', 'api_key' => 'fake-fmp-key-123456'])['status']);
+
+    $response = $client->post('/api/stocks/refresh', ['tickers' => [$ticker]]);
+    assertSame(200, $response['status'], $response['body']);
+
+    $data = $client->json($response);
+    assertContains($ticker, $data['updated'] ?? []);
+    assertSame('fmp', $data['provider'] ?? null, 'FMP answers before the fallback');
+});
+
+// FMP ใช้ไม่ได้: ต้องตกลงไปหา Yahoo แทนการล้มทั้งคำขอ
+test('a failing FMP key falls back to Yahoo', function (TestClient $_c): void {
+    $client = stocksClient('fmp_failing');
+    $ticker = 'FMPFAIL' . strtoupper(substr(TEST_RUN_ID, 0, 4));
+    trade($client, $ticker, 'buy', 1, 100);
+
+    assertSame(200, $client->post('/api/stocks/keys', ['provider' => 'fmp', 'api_key' => 'fake-fmp-key-123456'])['status']);
+
+    $response = $client->post('/api/stocks/refresh', ['tickers' => [$ticker]]);
+    assertSame(200, $response['status'], $response['body']);
+
+    $data = $client->json($response);
+    assertContains($ticker, $data['updated'] ?? [], 'the fallback still stores a price');
+    assertSame('yahoo', $data['provider'] ?? null, 'a failed FMP call moves on to Yahoo');
 });
 
 test('an analysis needs a valid ticker and an AI key', function (TestClient $_c): void {

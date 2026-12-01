@@ -160,7 +160,7 @@ require ROOT . '/views/partials/outside-head.php';
     <aside class="auth-day">
         <!-- Today's sheet is decoration: a screen reader gets nothing from it. -->
         <div class="auth-sheet" aria-hidden="true">
-            <span class="auth-day-month"><?= h($thaiMonths[(int)$now->format('n')]) ?> <?= (int)$now->format('Y') + 543 ?></span>
+            <span class="auth-day-month"><?= h($thaiMonths[(int)$now->format('n')]) ?> <?= (int)$now->format('Y') ?></span>
             <span class="auth-day-number"><?= (int)$now->format('j') ?></span>
             <span class="auth-day-name">วัน<?= h($thaiDays[(int)$now->format('w')]) ?></span>
         </div>

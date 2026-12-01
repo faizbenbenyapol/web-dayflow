@@ -168,9 +168,9 @@
         <table class="table">
             <thead><tr><th>วันที่</th><th>รายการ</th><th>หมวดหมู่</th><th class="num">จำนวน (บาท)</th></tr></thead>
             <tbody>
-                <tr><td>2 ต.ค. 2569</td><td>เติมน้ำมัน</td><td><span class="tag">เดินทาง</span></td><td class="num">1,200.00</td></tr>
-                <tr><td>1 ต.ค. 2569</td><td>เงินเดือนเดือนนี้</td><td><span class="tag">เงินเดือน</span></td><td class="num in" style="color: var(--ledger-green)">+45,000.00</td></tr>
-                <tr><td>1 ต.ค. 2569</td><td>รายการที่ชื่อยาวมากเพื่อดูว่าตารางตัดข้อความหรือขยายแถวอย่างไร ไม่ให้ดันตัวเลขหลุดจอ</td><td><span class="tag">ที่พัก</span></td><td class="num">9,500.00</td></tr>
+                <tr><td>02/10/2026</td><td>เติมน้ำมัน</td><td><span class="tag">เดินทาง</span></td><td class="num">1,200.00</td></tr>
+                <tr><td>01/10/2026</td><td>เงินเดือนเดือนนี้</td><td><span class="tag">เงินเดือน</span></td><td class="num in" style="color: var(--ledger-green)">+45,000.00</td></tr>
+                <tr><td>01/10/2026</td><td>รายการที่ชื่อยาวมากเพื่อดูว่าตารางตัดข้อความหรือขยายแถวอย่างไร ไม่ให้ดันตัวเลขหลุดจอ</td><td><span class="tag">ที่พัก</span></td><td class="num">9,500.00</td></tr>
             </tbody>
         </table>
     </div>

@@ -167,10 +167,8 @@ function formatReminderAt(dateTimeStr) {
     if (!dateTimeStr) return '';
     const d = parseServerDate(dateTimeStr);
     const datePart = dateTimeStr.slice(0, 10);
-    const time = d.toTimeString().slice(0, 5);
-    if (datePart === todayISO()) return '🔔 ' + time;
-    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-    return '🔔 ' + d.getDate() + ' ' + months[d.getMonth()] + ' ' + time;
+    if (datePart === todayISO()) return '🔔 ' + d.toTimeString().slice(0, 5);
+    return '🔔 ' + formatDateTime(dateTimeStr);
 }
 
 function renderTaskItem(task) {

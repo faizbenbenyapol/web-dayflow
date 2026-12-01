@@ -3,14 +3,13 @@
    Loaded after projects.js on the projects page; shares its state.
 ===================================================== */
 
-/** "วันนี้ 14:05 น." or "2 ต.ค. 14:05 น." — short, for a chat line or an activity. */
+/** "วันนี้ 14:05 น." or "01/12/2026 14:05 น." — short, for a chat line or an activity. */
 function chatTime(dateStr) {
     if (!dateStr) return '';
     const d = new Date(dateStr.replace(/-/g, '/'));
     const time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     if (d.toDateString() === new Date().toDateString()) return 'วันนี้ ' + time + ' น.';
-    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-    return d.getDate() + ' ' + months[d.getMonth()] + ' ' + time + ' น.';
+    return formatDateTime(dateStr);
 }
 
 /* ── Chat ── */

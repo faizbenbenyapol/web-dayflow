@@ -12,6 +12,7 @@ const AI_PROVIDERS = {
     anthropic: 'Anthropic Claude',
     kimi: 'Moonshot Kimi',
     openrouter: 'OpenRouter',
+    custom: 'OpenAI compatible',
 };
 
 async function runStockAnalysis() {

@@ -90,7 +90,7 @@ function moveMonth(delta) {
 
 function renderMonthBar() {
     const [y, m] = currentMonth.split('-').map(Number);
-    document.getElementById('monthLabel').textContent = THAI_MONTHS_FULL[m - 1] + ' ' + (y + 543);
+    document.getElementById('monthLabel').textContent = THAI_MONTHS_FULL[m - 1] + ' ' + y;
     document.getElementById('monthNow').hidden = currentMonth === thisMonth();
 }
 
@@ -209,7 +209,7 @@ function renderLoadMore() {
 
 function dayHeading(iso) {
     const d = new Date(iso + 'T12:00:00');
-    return THAI_DAYS_SHORT[d.getDay()] + ' ' + d.getDate() + ' ' + THAI_MONTHS_SHORT[d.getMonth()] + ' ' + (d.getFullYear() + 543);
+    return THAI_DAYS_SHORT[d.getDay()] + ' ' + formatDate(iso);
 }
 
 function renderTransactions(list) {

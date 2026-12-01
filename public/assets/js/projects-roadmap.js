@@ -88,10 +88,10 @@ function roadmapMonthCount(startMonth, endMonth) {
     return (ey - sy) * 12 + (em - sm) + 1;
 }
 
-/** หัวเดือนแบบสั้น: "พ.ย. 69" (พ.ศ. สองหลักท้าย) */
+/** หัวเดือนแบบสั้น: "พ.ย. 26" (ค.ศ. สองหลักท้าย) */
 function roadmapMonthLabel(monthKey) {
     const [y, m] = monthKey.split('-').map(Number);
-    return ROADMAP_MONTHS[m - 1] + ' ' + String((y + 543) % 100).padStart(2, '0');
+    return ROADMAP_MONTHS[m - 1] + ' ' + String(y % 100).padStart(2, '0');
 }
 
 /** ค่าเปอร์เซ็นต์สั้น ๆ โดยไม่ให้มีศูนย์ท้ายเกินจำเป็น */

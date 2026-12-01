@@ -496,12 +496,12 @@ class ProjectTaskController
 
             // แจ้ง Telegram เมื่อย้ายงานเข้าคอลัมน์กลุ่ม done จากกลุ่มอื่น
             if ($moveTo !== null && $moveTo['grp'] === 'done' && $task['status'] !== 'Done') {
-                $msg = TelegramService::formatMessage(
-                    "✅ งานในโปรเจคเสร็จสมบูรณ์",
-                    [
-                        'ชื่องาน' => htmlspecialchars($task['title']),
-                        'รหัสโปรเจค' => $task['project_id']
-                    ],
+                $msg = TelegramService::card(
+                    '✅',
+                    'งานในโปรเจคเสร็จสมบูรณ์',
+                    (string)$task['title'],
+                    [],
+                    '/projects?project=' . (int)$task['project_id'],
                     'เสร็จสิ้น'
                 );
                 TelegramService::sendNotification($userId, 'task', $msg);

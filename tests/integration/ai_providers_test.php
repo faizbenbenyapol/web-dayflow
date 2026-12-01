@@ -154,6 +154,75 @@ test('keep_key without a stored key is rejected', function (TestClient $_c): voi
     assertSame('กรุณากรอก API key', $client->json($response)['error'] ?? null);
 });
 
+test('saving a key again with the model it already has keeps it', function (TestClient $_c): void {
+    $client = aiProviderClient('resave');
+
+    // หน้าผู้ช่วย AI บันทึกโมเดลไว้ก่อน
+    $first = $client->post('/api/ai/keys', [
+        'provider' => 'openai',
+        'api_key'  => 'sk-resave-openai-key',
+        'model'    => 'gpt-4o-mini',
+    ]);
+    assertSame(200, $first['status']);
+
+    // หน้าตั้งค่าส่งโมเดลที่โหลดมากลับไป บันทึกซ้ำจึงต้องไม่ล้างโมเดลทิ้ง
+    $entry = $client->json($client->get('/api/ai/keys'))['keys']['openai'] ?? [];
+    assertSame('gpt-4o-mini', $entry['model'] ?? null);
+
+    $again = $client->post('/api/ai/keys', [
+        'provider' => 'openai',
+        'api_key'  => 'sk-resave-openai-key',
+        'model'    => $entry['model'] ?? '',
+    ]);
+    assertSame(200, $again['status']);
+    $entry = $client->json($client->get('/api/ai/keys'))['keys']['openai'] ?? [];
+    assertSame('gpt-4o-mini', $entry['model'] ?? null, 'the model must survive a re-save from settings');
+
+    // เจ้า custom เก็บทั้ง URL และโมเดลแบบเดียวกัน
+    saveFakeCustomKey($client);
+    $entry = $client->json($client->get('/api/ai/keys'))['keys']['custom'] ?? [];
+    $again = $client->post('/api/ai/keys', [
+        'provider' => 'custom',
+        'api_key'  => 'sk-fake-custom-key',
+        'base_url' => $entry['base_url'] ?? '',
+        'model'    => $entry['model'] ?? '',
+    ]);
+    assertSame(200, $again['status']);
+    $entry = $client->json($client->get('/api/ai/keys'))['keys']['custom'] ?? [];
+    assertSame('fake-model', $entry['model'] ?? null, 'the model must survive a re-save from settings');
+    assertSame(FAKE_LLM_URL . '/v1', $entry['base_url'] ?? null, 'the URL must survive a re-save from settings');
+});
+
+test('stock analysis uses an OpenAI-compatible key when it is the only one', function (TestClient $_c): void {
+    $client = aiProviderClient('stockanalysis');
+    saveFakeCustomKey($client);
+
+    fakeLlmReset();
+    fakeLlmQueue([json_encode([
+        'ticker'                => 'AAPL',
+        'name'                  => 'Apple Inc.',
+        'recommendation'        => 'HOLD',
+        'recommendation_label'  => 'ถือไว้ก่อน',
+        'current_price'         => '200 USD',
+        'summary'               => 'รอจังหวะ',
+        'fundamental_analysis'  => 'พื้นฐานแข็งแรง',
+        'technical_analysis'    => 'ไซด์เวย์',
+        'opportunities'         => ['บริการใหม่'],
+        'risks'                 => ['ราคาสูง'],
+    ], JSON_UNESCAPED_UNICODE)]);
+
+    $response = $client->post('/api/stocks/analyze', ['ticker' => 'AAPL', 'market' => 'US']);
+    assertSame(200, $response['status'], 'the custom key alone should answer the analysis');
+
+    $data = $client->json($response);
+    assertTrue($data['ok'] ?? false);
+    assertSame('custom', $data['provider'] ?? null);
+
+    $sent = fakeLlmRequests();
+    assertSame(1, count($sent));
+    assertSame('fake-model', $sent[0]['model'] ?? null, 'the stored model should reach the provider');
+});
+
 test('the chat tab is drawn only for an account with a chat key', function (TestClient $_c): void {
     $withoutKey = aiProviderClient('pagenokey');
     $page = $withoutKey->get('/ai');

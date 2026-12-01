@@ -11,6 +11,7 @@ require_once ROOT . '/config/database.php';
 require_once ROOT . '/core/TelegramService.php';
 require_once ROOT . '/core/WebPush.php';
 require_once ROOT . '/core/NotificationDigest.php';
+require_once ROOT . '/core/Recurrence.php';
 require_once ROOT . '/models/User.php';
 require_once ROOT . '/models/AccountData.php';
 require_once ROOT . '/core/DemoReset.php';
@@ -147,12 +148,12 @@ foreach ($due as $reminder) {
     $reminderSent++;
 
     $timeStr = date('H:i', $remindTime) . ' น.';
-    $msg = TelegramService::formatMessage(
-        "🔔 เตือนงาน",
-        [
-            'ชื่องาน' => htmlspecialchars((string)$reminder['title']),
-            'เวลา'   => $timeStr,
-        ]
+    $msg = TelegramService::card(
+        '🔔',
+        'เตือนงาน',
+        (string)$reminder['title'],
+        [['🕗', $timeStr]],
+        '/tasks#task-' . (int)$reminder['id']
     );
 
     try {
@@ -202,9 +203,10 @@ foreach ($users as $u) {
     $events = json_decode($eventsStr, true) ?: [];
 
     // Check if user has disabled notifications for specific types
-    $notifyPlanner = !isset($events['planner']) || $events['planner'];
-    $notifyTask = !isset($events['task']) || $events['task'];
-    $notifySub = !isset($events['subscription']) || $events['subscription'];
+    $notifyPlanner = !isset($events['event_reminder']) || $events['event_reminder'];
+    $notifyDue = !isset($events['due']) || $events['due'];
+    $notifySub = !isset($events['subscription_due']) || $events['subscription_due'];
+    $notifyOverdue = !isset($events['overdue']) || $events['overdue'];
 
     // Get user's timezone (fallback to system default if not set/invalid)
     $tzName = $u['timezone'] ?: 'Asia/Bangkok';
@@ -223,34 +225,63 @@ foreach ($users as $u) {
 
     // --- A. Planner Events (calendar_events) ---
     if ($notifyPlanner) {
+        // กิจกรรมครั้งเดียวดูจากวันที่เริ่ม ส่วนกิจกรรมซ้ำต้องดึงมาขยาย occurrence เอง
         $evs = DB::run("
-            SELECT id, title, start_datetime 
-            FROM calendar_events 
-            WHERE user_id = ? AND DATE(start_datetime) IN (?, ?)
-        ", [$userId, $today, $tomorrow])->fetchAll();
+            SELECT id, title, start_datetime, repeat_rule, repeat_until
+            FROM calendar_events
+            WHERE user_id = ?
+              AND (
+                (repeat_rule = 'none' AND DATE(start_datetime) IN (?, ?))
+                OR (repeat_rule <> 'none'
+                    AND start_datetime < DATE_ADD(?, INTERVAL 1 DAY)
+                    AND (repeat_until IS NULL OR repeat_until >= ?))
+              )
+        ", [$userId, $today, $tomorrow, $tomorrow, $today])->fetchAll();
+
+        $weekdays = [
+            'Sun' => 'อาทิตย์', 'Mon' => 'จันทร์', 'Tue' => 'อังคาร', 'Wed' => 'พุธ',
+            'Thu' => 'พฤหัสบดี', 'Fri' => 'ศุกร์', 'Sat' => 'เสาร์',
+        ];
+
         foreach ($evs as $ev) {
-            $date = substr($ev['start_datetime'], 0, 10);
-            $isToday = ($date === $today);
-            $dayLabel = $isToday ? 'วันนี้' : 'พรุ่งนี้';
-            
-            if (shouldNotify($userId, 'planner', $ev['id'], $date)) {
-                $timeStr = TelegramService::formatThaiDateTime($ev['start_datetime']);
-                $msg = TelegramService::formatMessage(
-                    "📅 กิจกรรม{$dayLabel}",
-                    [
-                        'หัวข้อ' => htmlspecialchars($ev['title']),
-                        'เริ่ม' => $timeStr
-                    ]
-                );
+            $occurrences = Recurrence::occurrenceDateTimes(
+                (string)$ev['start_datetime'],
+                (string)$ev['repeat_rule'],
+                $ev['repeat_until'] !== null ? (string)$ev['repeat_until'] : null,
+                $today,
+                $tomorrow
+            );
+
+            foreach ($occurrences as $date => $startAt) {
+                if (!shouldNotify($userId, 'planner', (int)$ev['id'], $date)) continue;
+
+                $isToday = ($date === $today);
+                $dayLabel = $isToday ? 'วันนี้' : 'พรุ่งนี้';
+                $weekday = $weekdays[date('D', strtotime($date))] ?? '';
+                $lines = [
+                    ['🕗', date('H:i', strtotime($startAt)) . ' น.'],
+                    ['📍', trim($weekday . ' ' . TelegramService::formatThaiDate($date))],
+                ];
+
+                $rule = (string)$ev['repeat_rule'];
+                if ($rule !== 'none') {
+                    $repeat = Recurrence::label($rule);
+                    if ($ev['repeat_until'] !== null && $ev['repeat_until'] !== '') {
+                        $repeat .= ' ถึง ' . TelegramService::formatThaiDate((string)$ev['repeat_until']);
+                    }
+                    $lines[] = ['🔁', $repeat];
+                }
+
+                $msg = TelegramService::card('📅', "กิจกรรม{$dayLabel}", (string)$ev['title'], $lines, '/planner');
                 TelegramService::sendMessage($u['telegram_bot_token'], $u['telegram_chat_id'], $msg);
-                logNotification($userId, 'planner', $ev['id'], $date);
+                logNotification($userId, 'planner', (int)$ev['id'], $date);
                 $sentCount++;
             }
         }
     }
 
     // --- B. Tasks (Personal Tasks) ---
-    if ($notifyTask) {
+    if ($notifyDue) {
         $tasks = DB::run("
             SELECT id, title, due_date 
             FROM tasks 
@@ -262,26 +293,26 @@ foreach ($users as $u) {
             $dayLabel = $isToday ? 'วันนี้' : 'พรุ่งนี้';
 
             if (shouldNotify($userId, 'task', $t['id'], $t['due_date'])) {
-                $dueDate = TelegramService::formatThaiDate($t['due_date']);
-                $msg = TelegramService::formatMessage(
-                    "📌 งานที่ถึงกำหนด{$dayLabel}",
-                    [
-                        'ชื่องาน' => htmlspecialchars($t['title']),
-                        'กำหนดส่ง' => $dueDate
-                    ]
+                $dueDate = TelegramService::formatThaiDate((string)$t['due_date']);
+                $msg = TelegramService::card(
+                    '📌',
+                    "งานครบกำหนด{$dayLabel}",
+                    (string)$t['title'],
+                    [['📅', $dueDate]],
+                    '/tasks#task-' . (int)$t['id']
                 );
                 TelegramService::sendMessage($u['telegram_bot_token'], $u['telegram_chat_id'], $msg);
-                logNotification($userId, 'task', $t['id'], $t['due_date']);
+                logNotification($userId, 'task', (int)$t['id'], (string)$t['due_date']);
                 $sentCount++;
             }
         }
     }
 
     // --- C. Project Tasks ---
-    if ($notifyTask) {
+    if ($notifyDue) {
         // Only fetch project tasks where the project is not completed and task is not done
         $pTasks = DB::run("
-            SELECT pt.id, pt.title, pt.due_date, p.name as project_name
+            SELECT pt.id, pt.project_id, pt.title, pt.due_date, p.name as project_name
             FROM project_tasks pt
             JOIN projects p ON pt.project_id = p.id
             WHERE pt.user_id = ? AND pt.status != 'Done' AND pt.due_date IN (?, ?) AND p.status != 'Completed'
@@ -292,23 +323,57 @@ foreach ($users as $u) {
             $dayLabel = $isToday ? 'วันนี้' : 'พรุ่งนี้';
 
             if (shouldNotify($userId, 'project_task', $pt['id'], $pt['due_date'])) {
-                $dueDate = TelegramService::formatThaiDate($pt['due_date']);
-                $msg = TelegramService::formatMessage(
-                    "📌 งานโปรเจคที่ถึงกำหนด{$dayLabel}",
+                $dueDate = TelegramService::formatThaiDate((string)$pt['due_date']);
+                $msg = TelegramService::card(
+                    '📌',
+                    "งานโปรเจคครบกำหนด{$dayLabel}",
+                    (string)$pt['title'],
                     [
-                        'ชื่องาน' => htmlspecialchars($pt['title']),
-                        'โปรเจค' => htmlspecialchars($pt['project_name']),
-                        'กำหนดส่ง' => $dueDate
-                    ]
+                        ['📁', (string)$pt['project_name']],
+                        ['📅', $dueDate],
+                    ],
+                    '/projects?project=' . (int)$pt['project_id']
                 );
                 TelegramService::sendMessage($u['telegram_bot_token'], $u['telegram_chat_id'], $msg);
-                logNotification($userId, 'project_task', $pt['id'], $pt['due_date']);
+                logNotification($userId, 'project_task', (int)$pt['id'], (string)$pt['due_date']);
                 $sentCount++;
             }
         }
     }
 
-    // --- D. Subscriptions (Alerts) ---
+    // --- D. Overdue tasks summary (once per day) ---
+    if ($notifyOverdue) {
+        $overdueCount = (int)DB::run("
+            SELECT COUNT(*) FROM tasks
+            WHERE user_id = ? AND status = 'open' AND due_date IS NOT NULL AND due_date < ?
+        ", [$userId, $today])->fetchColumn();
+
+        if ($overdueCount > 0 && shouldNotify($userId, 'overdue', $userId, $today)) {
+            $overdueTitles = DB::run("
+                SELECT title FROM tasks
+                WHERE user_id = ? AND status = 'open' AND due_date IS NOT NULL AND due_date < ?
+                ORDER BY due_date ASC, id ASC LIMIT 5
+            ", [$userId, $today])->fetchAll(PDO::FETCH_COLUMN);
+
+            $lines = [];
+            foreach ($overdueTitles as $title) {
+                $lines[] = ['⚠️', (string)$title];
+            }
+
+            $msg = TelegramService::card(
+                '⚠️',
+                'งานเกินกำหนด',
+                'มีงานเกินกำหนด ' . $overdueCount . ' รายการ',
+                $lines,
+                '/tasks'
+            );
+            TelegramService::sendMessage($u['telegram_bot_token'], $u['telegram_chat_id'], $msg);
+            logNotification($userId, 'overdue', $userId, $today);
+            $sentCount++;
+        }
+    }
+
+    // --- E. Subscriptions (Alerts) ---
     if ($notifySub) {
         // Fetch active subscriptions where next_due_date <= today + alert_days
         $subs = DB::run("
@@ -326,18 +391,20 @@ foreach ($users as $u) {
             if ($nowTime >= $alertTime && $nowTime <= $dueTime) {
                 // If we haven't notified for this specific due date cycle
                 if (shouldNotify($userId, 'subscription', $sub['id'], $sub['next_due_date'])) {
-                    $formattedDate = TelegramService::formatThaiDate($sub['next_due_date']);
-                    $msg = TelegramService::formatMessage(
-                        "🔔 บิลใกล้ถึงกำหนดชำระ",
+                    $formattedDate = TelegramService::formatThaiDate((string)$sub['next_due_date']);
+                    $msg = TelegramService::card(
+                        '💳',
+                        'บิลใกล้ถึงกำหนดชำระ',
+                        (string)$sub['name'],
                         [
-                            'รายการ' => htmlspecialchars($sub['name']),
-                            'วันครบกำหนด' => $formattedDate,
-                            'ยอดชำระทั้งหมด' => "฿" . number_format($sub['amount'], 2)
+                            ['📅', $formattedDate],
+                            ['💰', '฿' . number_format((float)$sub['amount'], 2)],
                         ],
+                        '/subscriptions',
                         'รอการชำระ'
                     );
                     TelegramService::sendMessage($u['telegram_bot_token'], $u['telegram_chat_id'], $msg);
-                    logNotification($userId, 'subscription', $sub['id'], $sub['next_due_date']);
+                    logNotification($userId, 'subscription', (int)$sub['id'], (string)$sub['next_due_date']);
                     $sentCount++;
                 }
             }

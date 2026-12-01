@@ -304,11 +304,11 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    /** "2 ต.ค. 14:30" from a MySQL datetime. */
+    /** "01/12/2026 14:30 น." จาก MySQL datetime (ค.ศ.) */
     function parseStamp(stamp) {
         const d = new Date(String(stamp).replace(' ', 'T'));
         if (isNaN(d)) return escHtml(String(stamp));
-        return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' ' + String(stamp).substring(11, 16);
+        return formatDateTime(stamp);
     }
 
     switchMode('work', false);

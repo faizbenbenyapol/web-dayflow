@@ -40,13 +40,15 @@ class SubscriptionController
         $sub = Subscription::getById($id, $userId);
         
         $startDate = TelegramService::formatThaiDate($data['next_due_date']);
-        $msg = TelegramService::formatMessage(
-            "🔔 เพิ่มการแจ้งเตือนบิลใหม่",
+        $msg = TelegramService::card(
+            '💳',
+            'เพิ่มการแจ้งเตือนบิลใหม่',
+            (string)$data['name'],
             [
-                'รายการ' => htmlspecialchars($data['name']),
-                'เริ่มชำระ' => $startDate,
-                'รอบบิล' => self::CYCLE_LABELS[$data['billing_cycle']]
-            ]
+                ['📅', 'เริ่มชำระ: ' . $startDate],
+                ['🔁', 'รอบบิล: ' . self::CYCLE_LABELS[$data['billing_cycle']]],
+            ],
+            '/subscriptions'
         );
         TelegramService::sendNotification($userId, 'subscription', $msg);
 

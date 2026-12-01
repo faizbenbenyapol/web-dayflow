@@ -223,29 +223,29 @@ async function main() {
         check(!!typed, 'and reached the server, due today');
         if (typed) made.tasks.push(typed.id);
 
-        // Settings: hide the notes section, see it go, bring it back.
+        // Settings: hide the stocks section, see it go, bring it back.
         await tab.goto(BASE + '/settings');
         await tab.settle();
         await click(tab, '[data-tab="dashboard-config"]');
-        check(await tab.eval(`document.querySelectorAll('#dashboardWidgetsList [data-widget-key]').length`) === 10, 'settings lists all ten sections');
-        await tab.eval(`document.getElementById('chk_notes').checked = false`);
+        check(await tab.eval(`document.querySelectorAll('#dashboardWidgetsList [data-widget-key]').length`) === 9, 'settings lists all nine sections');
+        await tab.eval(`document.getElementById('chk_stocks').checked = false`);
         await click(tab, '#btnSaveDashboardCustomization');
         await sleep(1800);
         await tab.goto(BASE + '/');
         await tab.settle();
-        check(await tab.eval(`document.querySelector('[data-section="notes"]') === null`), 'a hidden section is gone from the page');
+        check(await tab.eval(`document.querySelector('[data-section="stocks"]') === null`), 'a hidden section is gone from the page');
 
         await tab.goto(BASE + '/settings');
         await tab.settle();
         await click(tab, '[data-tab="dashboard-config"]');
-        // คืนทุกวิดเจ็ตให้เห็นหมด ไม่ใช่แค่ notes — กันสถานะซ่อนค้างจากรอบก่อน
+        // คืนทุกวิดเจ็ตให้เห็นหมด ไม่ใช่แค่ stocks — กันสถานะซ่อนค้างจากรอบก่อน
         // ทำให้ check ส่วนนิสัยบนหน้าวันนี้พังในรอบถัดไป
         await tab.eval(`[...document.querySelectorAll('#dashboardWidgetsList input[type="checkbox"]')].forEach(c => c.checked = true)`);
         await click(tab, '#btnSaveDashboardCustomization');
         await sleep(1800);
         await tab.goto(BASE + '/');
         await tab.settle();
-        check(await tab.eval(`document.querySelector('[data-section="notes"]') !== null`), 'and comes back when switched on');
+        check(await tab.eval(`document.querySelector('[data-section="stocks"]') !== null`), 'and comes back when switched on');
 
         // ---------- phase 5A: the everyday pages ----------
         console.log('Tasks');
@@ -314,6 +314,14 @@ async function main() {
         await click(tab, '[data-act="openAddEvent"]');
         await sleep(300);
         check(await tab.eval(`document.getElementById('eventModal').classList.contains('active')`), '"เพิ่มกิจกรรม" opens the dialog');
+        // ช่องวันที่จริงยังเก็บค่า YYYY-MM-DD แต่สิ่งที่คนเห็นเป็น วัน/เดือน/ปี ค.ศ.
+        const eventStartDisplay = await tab.eval(`document.getElementById('eventStart-display')?.value || ''`);
+        check(/^\d{2}\/\d{2}\/\d{4} 08:00$/.test(eventStartDisplay), 'the start date is shown as DD/MM/YYYY', eventStartDisplay);
+        await fill(tab, '#eventRepeatUntil-display', '05/12/2026');
+        check(await tab.eval(`document.getElementById('eventRepeatUntil').value`) === '2026-12-05', 'typing DD/MM/YYYY writes the native value');
+        await tab.eval(`document.getElementById('eventRepeatUntil').value = '2026-12-07'`);
+        check(await tab.eval(`document.getElementById('eventRepeatUntil-display').value`) === '07/12/2026', 'setting the native value redraws the visible field');
+        await tab.eval(`document.getElementById('eventRepeatUntil').value = ''`);
         await click(tab, '.color-dot[aria-label="เขียว"]');
         check(await tab.eval(`document.getElementById('eventColor').value`) === '#10b981', 'a colour can be picked');
         check(await tab.eval(`document.querySelector('.color-dot[aria-label="เขียว"]').getAttribute('aria-checked')`) === 'true', 'and says it is chosen');
@@ -2118,18 +2126,11 @@ async function main() {
         const qnBlocks = await api(tab, `/api/notes/${qnFound.id}/blocks`);
         check((qnBlocks.body?.blocks || []).some(b => (b.content || '').includes('บรรทัดเนื้อหา')), 'the second line became a text block');
 
-        // the today-page capture box saves without changing the page
+        // the today page no longer has its own capture box; the top bar button is the only entry
         await tab.goto(BASE + '/');
         await tab.settle();
-        check(await tab.eval(`!!document.getElementById('qcTodayText')`), 'the today page has the capture box');
-        await fill(tab, '#qcTodayText', 'จดจากกล่องวันนี้ ' + STAMP);
-        await click(tab, '#qcTodayForm button[type="submit"]');
-        await sleep(1500);
-        check(await tab.eval(`document.getElementById('qcTodayText').value === ''`), 'saving clears the box');
-        const qnToday = await api(tab, '/api/notes?search=' + encodeURIComponent('จดจากกล่องวันนี้ ' + STAMP));
-        const qnTodayFound = (qnToday.body?.notes || []).find(n => n.title === 'จดจากกล่องวันนี้ ' + STAMP);
-        check(!!qnTodayFound, 'the box capture arrived too');
-        made.notes.push(qnTodayFound.id);
+        check(await tab.eval(`document.getElementById('qcTodayText') === null`), 'the today page no longer has the capture box');
+        check(await tab.eval(`!!document.querySelector('[data-act="openQuickNote"]')`), 'the topbar quick note button is still there');
 
         // ---------- linking with [[ (โน้ต v2 REQ-N4–N5) ----------
         await tab.goto(BASE + '/notes/' + qnFound.id);

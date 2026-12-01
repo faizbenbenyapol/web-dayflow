@@ -84,3 +84,41 @@ test('normalise and label cover every rule', function (): void {
     assertSame('ทุกเดือน', Recurrence::label('monthly'));
     assertSame('ไม่ทำซ้ำ', Recurrence::label('bogus'));
 });
+
+test('occurrenceDateTimes expands the cron planner window and keeps the time', function (): void {
+    $result = Recurrence::occurrenceDateTimes(
+        '2026-11-30 08:00:00',
+        'daily',
+        '2026-12-02',
+        '2026-12-01',
+        '2026-12-02'
+    );
+
+    assertSame([
+        '2026-12-01' => '2026-12-01 08:00:00',
+        '2026-12-02' => '2026-12-02 08:00:00',
+    ], $result);
+});
+
+test('occurrenceDateTimes stops at repeat_until', function (): void {
+    $result = Recurrence::occurrenceDateTimes(
+        '2026-11-30 08:00:00',
+        'daily',
+        '2026-12-01',
+        '2026-12-01',
+        '2026-12-02'
+    );
+
+    assertSame(['2026-12-01' => '2026-12-01 08:00:00'], $result);
+});
+
+test('occurrenceDateTimes returns a one-off only when it is in the window', function (): void {
+    assertSame(
+        ['2026-12-01' => '2026-12-01 19:30:00'],
+        Recurrence::occurrenceDateTimes('2026-12-01 19:30:00', 'none', null, '2026-12-01', '2026-12-02')
+    );
+    assertSame(
+        [],
+        Recurrence::occurrenceDateTimes('2026-12-03 19:30:00', 'none', null, '2026-12-01', '2026-12-02')
+    );
+});

@@ -46,8 +46,13 @@ final class Notification
 
         // ช่องทางนอกแอปพังได้ (Telegram ล่ม, Push หมดอายุ) แต่ต้องไม่ทำให้การกระทำของผู้ใช้ล้ม
         try {
-            $details = $body !== null && $body !== '' ? ['รายละเอียด' => htmlspecialchars($body)] : [];
-            TelegramService::sendNotification($toUserId, 'project', TelegramService::formatMessage('🔔 ' . htmlspecialchars($title), $details));
+            $icon = $kind === 'mention' ? '💬' : '🔔';
+            $lines = $body !== null && $body !== '' ? [['📌', $body]] : [];
+            TelegramService::sendNotification(
+                $toUserId,
+                'project',
+                TelegramService::card($icon, 'การแจ้งเตือนใหม่', $title, $lines, $url)
+            );
         } catch (Throwable $e) {
             error_log('Notification telegram failed: ' . $e->getMessage());
         }

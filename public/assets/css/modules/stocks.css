@@ -13,6 +13,12 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* Economic data: one small card per indicator, wrapping as space allows. */
+.stk-econ {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    margin-top: var(--space-3);
+}
+
 /* Signed figures: a colour is never the only sign of a loss. */
 .gain,
 .table td.gain,

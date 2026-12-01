@@ -540,7 +540,7 @@ class ProjectFinanceController
 
     /**
      * POST /api/projects/documents/{did}/issue {issue_date?} — ผู้ดูแลขึ้นไป
-     * ออกเลขรันต่อโปรเจกต์-ชนิด-ปีพ.ศ. (REQ-F7, EDGE-F1, EDGE-F4)
+     * ออกเลขรันต่อโปรเจกต์-ชนิด-ปี ค.ศ. (REQ-F7, EDGE-F1, EDGE-F4)
      *
      * @param string $did รหัสเอกสารจาก URL
      */

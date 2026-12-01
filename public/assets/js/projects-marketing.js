@@ -213,12 +213,9 @@ function renderMarketingKanbanCard(task) {
         + '</div>';
 }
 
-/** "30 พ.ย. 09:30" จาก "2026-11-30 09:30:00" ใช้วันตามเครื่องผู้ใช้ (serverToday ไม่เกี่ยว เพราะเป็นการแสดง) */
+/** "01/12/2026 09:30 น." จาก "2026-11-30 09:30:00" ใช้วันตามเครื่องผู้ใช้ (serverToday ไม่เกี่ยว เพราะเป็นการแสดง) */
 function formatDateTimeShort(stamp) {
-    const d = new Date(String(stamp).replace(' ', 'T'));
-    const day = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
-    const time = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-    return day + ' ' + time;
+    return formatDateTime(stamp);
 }
 
 /* ── ปฏิทินคอนเทนต์ (REQ-M3, EDGE-M1) ── */
@@ -262,7 +259,7 @@ function renderContentCalendar() {
     buildContentChannelFilter();
 
     const titleEl = document.getElementById('contentCalTitle');
-    if (titleEl) titleEl.textContent = THAI_MONTHS[contentCalMonth.m] + ' ' + (contentCalMonth.y + 543);
+    if (titleEl) titleEl.textContent = THAI_MONTHS[contentCalMonth.m] + ' ' + contentCalMonth.y;
 
     const filter = taskView.channel || '';
     const all = (activeProjectData.tasks || []).filter(task => {

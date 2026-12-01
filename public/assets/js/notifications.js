@@ -34,7 +34,7 @@ function notifWhen(stamp) {
     if (minutes < 60) return minutes + ' นาทีที่แล้ว';
     if (minutes < 24 * 60) return Math.round(minutes / 60) + ' ชั่วโมงที่แล้ว';
     if (minutes < 48 * 60) return 'เมื่อวาน';
-    return then.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+    return formatDate(stamp);
 }
 
 /** วาดรายการในแผง: จุดแดง = ยังไม่อ่าน กดแล้วทำเครื่องหมายอ่านและไปที่ลิงก์ */

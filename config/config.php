@@ -68,6 +68,24 @@ define('GOOGLE_CLIENT_ID', envValue('GOOGLE_CLIENT_ID', ''));
 // ที่อยู่ตรวจ id_token ของปุ่มเข้าสู่ระบบ; ชุดทดสอบชี้ไป Google ปลอม (docker-compose.override.yml)
 define('GOOGLE_TOKENINFO_URL', envValue('GOOGLE_TOKENINFO_URL', 'https://oauth2.googleapis.com/tokeninfo'));
 
+// --- Stock quote providers ---
+// ที่อยู่ต้นทางของแหล่งราคาหุ้น; ชุดทดสอบชี้ไปตัวปลอม (docker-compose.override.yml)
+define('STOCK_YAHOO_BASE',  envValue('STOCK_YAHOO_BASE', 'https://query1.finance.yahoo.com'));
+define('STOCK_FMP_BASE',    envValue('STOCK_FMP_BASE', 'https://financialmodelingprep.com'));
+define('STOCK_ALPACA_BASE', envValue('STOCK_ALPACA_BASE', 'https://data.alpaca.markets'));
+
+// --- Stock news and economic feeds ---
+// ที่อยู่ต้นทางของแหล่งข่าว/ข้อมูลเศรษฐกิจ; ชุดทดสอบชี้ไปตัวปลอม (docker-compose.override.yml)
+define('STOCK_MARKETAUX_BASE',      envValue('STOCK_MARKETAUX_BASE', 'https://api.marketaux.com'));
+define('STOCK_FRED_BASE',           envValue('STOCK_FRED_BASE', 'https://api.stlouisfed.org'));
+define('STOCK_BOT_BASE',            envValue('STOCK_BOT_BASE', 'https://apigw1.bot.or.th'));
+define('STOCK_SEC_TICKERS_BASE',    envValue('STOCK_SEC_TICKERS_BASE', 'https://www.sec.gov'));
+define('STOCK_SEC_SUBMISSIONS_BASE', envValue('STOCK_SEC_SUBMISSIONS_BASE', 'https://data.sec.gov'));
+// ลิงก์เอกสารใน SEC ต้องเป็น sec.gov จริงเสมอ จึงไม่ให้ env ของแท่นทดสอบเขียนทับ
+define('STOCK_SEC_ARCHIVE_BASE', 'https://www.sec.gov');
+// SEC บังคับให้ระบุผู้เรียกใน User-Agent และอีเมลต้องเป็นโดเมนจริง (admin@localhost โดน 403) ควรตั้งเป็นอีเมลของเจ้าของเว็บ
+define('SEC_USER_AGENT', envValue('SEC_USER_AGENT', 'DayFlow/1.0 (self-hosted; admin@example.com)'));
+
 // --- Web Push (VAPID) ---
 // Generate once with: php scripts/generate-vapid-keys.php
 // Leaving these empty simply disables browser notifications.
@@ -243,18 +261,14 @@ function appDecrypt(string $payload): string
 }
 
 /**
- * Format date in Thai Buddhist calendar style
+ * วันที่แบบวัน/เดือน/ปี ค.ศ. สองหลัก เช่น 01/12/2026 (ไม่ใช่วันที่ พ.ศ.)
  */
 function thaiDate(string $date): string
 {
     if (!$date) return '';
     $ts = strtotime($date);
-    $months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.',
-               'ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-    $d = (int)date('j', $ts);
-    $m = $months[(int)date('n', $ts) - 1];
-    $y = (int)date('Y', $ts) + 543;
-    return "$d $m $y";
+    if ($ts === false) return '';
+    return date('d/m/Y', $ts);
 }
 
 /**

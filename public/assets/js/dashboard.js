@@ -26,10 +26,6 @@
     const tally = document.getElementById('todayTally');
     const esc = escHtml;
 
-    // Browser clock minus the server's wall clock, both read as local time.
-    // Timestamps come in the server's zone; comparing them with this instead
-    // of Date.now() keeps "5 นาทีที่แล้ว" right in any time zone.
-    let clockGap = 0;
     let reloadTimer = null;
 
     /* ---------- small helpers ---------- */
@@ -66,15 +62,6 @@
         return 'อีก ' + days + ' วัน';
     }
 
-    function relativeTime(stamp) {
-        if (!stamp) return '';
-        const seconds = Math.floor((Date.now() - clockGap - parseLocal(stamp)) / 1000);
-        if (seconds < 60) return 'เมื่อครู่';
-        if (seconds < 3600) return Math.floor(seconds / 60) + ' นาทีที่แล้ว';
-        if (seconds < 86400) return Math.floor(seconds / 3600) + ' ชั่วโมงที่แล้ว';
-        return parseLocal(stamp).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
-    }
-
     function fileSize(bytes) {
         bytes = Number(bytes);
         if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + ' GB';
@@ -94,12 +81,9 @@
 
     /* ---------- sections ---------- */
 
-    /** แปลงวันที่ YYYY-MM-DD เป็นรูปแบบสั้น เช่น "20 พ.ย." */
+    /** วันที่แบบวัน/เดือน/ปี ค.ศ. เช่น 20/11/2026 */
     function formatShortDate(dateStr) {
-        if (!dateStr) return '';
-        const d = parseServerDate(dateStr);
-        const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-        return d.getDate() + ' ' + months[d.getMonth()];
+        return formatDate(dateStr);
     }
 
     /** สร้างบรรทัดเมต้าของงานค้าง: "เลย N วัน · วันเดิม" พร้อมบอกงานทำซ้ำ */
@@ -381,7 +365,7 @@
             const days = daysUntil(sub.next_due_date);
             const late = days < 0;
             sum += Number(sub.amount) || 0;
-            return `<tr><td>${esc(sub.name)}<span class="meta">${WEEKDAY[when.getDay()]} ${formatDate(sub.next_due_date).replace(/ \d{4}$/, '')} · `
+            return `<tr><td>${esc(sub.name)}<span class="meta">${WEEKDAY[when.getDay()]} ${formatDate(sub.next_due_date)} · `
                 + `${late ? `<span class="text-danger">เกิน ${Math.abs(days)} วัน</span>` : dayWord(sub.next_due_date)}</span></td>`
                 + `<td class="num">${money(Number(sub.amount) || 0)}</td></tr>`;
         });
@@ -430,23 +414,6 @@
                 + `<span class="side">${esc(PROJECT_STATUS[p.status] || p.status)} · ${pct}%</span>`
             );
         }));
-    }
-
-    function renderNotes(data) {
-        const el = bodyOf('notes');
-        if (!el) return;
-
-        const items = data?.items || [];
-        if (items.length === 0) {
-            el.innerHTML = empty('ยังไม่มีโน้ต', link('/notes', 'เขียนโน้ตแรก'));
-            return;
-        }
-
-        el.innerHTML = list(items.map(n => row(
-            `<span class="grow"><a class="title" href="${BASE_URL}/notes">${n.pinned ? '<span class="tag">ปักหมุด</span> ' : ''}${esc(n.title)}</a>`
-            + `<span class="meta">${n.is_encrypted ? 'เนื้อหาเข้ารหัส' : esc(n.preview || 'ยังไม่มีเนื้อหา')}</span></span>`
-            + `<span class="side">${relativeTime(n.updated_at)}</span>`
-        )));
     }
 
     function renderStocks(data) {
@@ -565,7 +532,6 @@
         try {
             const data = await apiFetch(BASE_URL + '/api/dashboard/summary?modules=' + encodeURIComponent(modules.join(',')));
             document.getElementById('todayError')?.remove();
-            if (data.meta?.server_time) clockGap = Date.now() - parseLocal(data.meta.server_time);
 
             // ถ้าวันของเซิร์ฟเวอร์เปลี่ยน ให้รีโหลดหน้าเพื่อ render วันใหม่ทั้งหมด
             if (data.meta?.today && data.meta.today !== serverToday()) {
@@ -589,7 +555,6 @@
             renderSubscriptions(data.subscriptions);
             renderWorkout(data.workout, data.focus);
             renderProjects(data.projects);
-            renderNotes(data.notes);
             renderStocks(data.stocks);
             renderTransfer(data.transfer);
             renderTally(data);

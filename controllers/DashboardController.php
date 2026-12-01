@@ -11,7 +11,7 @@ class DashboardController
     /** Widgets the summary endpoint knows how to build. */
     private const MODULES = [
         'tasks', 'calendar', 'habits', 'finance', 'workout', 'focus',
-        'subscriptions', 'projects', 'notes', 'stocks', 'transfer',
+        'subscriptions', 'projects', 'stocks', 'transfer',
     ];
 
     /**
@@ -250,28 +250,6 @@ class DashboardController
             }, $warnings, []);
 
             $payload['projects'] = ['items' => $projects];
-        }
-
-        // Notes: Top 3 recently updated notes
-        if (isset($need['notes'])) {
-            $notes = $this->safeModule('notes', function () use ($userId) {
-                return DB::run(
-                    'SELECT n.id, n.title, n.is_encrypted, n.pinned, n.updated_at,
-                            (SELECT content FROM note_blocks WHERE note_id = n.id AND type = "text"
-                             ORDER BY position ASC LIMIT 1) AS preview,
-                            (SELECT GROUP_CONCAT(t.name ORDER BY t.name ASC SEPARATOR ",")
-                             FROM note_tags t
-                             JOIN note_tag_relations r ON r.tag_id = t.id
-                             WHERE r.note_id = n.id) AS tags_list
-                     FROM notes n
-                     WHERE n.user_id = ?
-                     ORDER BY n.pinned DESC, n.updated_at DESC
-                     LIMIT 3',
-                    [$userId]
-                )->fetchAll();
-            }, $warnings, []);
-
-            $payload['notes'] = ['items' => $notes];
         }
 
         // Stocks: Top 4 watchlisted stocks or portfolio holdings

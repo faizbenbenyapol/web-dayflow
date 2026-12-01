@@ -96,12 +96,12 @@ class FocusController
 
         $sessionId = FocusSession::create($userId, $data);
 
-        $msg = TelegramService::formatMessage(
-            "🍅 สิ้นสุดเซสชันโฟกัส",
-            [
-                'กิจกรรม' => htmlspecialchars($title),
-                'ระยะเวลา' => "{$duration} นาที"
-            ]
+        $msg = TelegramService::card(
+            '🎯',
+            'สิ้นสุดเซสชันโฟกัส',
+            $title,
+            [['⏱️', "{$duration} นาที"]],
+            '/focus'
         );
         TelegramService::sendNotification($userId, 'focus', $msg);
 

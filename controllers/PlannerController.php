@@ -49,12 +49,12 @@ class PlannerController
         $id = CalendarEvent::create($userId, $data);
         $ev = CalendarEvent::getById($id, $userId);
         $timeStr = TelegramService::formatThaiDateTime($data['start_datetime']);
-        $msg = TelegramService::formatMessage(
-            "📅 กิจกรรมใหม่ในแพลนเนอร์",
-            [
-                'หัวข้อ' => htmlspecialchars($data['title']),
-                'เริ่ม' => $timeStr
-            ]
+        $msg = TelegramService::card(
+            '📅',
+            'กิจกรรมใหม่ในแพลนเนอร์',
+            (string)$data['title'],
+            [['🕗', $timeStr]],
+            '/planner'
         );
         TelegramService::sendNotification($userId, 'planner', $msg);
 

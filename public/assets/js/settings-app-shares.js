@@ -12,7 +12,7 @@
         'finance': 'รายรับรายจ่าย', 'subscriptions': 'รายจ่ายประจำ', 'stocks': 'หุ้น'
     };
 
-    const fmtDate = d => parseServerDate(d).toLocaleString('th-TH');
+    const fmtDate = d => formatDateTime(d);
     // The server decides: expires_at is its wall clock, not this browser's.
     const isExpired = s => !!s.is_expired;
 

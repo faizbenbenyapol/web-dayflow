@@ -8,7 +8,6 @@
 $outsideStyles = ['outside'];
 $canDownload = $share['permission'] === 'download';
 $isFolder = $file['type'] !== 'file';
-$thaiMonthsShort = [1 => 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
 $downloadUrl = fn(int $id): string => APP_URL . '/share/' . rawurlencode((string)$share['token']) . '/download/' . $id;
 $imageUrl = fn(int $id): string => APP_URL . '/share/' . rawurlencode((string)$share['token']) . '/image/' . $id;
@@ -22,7 +21,7 @@ $extension = static function (string $name): string {
 $expiry = null;
 if (!empty($share['expires_at'])) {
     $when = new DateTime($share['expires_at']);
-    $expiry = $when->format('j') . ' ' . $thaiMonthsShort[(int)$when->format('n')] . ' ' . ((int)$when->format('Y') + 543) . ' เวลา ' . $when->format('H:i') . ' น.';
+    $expiry = $when->format('d/m/Y') . ' ' . $when->format('H:i') . ' น.';
 }
 
 $isImage = !$isFolder && ShareController::isPreviewableImage((string)$file['mime_type']);

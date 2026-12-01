@@ -112,7 +112,7 @@ $readOnly = Auth::isReadOnly();
             <label class="sr-only" for="chartYear">ปี</label>
             <select class="form-control chart-year" id="chartYear" data-act="loadChart" data-args="[&quot;$value&quot;]" data-on="change">
                 <?php for ($y = (int)date('Y'); $y >= (int)date('Y') - 3; $y--): ?>
-                <option value="<?= $y ?>"<?= $y === (int)date('Y') ? ' selected' : '' ?>><?= $y + 543 ?></option>
+                <option value="<?= $y ?>"<?= $y === (int)date('Y') ? ' selected' : '' ?>><?= $y ?></option>
                 <?php endfor; ?>
             </select>
         </div>

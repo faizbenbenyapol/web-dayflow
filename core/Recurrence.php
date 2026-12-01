@@ -101,6 +101,30 @@ final class Recurrence
     }
 
     /**
+     * วันและเวลาของ occurrence ของกิจกรรมที่ตกในช่วง [$today, $tomorrow]
+     *
+     * ใช้โดย cron เพื่อแจ้งกิจกรรมซ้ำในแต่ละวัน โดยคงเวลาเดิมของเหตุการณ์ไว้
+     *
+     * @return array<string, string> ['Y-m-d' => 'Y-m-d H:i:s']
+     */
+    public static function occurrenceDateTimes(
+        string $startDatetime,
+        string $rule,
+        ?string $until,
+        string $today,
+        string $tomorrow
+    ): array {
+        $dates = self::occurrencesBetween($startDatetime, $rule, $until, $today, $tomorrow);
+        $time  = substr($startDatetime, 11, 8) ?: '00:00:00';
+
+        $result = [];
+        foreach ($dates as $date) {
+            $result[$date] = $date . ' ' . $time;
+        }
+        return $result;
+    }
+
+    /**
      * The first occurrence of a series on or after $boundary, computed rather
      * than iterated.
      */

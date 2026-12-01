@@ -233,7 +233,7 @@ test('document money math: excluded vat, withholding on pre-vat and net to colle
     $res = $f['owner']->post("/api/projects/documents/{$doc}/issue", []);
     assertSame(200, $res['status'], $res['body']);
     $issued = finDoc($f['owner'], $pid, $doc);
-    assertSame('INV-2569-0001', $issued['doc_number'], 'first invoice of the year');
+    assertSame('INV-2026-0001', $issued['doc_number'], 'first invoice of the year');
     assertSame('12200.00', $issued['subtotal']);
     assertSame('854.00', $issued['vat']);
     assertSame('366.00', $issued['withholding']);
@@ -254,7 +254,7 @@ test('included vat prices back out to base and vat exactly', function (TestClien
     assertSame('798.13', $issued['vat'], 'vat is what remains');
 });
 
-test('document numbering runs per project, type and buddhist year without gaps', function (TestClient $_c): void {
+test('document numbering runs per project, type and Gregorian year without gaps', function (TestClient $_c): void {
     $pid = finProject('เลขเอกสาร');
     $f = finFixture();
     $q = finInvoice($f['owner'], $pid, ['doc_type' => 'quotation']);
@@ -265,20 +265,20 @@ test('document numbering runs per project, type and buddhist year without gaps',
     assertSame(200, $f['owner']->post("/api/projects/documents/{$i1}/issue", [])['status']);
     assertSame(200, $f['owner']->post("/api/projects/documents/{$i2}/issue", [])['status']);
 
-    assertSame('QT-2569-0001', finDoc($f['owner'], $pid, $q)['doc_number'], 'quotations have their own run');
-    assertSame('INV-2569-0001', finDoc($f['owner'], $pid, $i1)['doc_number']);
-    assertSame('INV-2569-0002', finDoc($f['owner'], $pid, $i2)['doc_number']);
+    assertSame('QT-2026-0001', finDoc($f['owner'], $pid, $q)['doc_number'], 'quotations have their own run');
+    assertSame('INV-2026-0001', finDoc($f['owner'], $pid, $i1)['doc_number']);
+    assertSame('INV-2026-0002', finDoc($f['owner'], $pid, $i2)['doc_number']);
 
     // เอกสารที่ออกแล้วลบไม่ได้ ยกเลิกแล้วเลขยังอยู่ (REQ-F7)
     assertSame(422, $f['owner']->request('DELETE', "/api/projects/documents/{$i1}", [])['status']);
     assertSame(200, $f['owner']->post("/api/projects/documents/{$i2}/cancel", [])['status']);
     assertSame('cancelled', finDoc($f['owner'], $pid, $i2)['state']);
-    assertSame('INV-2569-0002', finDoc($f['owner'], $pid, $i2)['doc_number'], 'the number stays after cancelling');
+    assertSame('INV-2026-0002', finDoc($f['owner'], $pid, $i2)['doc_number'], 'the number stays after cancelling');
 
     // ใบใหม่รันต่อจากเลขสูงสุด ไม่ใช้เลขที่ยกเลิก (REQ-F7)
     $i3 = finInvoice($f['owner'], $pid);
     assertSame(200, $f['owner']->post("/api/projects/documents/{$i3}/issue", [])['status']);
-    assertSame('INV-2569-0003', finDoc($f['owner'], $pid, $i3)['doc_number']);
+    assertSame('INV-2026-0003', finDoc($f['owner'], $pid, $i3)['doc_number']);
 
     // สมาชิกออกเอกสารไม่ได้ (ตารางสิทธิ์: ออกเอกสาร = เจ้าของ+ผู้ดูแล)
     $i4 = finInvoice($f['member'], $pid);
@@ -298,7 +298,7 @@ test('two simultaneous issue calls get two consecutive numbers', function (TestC
     assertSame(200, $ownerAgain->post("/api/projects/documents/{$b}/issue", [])['status']);
     $numbers = [finDoc($f['owner'], $pid, $a)['doc_number'], finDoc($f['owner'], $pid, $b)['doc_number']];
     sort($numbers);
-    assertSame(['INV-2569-0001', 'INV-2569-0002'], $numbers, 'consecutive, no duplicates (EDGE-F1)');
+    assertSame(['INV-2026-0001', 'INV-2026-0002'], $numbers, 'consecutive, no duplicates (EDGE-F1)');
 });
 
 /* ── EDGE-F2: แก้เอกสารที่ออกแล้ว ── */

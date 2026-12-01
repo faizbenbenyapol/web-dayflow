@@ -377,7 +377,6 @@ $groupNotes = [
                 'subscriptions' => 'ตัดเงินใน 7 วัน',
                 'workout'       => 'ร่างกายและโฟกัส',
                 'projects'      => 'โปรเจคล่าสุด',
-                'notes'         => 'โน้ตล่าสุด',
                 'stocks'        => 'หุ้น',
                 'transfer'      => 'ส่งไฟล์ล่าสุด',
             ];
@@ -453,13 +452,20 @@ window.dashboardDefaults = <?= jsonForScript(DashboardLayout::defaults()) ?>;
 
 <!-- STOCK AND AI KEYS -->
 <section id="tab-stock-api" class="settings-pane" role="tabpanel" aria-labelledby="tabbtn-stock-api" hidden>
-    <h2>API สำหรับราคาหุ้น</h2>
+    <h2>API สำหรับราคาหุ้นและข้อมูลตลาด</h2>
     <p class="form-hint">เชื่อมต่อผู้ให้บริการเพื่อดึงราคาปัจจุบันมาคำนวณกำไรขาดทุนในหน้า "หุ้น" ใช้ฟรีได้ตามโควตาของแต่ละเจ้า ลงทะเบียนแล้วนำ API key มาใส่</p>
     <div id="stockKeysList"><div class="skel-row"><span class="skel skel-w-52"></span></div></div>
+    <p class="form-hint">Yahoo Finance ใช้ได้เลยไม่ต้องมีคีย์ ใช้เป็นตัวสำรองสุดท้าย</p>
     <ul class="help-list">
         <li>Finnhub (<a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io</a>) 60 ครั้งต่อนาที รองรับ US และ SET (<code>.BK</code>)</li>
+        <li>Financial Modeling Prep (<a href="https://financialmodelingprep.com/" target="_blank" rel="noopener">financialmodelingprep.com</a>) ฟรีแบบจำกัดจำนวนครั้งต่อวัน รองรับหุ้นสหรัฐ</li>
+        <li>Alpaca (<a href="https://alpaca.markets/" target="_blank" rel="noopener">alpaca.markets</a>) ใส่เป็น <code>KEY_ID:SECRET</code> รองรับหุ้นสหรัฐเท่านั้น</li>
         <li>Alpha Vantage (<a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">alphavantage.co</a>) 25 ครั้งต่อวัน</li>
         <li>Twelve Data (<a href="https://twelvedata.com/register" target="_blank" rel="noopener">twelvedata.com</a>) 800 ครั้งต่อวัน</li>
+        <li>Marketaux (<a href="https://www.marketaux.com/" target="_blank" rel="noopener">marketaux.com</a>) ข่าวหุ้นในแท็บ "ข่าว" · ไม่ใช่แหล่งราคา</li>
+        <li>FRED (<a href="https://fred.stlouisfed.org/docs/api/api_key.html" target="_blank" rel="noopener">fred.stlouisfed.org</a>) ชุดข้อมูลเศรษฐกิจสหรัฐ · ไม่ใช่แหล่งราคา</li>
+        <li>ธนาคารแห่งประเทศไทย (<a href="https://apiportal.bot.or.th/" target="_blank" rel="noopener">apiportal.bot.or.th</a>) อัตราแลกเปลี่ยน USD/THB · ใส่ Client ID · ไม่ใช่แหล่งราคา</li>
+        <li>SEC EDGAR ใช้ได้เลยไม่ต้องมีคีย์ ดูเอกสาร 10-K/10-Q/8-K ของหุ้นสหรัฐในแท็บ "งบ/เอกสาร (SEC)"</li>
     </ul>
 
     <div class="settings-block">
@@ -472,6 +478,7 @@ window.dashboardDefaults = <?= jsonForScript(DashboardLayout::defaults()) ?>;
             <li>Anthropic Claude (<a href="https://console.anthropic.com/" target="_blank" rel="noopener">console.anthropic.com</a>)</li>
             <li>Moonshot Kimi (<a href="https://platform.moonshot.cn/" target="_blank" rel="noopener">platform.moonshot.cn</a>)</li>
             <li>OpenRouter (<a href="https://openrouter.ai/" target="_blank" rel="noopener">openrouter.ai</a>) รวมโมเดลหลายค่ายใน API เดียว</li>
+            <li>OpenAI compatible ใส่ URL ของเซิร์ฟเวอร์เองได้ เช่น Ollama, LM Studio, vLLM หรือ LiteLLM</li>
         </ul>
     </div>
 </section>
@@ -509,12 +516,17 @@ window.dashboardDefaults = <?= jsonForScript(DashboardLayout::defaults()) ?>;
         $tgEvents = !empty($settings['telegram_notify_events']) ? json_decode($settings['telegram_notify_events'], true) : [];
         $isTgEnabled = fn(string $event): bool => !isset($tgEvents[$event]) || $tgEvents[$event] !== false;
         $tgLabels = [
-            'project'      => 'โปรเจค (สร้างใหม่ / ทีม)',
-            'task'         => 'งาน (เมื่อทำเสร็จ)',
-            'note'         => 'โน้ต (สร้างใหม่)',
-            'planner'      => 'แพลนเนอร์ (กิจกรรมใหม่)',
-            'focus'        => 'โฟกัส (เมื่อสิ้นสุดเวลา)',
-            'subscription' => 'รายจ่ายประจำ (เมื่อสร้างใหม่)',
+            'project'          => 'โปรเจค (สร้างใหม่ / มอบหมาย / ถูกกล่าวถึง)',
+            'task'             => 'งาน (เมื่อทำเสร็จ)',
+            'note'             => 'โน้ต (สร้างใหม่ / จดด่วน)',
+            'planner'          => 'แพลนเนอร์ (เมื่อสร้างกิจกรรมใหม่)',
+            'focus'            => 'โฟกัส (เมื่อจบเซสชัน)',
+            'subscription'     => 'รายจ่ายประจำ (เมื่อสร้างรายการใหม่)',
+            'reminder'         => 'เตือนงานตามเวลาที่ตั้ง',
+            'due'              => 'งานครบกำหนดวันนี้/พรุ่งนี้',
+            'overdue'          => 'สรุปงานเกินกำหนด วันละครั้ง',
+            'event_reminder'   => 'กิจกรรมวันนี้/พรุ่งนี้',
+            'subscription_due' => 'รายจ่ายประจำใกล้ตัดเงิน',
         ];
         ?>
         <fieldset class="form-group">

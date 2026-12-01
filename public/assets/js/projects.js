@@ -278,7 +278,7 @@ function renderCalendar() {
 
     const year = currentCalendarDate.getFullYear();
     const month = currentCalendarDate.getMonth();
-    title.textContent = THAI_MONTHS[month] + ' ' + (year + 543);
+    title.textContent = THAI_MONTHS[month] + ' ' + year;
 
     // The days that have something due: every project, and the open project's tasks.
     const deadlines = new Set();

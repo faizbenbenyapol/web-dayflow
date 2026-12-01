@@ -4,7 +4,7 @@
 // ช่องเดียว บรรทัดแรกเป็นหัวข้อโน้ต ที่เหลือเป็นเนื้อหา Enter จด Shift+Enter
 // ขึ้นบรรทัดใหม่ ส่งไม่สำเร็จเก็บข้อความไว้ในช่องให้กดส่งใหม่ (EDGE-N1)
 // ช่องว่างไม่สร้างโน้ตเปล่า (EDGE-N3)
-// ทางเข้า: ปุ่มบนแถบบน (dialog) · กล่องบนหน้าวันนี้ · หน้า /share-capture ที่รับ
+// ทางเข้า: ปุ่มบนแถบบน (dialog) · หน้า /share-capture ที่รับ
 // ข้อความแชร์เข้าแอปจากมือถือ (PWA share target)
 // =====================================================
 (function () {
@@ -14,8 +14,6 @@
     const form = document.getElementById('quickNoteForm');
     const text = document.getElementById('qnText');
     const statusEl = document.getElementById('quickNoteStatus');
-    const todayForm = document.getElementById('qcTodayForm');
-    const todayText = document.getElementById('qcTodayText');
 
     function setStatus(el, message) {
         if (!el) return;
@@ -75,9 +73,6 @@
         });
         wire(form, text, statusEl, function () { sheet.close(); });
     }
-
-    // กล่องบนหน้าวันนี้: จดแล้วข้อความหายจากช่อง ไม่เปลี่ยนหน้า
-    wire(todayForm, todayText, null);
 
     // แชร์เข้าแอปจากมือถือ: /share-capture?text=… เปิดช่องพร้อมข้อความรออยู่
     // แชร์ข้อความ หัวข้อ หรือลิงก์ก็มาเป็น text รวมกันเป็นก้อนเดียว

@@ -207,14 +207,15 @@ class TaskController
             $nextId   = Task::scheduleNextOccurrence($updated ?: $task, $userId);
             $nextTask = $nextId !== null ? Task::getById($nextId, $userId) : null;
 
-            $msg = TelegramService::formatMessage(
-                "✅ งานส่วนตัวเสร็จสมบูรณ์",
-                [
-                    'ชื่องาน' => htmlspecialchars($task['title'])
-                ],
-                'เสร็จสิ้น'
-            );
-            TelegramService::sendNotification($userId, 'task', $msg);
+        $msg = TelegramService::card(
+            '✅',
+            'งานส่วนตัวเสร็จสมบูรณ์',
+            (string)$task['title'],
+            [],
+            '/tasks#task-' . $taskId,
+            'เสร็จสิ้น'
+        );
+        TelegramService::sendNotification($userId, 'task', $msg);
         }
 
         Response::json(array_filter([

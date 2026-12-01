@@ -7,7 +7,7 @@ class DashboardLayout
 {
     private const ALLOWED_WIDGETS = [
         'tasks', 'calendar', 'habits', 'finance', 'subscriptions', 'workout',
-        'projects', 'notes', 'stocks', 'transfer',
+        'projects', 'stocks', 'transfer',
     ];
 
     /**
@@ -18,7 +18,7 @@ class DashboardLayout
     public const AREAS = [
         'main' => ['tasks', 'calendar', 'habits'],
         'side' => ['finance', 'subscriptions', 'workout'],
-        'more' => ['projects', 'notes', 'stocks', 'transfer'],
+        'more' => ['projects', 'stocks', 'transfer'],
     ];
 
     private const DEFAULTS = [
@@ -29,9 +29,8 @@ class DashboardLayout
         ['widget_key' => 'subscriptions', 'position' => 4, 'is_visible' => 1],
         ['widget_key' => 'workout',       'position' => 5, 'is_visible' => 1],
         ['widget_key' => 'projects',      'position' => 6, 'is_visible' => 1],
-        ['widget_key' => 'notes',         'position' => 7, 'is_visible' => 1],
-        ['widget_key' => 'stocks',        'position' => 8, 'is_visible' => 1],
-        ['widget_key' => 'transfer',      'position' => 9, 'is_visible' => 1],
+        ['widget_key' => 'stocks',        'position' => 7, 'is_visible' => 1],
+        ['widget_key' => 'transfer',      'position' => 8, 'is_visible' => 1],
     ];
 
     /** The layout a new account gets, and what "reset" restores. */
@@ -49,6 +48,20 @@ class DashboardLayout
         );
         $rows = $stmt->fetchAll();
 
+        if (empty($rows)) {
+            self::seedDefaults($userId);
+            return self::DEFAULTS;
+        }
+
+        // แถวที่บันทึกไว้ก่อนหน้าอาจมี widget_key ที่เลิกใช้แล้ว (เช่น notes)
+        // ข้ามไป ไม่ทำให้หน้าพัง ถ้าเหลือว่างก็กลับไปใช้ค่าเริ่มต้นเหมือนบัญชีใหม่
+        $keptRows = [];
+        foreach ($rows as $row) {
+            if (in_array($row['widget_key'], self::ALLOWED_WIDGETS, true)) {
+                $keptRows[] = $row;
+            }
+        }
+        $rows = $keptRows;
         if (empty($rows)) {
             self::seedDefaults($userId);
             return self::DEFAULTS;

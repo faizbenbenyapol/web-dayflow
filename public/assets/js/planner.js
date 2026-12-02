@@ -334,8 +334,8 @@ function openAddEvent() {
     document.getElementById('eventRepeat').value = 'none';
     document.getElementById('eventRepeatUntil').value = '';
     document.getElementById('eventRepeatHint').hidden = true;
-    // ชั่วคราว: แทนด้วยค่าเริ่มจากหน้าตั้งค่าใน slice 3
-    setRemindDays('0,1');
+    // ติ๊กตามค่าเริ่มที่หน้าตั้งค่าเลือกไว้ (data-remind-default ของฟอร์ม)
+    setRemindDays(document.getElementById('eventModal').dataset.remindDefault ?? '0,1');
     document.getElementById('deleteEventBtn').hidden = true;
 
     setEventColor(DEFAULT_EVENT_COLOR);

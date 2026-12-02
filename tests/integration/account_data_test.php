@@ -149,6 +149,34 @@ test('a backup restores every section into another account', function (TestClien
     assertSame(['บล็อกสำรอง'], array_column($blocks, 'content'));
 });
 
+test('a bill from an old backup keeps reminding from its alert_days', function (TestClient $_c): void {
+    $client = accountClient('sub_remind');
+    $oldName = 'บิลเก่า ' . TEST_RUN_ID;
+    $newName = 'บิลใหม่ ' . TEST_RUN_ID;
+
+    $response = accountImport($client, ['subscriptions' => [
+        // backup before reminder days: only alert_days travels
+        ['name' => $oldName, 'amount' => '59.00', 'billing_cycle' => 'monthly', 'next_due_date' => '2026-10-15', 'alert_days' => 5],
+        // a newer backup already carries the column, even as an empty choice
+        ['name' => $newName, 'amount' => '39.00', 'billing_cycle' => 'monthly', 'next_due_date' => '2026-10-16', 'alert_days' => 7, 'remind_days' => ''],
+    ]]);
+    assertSame(200, $response['status'], 'the old backup should import: ' . substr($response['body'], 0, 300));
+
+    $subs = accountExport($client)['subscriptions'] ?? [];
+    $byName = static function (array $rows, string $name): ?array {
+        foreach ($rows as $row) {
+            if (($row['name'] ?? '') === $name) return $row;
+        }
+        return null;
+    };
+
+    $old = $byName($subs, $oldName);
+    $new = $byName($subs, $newName);
+    assertTrue($old !== null && $new !== null, 'both bills should survive the import');
+    assertSame('3', $old['remind_days'] ?? null, 'alert_days 5 becomes the largest choice that fits: 3');
+    assertSame('', $new['remind_days'] ?? null, 'a row that carries remind_days is imported as-is');
+});
+
 test('importing the same backup twice replaces instead of duplicating', function (TestClient $_c): void {
     $client = accountClient('twice');
     accountImport($client, accountFixture());

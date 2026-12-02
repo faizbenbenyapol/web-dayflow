@@ -11,11 +11,17 @@ class SubscriptionController
     // The `name` column is VARCHAR(150); anything longer is a 500 from strict mode.
     private const MAX_NAME       = 150;
 
+    /**
+     * หน้ารายจ่ายประจำ พร้อมค่าเริ่มวันแจ้งเตือนของรายการใหม่
+     *
+     * ส่งค่าเริ่มไปกับหน้าจอเพื่อให้ฟอร์มเพิ่มรายการติ๊กให้ก่อนโดยไม่ต้องยิง API เพิ่ม
+     */
     public function index(): void
     {
         $pageTitle  = 'การแจ้งเตือน';
         $pageStyle  = 'subscriptions';
         $pageScript = 'subscriptions';
+        $remindDefault = User::reminderDefaults(Auth::userId())['subscription'];
 
         require ROOT . '/views/layout/header.php';
         require ROOT . '/views/subscriptions/index.php';

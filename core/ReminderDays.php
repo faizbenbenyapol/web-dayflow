@@ -75,4 +75,23 @@ final class ReminderDays
             default => 'อีก ' . $lead . ' วัน',
         };
     }
+
+    /**
+     * แปลงจำนวนวันแจ้งเตือนแบบเดิม (subscriptions.alert_days) เป็นวันเดียวใน CHOICES
+     *
+     * เลือกค่ามากที่สุดที่ไม่เกินจำนวนเดิม เช่น 14→7, 5→3, 3→3, 2→1, 0→0
+     * ใช้ตอนนำเข้า backup เก่าที่มี alert_days แต่ยังไม่มี remind_days (EDGE-8)
+     * ให้รายจ่ายประจำยังแจ้งเตือนต่อได้ ไม่เงียบหายหลังอัปเดต
+     *
+     * @param int $alertDays จำนวนวันแจ้งเตือนเดิม (ค่าติดลบถือเป็น 0)
+     * @return string ค่าเดียวใน CHOICES เช่น "3" หรือ "0"
+     */
+    public static function fromAlertDays(int $alertDays): string
+    {
+        $best = 0;
+        foreach (self::CHOICES as $day) {
+            if ($day <= $alertDays && $day > $best) $best = $day;
+        }
+        return (string)$best;
+    }
 }

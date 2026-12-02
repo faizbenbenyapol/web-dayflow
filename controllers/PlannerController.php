@@ -16,11 +16,18 @@ class PlannerController
         return $parsed && $parsed->format($format) === $value;
     }
 
+    /**
+     * หน้าแพลนเนอร์ พร้อมค่าเริ่มวันแจ้งเตือนของกิจกรรมใหม่
+     *
+     * ส่งค่าเริ่มไปกับหน้าจอเพื่อให้ฟอร์มเพิ่มกิจกรรมติ๊กให้ก่อนโดยไม่ต้องยิง API เพิ่ม
+     * (โหมดแชร์อ่านของผู้ใช้เจ้าของปฏิทิน ค่าเริ่มจึงตรงกับที่เขาเห็น)
+     */
     public function index(): void
     {
         $pageTitle  = 'แพลนเนอร์';
         $pageStyle  = 'planner';
         $pageScript = 'planner';
+        $remindDefault = User::reminderDefaults(Auth::userId())['event'];
 
         require ROOT . '/views/layout/header.php';
         require ROOT . '/views/planner/index.php';

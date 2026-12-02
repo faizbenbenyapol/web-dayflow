@@ -844,6 +844,32 @@ async function main() {
         check(!!appShare, 'it reached the server');
         if (appShare) made.appShares.push(appShare.id);
 
+        console.log('Reminder defaults');
+        await click(tab, '.settings-tab[data-tab="telegram"]');
+        await sleep(400);
+        check((await tab.eval(`document.querySelectorAll('.remind-default-event').length`)) === 4, 'the planner reminder default has four choices');
+        check((await tab.eval(`document.querySelectorAll('.remind-default-sub').length`)) === 4, 'the charge reminder default has four choices');
+        await tab.eval(`document.querySelectorAll('.remind-default-event').forEach(cb => { cb.checked = cb.value === '3'; })`);
+        await click(tab, '#btnSaveReminderDefaults');
+        await sleep(700);
+        check(await tab.eval(`document.getElementById('toastContainer').textContent.includes('บันทึกค่าเริ่มแล้ว')`), 'saving the default says so');
+        await tab.goto(BASE + '/planner');
+        await tab.settle();
+        await click(tab, '[data-act="openAddEvent"]');
+        await sleep(300);
+        check(await tab.eval(`[...document.querySelectorAll('.event-remind-day:checked')].map(c => c.value).join(',')`) === '3', 'a new event is ticked from the settings default');
+        await tab.eval(`closeModal('eventModal')`);
+        // An empty default means "no reminders", not the factory 0,1.
+        await api(tab, '/api/settings/reminder-defaults', { method: 'POST', body: JSON.stringify({ event_remind_default: [], subscription_remind_default: [] }) });
+        await tab.goto(BASE + '/planner');
+        await tab.settle();
+        await click(tab, '[data-act="openAddEvent"]');
+        await sleep(300);
+        check(await tab.eval(`document.querySelectorAll('.event-remind-day:checked').length`) === 0, 'an empty default ticks nothing');
+        await tab.eval(`closeModal('eventModal')`);
+        // Put the factory defaults back: the planner and charge steps above expect them on a rerun.
+        await api(tab, '/api/settings/reminder-defaults', { method: 'POST', body: JSON.stringify({ event_remind_default: ['0', '1'], subscription_remind_default: ['1', '3'] }) });
+
         console.log('Projects');
         await tab.goto(BASE + '/projects');
         await tab.settle();

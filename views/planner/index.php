@@ -86,7 +86,7 @@ $exportShareQuery = $readOnly && Auth::shareToken() !== ''
 
 <?php if (!$readOnly): ?>
 <!-- Event Create/Edit Modal -->
-<div class="modal-backdrop" id="eventModal" aria-hidden="true">
+<div class="modal-backdrop" id="eventModal" aria-hidden="true" data-remind-default="<?= h($remindDefault) ?>">
     <div class="modal" role="dialog" aria-labelledby="eventModalTitle">
         <div class="modal-header">
             <h2 class="modal-title" id="eventModalTitle">เพิ่มกิจกรรม</h2>

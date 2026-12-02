@@ -35,7 +35,7 @@ $readOnly = Auth::isReadOnly();
 
 <?php if (!$readOnly): ?>
 <!-- Modal -->
-<div class="modal-backdrop" id="subModal" aria-hidden="true">
+<div class="modal-backdrop" id="subModal" aria-hidden="true" data-remind-default="<?= h($remindDefault) ?>">
     <div class="modal" role="dialog" aria-labelledby="subModalTitle">
         <div class="modal-header">
             <h2 class="modal-title" id="subModalTitle">เพิ่มรายการ</h2>

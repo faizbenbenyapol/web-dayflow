@@ -536,6 +536,37 @@ window.dashboardDefaults = <?= jsonForScript(DashboardLayout::defaults()) ?>;
             </div>
         </fieldset>
 
+        <?php
+        // ค่าเริ่มของวันแจ้งเตือนที่ฟอร์มสร้างใหม่จะติ๊กให้ก่อน (REQ-6)
+        $reminderDefaults = User::reminderDefaults(Auth::userId());
+        $eventDefaultDays = ReminderDays::parse($reminderDefaults['event']);
+        $subDefaultDays   = ReminderDays::parse($reminderDefaults['subscription']);
+        $remindChoices    = [0 => 'วันนี้', 1 => 'ก่อน 1 วัน', 3 => 'ก่อน 3 วัน', 7 => 'ก่อน 7 วัน'];
+        ?>
+        <fieldset class="form-group">
+            <legend class="form-label">ค่าเริ่มของการแจ้งเตือนล่วงหน้า</legend>
+            <p class="form-hint">ใช้ติ๊กให้ก่อนตอนสร้างรายการใหม่ แก้ได้ทีละรายการ ใช้กับทั้ง Telegram และการแจ้งเตือนบนเบราว์เซอร์</p>
+            <div class="form-group">
+                <span class="form-label">กิจกรรมใหม่ในแพลนเนอร์</span>
+                <div class="check-list">
+                    <?php foreach ($remindChoices as $value => $text): ?>
+                    <label class="settings-check"><input type="checkbox" class="remind-default-event" value="<?= $value ?>" <?= in_array($value, $eventDefaultDays, true) ? 'checked' : '' ?>> <?= h($text) ?></label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <div class="form-group">
+                <span class="form-label">รายจ่ายประจำใหม่</span>
+                <div class="check-list">
+                    <?php foreach ($remindChoices as $value => $text): ?>
+                    <label class="settings-check"><input type="checkbox" class="remind-default-sub" value="<?= $value ?>" <?= in_array($value, $subDefaultDays, true) ? 'checked' : '' ?>> <?= h($text) ?></label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <div class="settings-actions">
+                <button class="btn btn-primary" type="button" id="btnSaveReminderDefaults">บันทึกค่าเริ่ม</button>
+            </div>
+        </fieldset>
+
         <h3 class="subhead">ตั้งเวลาให้ระบบส่งแจ้งเตือนเอง (Cron)</h3>
         <p class="form-hint">ถ้าต้องการให้ระบบส่งแจ้งเตือนงานและแพลนเนอร์ทุกวันโดยอัตโนมัติ ตั้ง Cron บนเซิร์ฟเวอร์ของคุณ</p>
         <div class="cron-command-card">

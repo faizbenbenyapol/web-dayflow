@@ -34,3 +34,14 @@ test('label names each lead in Thai', function (): void {
     assertSame('อีก 3 วัน', ReminderDays::label(3));
     assertSame('อีก 7 วัน', ReminderDays::label(7));
 });
+
+test('fromAlertDays keeps the largest choice that fits the old number', function (): void {
+    assertSame('7', ReminderDays::fromAlertDays(14), '14 days becomes 7');
+    assertSame('7', ReminderDays::fromAlertDays(7));
+    assertSame('3', ReminderDays::fromAlertDays(5), '5 days becomes 3');
+    assertSame('3', ReminderDays::fromAlertDays(3));
+    assertSame('1', ReminderDays::fromAlertDays(2), '2 days becomes 1');
+    assertSame('1', ReminderDays::fromAlertDays(1));
+    assertSame('0', ReminderDays::fromAlertDays(0), 'same day stays same day');
+    assertSame('0', ReminderDays::fromAlertDays(-1), 'a negative old value still lands on a known choice');
+});

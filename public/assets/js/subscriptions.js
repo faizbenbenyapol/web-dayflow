@@ -195,8 +195,8 @@ function openAddSub() {
     document.getElementById('subAmount').value = '';
     document.getElementById('subCycle').value  = 'monthly';
     document.getElementById('subDue').value    = todayISO();
-    // ชั่วคราว: แทนด้วยค่าเริ่มจากหน้าตั้งค่าใน slice 3
-    setSubRemindDays('1,3');
+    // ติ๊กตามค่าเริ่มที่หน้าตั้งค่าเลือกไว้ (data-remind-default ของฟอร์ม)
+    setSubRemindDays(document.getElementById('subModal').dataset.remindDefault ?? '1,3');
     document.getElementById('subNotes').value  = '';
     document.getElementById('subActive').checked = true;
     document.getElementById('deleteSubBtn').hidden = true;

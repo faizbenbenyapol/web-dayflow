@@ -128,6 +128,27 @@ class SettingsController
         Response::json(['ok' => true, 'desk' => $desk]);
     }
 
+    /**
+     * บันทึกค่าเริ่มของวันแจ้งเตือนล่วงหน้า (REQ-6)
+     *
+     * รับได้ทั้ง array และ CSV ของแต่ละชุด แล้ว normalize ให้เหลือเฉพาะ 0/1/3/7
+     * ค่าว่างคือไม่แจ้งเตือนเป็นค่าเริ่ม คืนค่า CSV ที่บันทึกจริงเพื่อให้หน้าเว็บใช้ต่อ
+     */
+    public function apiReminderDefaults(): void
+    {
+        $userId = Auth::userId();
+        $event  = ReminderDays::normalize(Request::list('event_remind_default') ?? Request::input('event_remind_default', ''));
+        $sub    = ReminderDays::normalize(Request::list('subscription_remind_default') ?? Request::input('subscription_remind_default', ''));
+
+        User::updateReminderDefaults($userId, $event, $sub);
+
+        Response::json([
+            'ok'                          => true,
+            'event_remind_default'        => $event,
+            'subscription_remind_default' => $sub,
+        ]);
+    }
+
     public function apiTimezone(): void
     {
         $userId = Auth::userId();

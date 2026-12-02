@@ -7,6 +7,11 @@
 // Keeping it in one place means the push and the notification always agree.
 // =====================================================
 
+// cron.php และ PushController โหลดไฟล์นี้โดยไม่มี autoloader จึงโหลดที่พึ่งพาเอง
+require_once __DIR__ . '/ReminderDays.php';
+require_once __DIR__ . '/../models/CalendarEvent.php';
+require_once __DIR__ . '/../models/Subscription.php';
+
 final class NotificationDigest
 {
     /**
@@ -72,42 +77,67 @@ final class NotificationDigest
             ];
         }
 
-        $subscriptions = DB::run(
-            'SELECT name, next_due_date FROM subscriptions
-             WHERE user_id = ? AND is_active = 1
-               AND next_due_date >= CURDATE()
-               AND next_due_date <= DATE_ADD(CURDATE(), INTERVAL 3 DAY)
-             ORDER BY next_due_date ASC LIMIT 3',
+        // วันนี้และ "ตอนนี้" ตามเขตเวลาของผู้ใช้ (ค่าตั้งต้น Asia/Bangkok เหมือน cron.php)
+        // ใช้ค่าเดียวกันทั้งกิจกรรมและบิล เพื่อให้ Push ตรงกับ Telegram
+        $tzName = DB::run(
+            'SELECT timezone FROM user_settings WHERE user_id = ?',
             [$userId]
-        )->fetchAll();
+        )->fetchColumn();
+        $tzName = is_string($tzName) && $tzName !== '' ? $tzName : 'Asia/Bangkok';
 
-        foreach ($subscriptions as $subscription) {
+        try {
+            $tz = new DateTimeZone($tzName);
+        } catch (Exception $e) {
+            $tz = new DateTimeZone('Asia/Bangkok');
+        }
+
+        $now   = new DateTime('now', $tz);
+        $today = $now->format('Y-m-d');
+
+        // กฎกลางเดียวกับ Telegram: วันที่ของรายการลบวันล่วงหน้าที่ติ๊กไว้ตรงกับวันนี้
+        $subscriptions = Subscription::dueReminders($userId, $today);
+
+        foreach (array_slice($subscriptions, 0, 3) as $reminder) {
+            $subscription = $reminder['subscription'];
+            $date         = (string)$reminder['date'];
+            $lead         = (int)$reminder['lead_days'];
+
             $items[] = [
-                'title' => 'ใกล้ถึงกำหนดชำระ: ' . $subscription['name'],
-                'body'  => 'ครบกำหนด ' . thaiDate((string)$subscription['next_due_date']),
+                'title' => 'บิล' . ReminderDays::label($lead) . ': ' . $subscription['name'],
+                'body'  => 'ครบกำหนด ' . thaiDate($date) . ' · ฿' . number_format((float)$subscription['amount'], 2),
                 'url'   => APP_URL . '/subscriptions',
-                'tag'   => 'subscription-' . md5((string)$subscription['name']),
+                'tag'   => 'subscription-' . (int)$subscription['id'] . '-' . $date . '-' . $lead,
             ];
         }
 
-        // Only events still ahead: a reminder for something that finished two
-        // hours ago is noise.
-        $events = DB::run(
-            'SELECT title, start_datetime FROM calendar_events
-             WHERE user_id = ?
-               AND start_datetime >= NOW()
-               AND start_datetime < CURDATE() + INTERVAL 1 DAY
-             ORDER BY start_datetime ASC LIMIT 3',
-            [$userId]
-        )->fetchAll();
+        // กิจกรรมที่ยังไม่ถึงเวลาเริ่ม: รอบ "วันนี้" ของกิจกรรมที่เลยเวลาไปแล้ว
+        // ไม่ต้องแจ้ง (EDGE-7) ยกเว้นกิจกรรมทั้งวันที่นับทั้งวัน
+        $events = CalendarEvent::dueReminders($userId, $today);
 
-        foreach ($events as $event) {
+        $eventItems = 0;
+        foreach ($events as $reminder) {
+            if ($eventItems >= 3) break;
+
+            $event     = $reminder['event'];
+            $date      = (string)$reminder['date'];
+            $startAt   = (string)$reminder['start_at'];
+            $lead      = (int)$reminder['lead_days'];
+            $isAllDay  = (int)($event['is_all_day'] ?? 0) === 1;
+
+            if ($lead === 0 && !$isAllDay && new DateTimeImmutable($startAt, $tz) < $now) {
+                continue;
+            }
+
+            $body = $isAllDay ? 'ทั้งวัน' : 'เวลา ' . date('H:i', strtotime($startAt)) . ' น.';
+            if ($lead > 0) $body .= ' · ' . thaiDate($date);
+
             $items[] = [
-                'title' => 'กิจกรรมวันนี้: ' . $event['title'],
-                'body'  => 'เวลา ' . date('H:i', strtotime((string)$event['start_datetime'])) . ' น.',
+                'title' => 'กิจกรรม' . ReminderDays::label($lead) . ': ' . $event['title'],
+                'body'  => $body,
                 'url'   => APP_URL . '/planner',
-                'tag'   => 'event-' . md5((string)$event['title'] . $event['start_datetime']),
+                'tag'   => 'event-' . (int)$event['id'] . '-' . $date . '-' . $lead,
             ];
+            $eventItems++;
         }
 
         return $items;

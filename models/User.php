@@ -176,6 +176,47 @@ class User
         );
     }
 
+    /**
+     * บันทึกค่าเริ่มของวันแจ้งเตือนล่วงหน้า (กิจกรรมใหม่ / รายจ่ายประจำใหม่)
+     *
+     * สร้างแถว user_settings ให้ถ้ายังไม่มี เหมือนตัวเขียนค่าอื่น ๆ ของผู้ใช้
+     * ค่าว่างหมายถึงไม่แจ้งเตือนเป็นค่าเริ่ม
+     *
+     * @param int $userId เจ้าของค่าเริ่ม
+     * @param string $event CSV ที่ผ่าน ReminderDays::normalize แล้ว
+     * @param string $sub CSV ที่ผ่าน ReminderDays::normalize แล้ว
+     */
+    public static function updateReminderDefaults(int $userId, string $event, string $sub): void
+    {
+        DB::run(
+            'INSERT INTO user_settings (user_id, event_remind_default, subscription_remind_default) VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE event_remind_default = VALUES(event_remind_default), subscription_remind_default = VALUES(subscription_remind_default)',
+            [$userId, $event, $sub]
+        );
+    }
+
+    /**
+     * ค่าเริ่มของวันแจ้งเตือนที่ผู้ใช้บันทึกไว้
+     *
+     * ไม่มีแถว user_settings หรือค่าเป็น NULL จะคืนค่าเริ่มของระบบ
+     * ('0,1' สำหรับกิจกรรมใหม่ และ '1,3' สำหรับรายจ่ายประจำใหม่)
+     *
+     * @param int $userId เจ้าของค่าเริ่ม
+     * @return array{event: string, subscription: string} CSV ของแต่ละแบบ
+     */
+    public static function reminderDefaults(int $userId): array
+    {
+        $row = DB::run(
+            'SELECT event_remind_default, subscription_remind_default FROM user_settings WHERE user_id = ?',
+            [$userId]
+        )->fetch() ?: [];
+
+        return [
+            'event'        => (string)($row['event_remind_default'] ?? '0,1'),
+            'subscription' => (string)($row['subscription_remind_default'] ?? '1,3'),
+        ];
+    }
+
     public static function updateHiddenMenus(int $userId, ?string $hiddenMenus): void
     {
         DB::run(

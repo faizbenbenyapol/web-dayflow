@@ -226,6 +226,7 @@ class Router
         $this->add('POST', '/api/settings/day-color', 'SettingsController', 'apiDayColor', true);
         $this->add('POST', '/api/settings/desk',      'SettingsController', 'apiDesk', true);
         $this->add('POST', '/api/settings/timezone', 'SettingsController', 'apiTimezone', true);
+        $this->add('POST', '/api/settings/reminder-defaults', 'SettingsController', 'apiReminderDefaults', true);
         $this->add('POST', '/api/settings/menus',    'SettingsController', 'apiMenus',    true);
         $this->add('POST', '/api/settings/telegram', 'SettingsController', 'apiTelegram', true);
         $this->add('POST', '/api/settings/telegram/test', 'SettingsController', 'apiTelegramTest', true);

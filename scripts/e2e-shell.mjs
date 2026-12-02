@@ -328,11 +328,15 @@ async function main() {
         await click(tab, '#eventAllDay');
         check(await tab.eval(`document.getElementById('dateOnlyFields').hidden === false && document.getElementById('dateTimeFields').hidden === true`), '"all day" swaps the time fields for a date');
         await fill(tab, '#eventTitle', `นัด ${STAMP}`);
+        check(await tab.eval(`[...document.querySelectorAll('.event-remind-day:checked')].map(c => c.value).join(',')`) === '0,1', 'a new event is reminded today and a day before');
+        await click(tab, '.event-remind-day[value="0"]');
+        await click(tab, '.event-remind-day[value="7"]');
         await click(tab, '[data-act="saveEvent"]');
         await sleep(1200);
         check(await tab.eval(`document.getElementById('dayEvents').textContent.includes('${STAMP}')`), 'a saved event shows on the sheet');
         const ev = ((await api(tab, `/api/planner/events?year=${todoDate.getFullYear()}&month=${todoDate.getMonth() + 1}`)).body.events || []).find(e => e.title === `นัด ${STAMP}`);
         check(!!ev && ev.color === '#10b981', 'with the colour that was picked');
+        check(!!ev && ev.remind_days === '1,7', 'and the reminder days that were ticked', JSON.stringify(ev?.remind_days));
         if (ev) made.events.push(ev.id);
 
         console.log('Habits');
@@ -465,12 +469,15 @@ async function main() {
         check(await tab.eval(`!document.getElementById('subError').hidden`), 'saving it empty shows an error in the form');
         await fill(tab, '#subName', `รายการ ${STAMP}`);
         await fill(tab, '#subAmount', '99');
+        check(await tab.eval(`[...document.querySelectorAll('.sub-remind-day:checked')].map(c => c.value).join(',')`) === '1,3', 'a new charge is reminded one and three days before');
+        await click(tab, '.sub-remind-day[value="7"]');
         await click(tab, '[data-act="saveSub"]');
         await sleep(900);
         check(await tab.eval(`document.getElementById('subGrid').textContent.includes(${JSON.stringify(STAMP)})`), 'a saved charge is listed');
         const subs = await api(tab, '/api/subscriptions');
         const sub = (subs.body.subscriptions || []).find(s => (s.name || '').includes(STAMP));
         check(!!sub, 'it reached the server');
+        check(sub?.remind_days === '1,3,7' && Number(sub?.alert_days) === 7, 'with the ticked reminder days, highlighted from the earliest', JSON.stringify([sub?.remind_days, sub?.alert_days]));
         if (sub) made.subs.push(sub.id);
 
         console.log('Stocks');
@@ -836,6 +843,32 @@ async function main() {
         const appShare = (appShares.body.shares || []).find(s => (s.label || '').includes(STAMP));
         check(!!appShare, 'it reached the server');
         if (appShare) made.appShares.push(appShare.id);
+
+        console.log('Reminder defaults');
+        await click(tab, '.settings-tab[data-tab="telegram"]');
+        await sleep(400);
+        check((await tab.eval(`document.querySelectorAll('.remind-default-event').length`)) === 4, 'the planner reminder default has four choices');
+        check((await tab.eval(`document.querySelectorAll('.remind-default-sub').length`)) === 4, 'the charge reminder default has four choices');
+        await tab.eval(`document.querySelectorAll('.remind-default-event').forEach(cb => { cb.checked = cb.value === '3'; })`);
+        await click(tab, '#btnSaveReminderDefaults');
+        await sleep(700);
+        check(await tab.eval(`document.getElementById('toastContainer').textContent.includes('บันทึกค่าเริ่มแล้ว')`), 'saving the default says so');
+        await tab.goto(BASE + '/planner');
+        await tab.settle();
+        await click(tab, '[data-act="openAddEvent"]');
+        await sleep(300);
+        check(await tab.eval(`[...document.querySelectorAll('.event-remind-day:checked')].map(c => c.value).join(',')`) === '3', 'a new event is ticked from the settings default');
+        await tab.eval(`closeModal('eventModal')`);
+        // An empty default means "no reminders", not the factory 0,1.
+        await api(tab, '/api/settings/reminder-defaults', { method: 'POST', body: JSON.stringify({ event_remind_default: [], subscription_remind_default: [] }) });
+        await tab.goto(BASE + '/planner');
+        await tab.settle();
+        await click(tab, '[data-act="openAddEvent"]');
+        await sleep(300);
+        check(await tab.eval(`document.querySelectorAll('.event-remind-day:checked').length`) === 0, 'an empty default ticks nothing');
+        await tab.eval(`closeModal('eventModal')`);
+        // Put the factory defaults back: the planner and charge steps above expect them on a rerun.
+        await api(tab, '/api/settings/reminder-defaults', { method: 'POST', body: JSON.stringify({ event_remind_default: ['0', '1'], subscription_remind_default: ['1', '3'] }) });
 
         console.log('Projects');
         await tab.goto(BASE + '/projects');

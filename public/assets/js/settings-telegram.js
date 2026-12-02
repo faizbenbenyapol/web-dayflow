@@ -70,6 +70,20 @@
                 toast('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', 'danger');
             }
         });
+
+        // ค่าเริ่มของวันแจ้งเตือน: ฟอร์มสร้างกิจกรรม/รายจ่ายใหม่ติ๊กตามชุดนี้
+        $('#btnSaveReminderDefaults')?.addEventListener('click', async () => {
+            try {
+                await apiFetch(BASE_URL + '/api/settings/reminder-defaults', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        event_remind_default: $$('.remind-default-event:checked').map(cb => cb.value),
+                        subscription_remind_default: $$('.remind-default-sub:checked').map(cb => cb.value)
+                    })
+                });
+                toast('บันทึกค่าเริ่มแล้ว', 'success');
+            } catch (err) { toast(err.message || 'บันทึกไม่สำเร็จ', 'danger'); }
+        });
     }
 
 

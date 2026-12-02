@@ -4,20 +4,24 @@
 // =====================================================
 
 require_once ROOT . '/models/Subscription.php';
-require_once ROOT . '/core/TelegramService.php';
 
 class SubscriptionController
 {
     private const BILLING_CYCLES = ['weekly', 'monthly', 'yearly', 'one_time'];
-    private const CYCLE_LABELS   = ['weekly' => 'รายสัปดาห์', 'monthly' => 'รายเดือน', 'yearly' => 'รายปี', 'one_time' => 'ครั้งเดียว'];
     // The `name` column is VARCHAR(150); anything longer is a 500 from strict mode.
     private const MAX_NAME       = 150;
 
+    /**
+     * หน้ารายจ่ายประจำ พร้อมค่าเริ่มวันแจ้งเตือนของรายการใหม่
+     *
+     * ส่งค่าเริ่มไปกับหน้าจอเพื่อให้ฟอร์มเพิ่มรายการติ๊กให้ก่อนโดยไม่ต้องยิง API เพิ่ม
+     */
     public function index(): void
     {
         $pageTitle  = 'การแจ้งเตือน';
         $pageStyle  = 'subscriptions';
         $pageScript = 'subscriptions';
+        $remindDefault = User::reminderDefaults(Auth::userId())['subscription'];
 
         require ROOT . '/views/layout/header.php';
         require ROOT . '/views/subscriptions/index.php';
@@ -36,21 +40,9 @@ class SubscriptionController
         $data   = $this->validateData();
         if (isset($data['error'])) Response::json(['error' => $data['error']], 422);
 
+        // สร้างเสร็จไม่ส่ง Telegram ทันที ให้ cron แจ้งตามวันล่วงหน้าที่ติ๊กเท่านั้น
         $id  = Subscription::create($userId, $data);
         $sub = Subscription::getById($id, $userId);
-        
-        $startDate = TelegramService::formatThaiDate($data['next_due_date']);
-        $msg = TelegramService::card(
-            '💳',
-            'เพิ่มการแจ้งเตือนบิลใหม่',
-            (string)$data['name'],
-            [
-                ['📅', 'เริ่มชำระ: ' . $startDate],
-                ['🔁', 'รอบบิล: ' . self::CYCLE_LABELS[$data['billing_cycle']]],
-            ],
-            '/subscriptions'
-        );
-        TelegramService::sendNotification($userId, 'subscription', $msg);
 
         Response::json(['ok' => true, 'subscription' => $sub], 201);
     }
@@ -94,6 +86,15 @@ class SubscriptionController
         Response::json(['ok' => true]);
     }
 
+    /**
+     * ตรวจและประกอบข้อมูลรายจ่ายประจำจากคำขอ
+     *
+     * remind_days รับได้ทั้ง array และ CSV แล้ว normalize ให้เหลือเฉพาะ 0/1/3/7
+     * เรียงและไม่ซ้ำ ส่วน alert_days ไม่รับจากผู้ใช้แล้วเพราะโมเดลคำนวณเอง
+     * จากค่ามากที่สุดของ remind_days
+     *
+     * @return array ข้อมูลรายการ หรือ ['error' => ข้อความ] เมื่อไม่ผ่าน
+     */
     private function validateData(): array
     {
         $name = Request::input('name', '');
@@ -105,17 +106,19 @@ class SubscriptionController
         $dateObj = DateTime::createFromFormat('Y-m-d', (string)$date);
         $amount = (float)Request::input('amount', 0);
         $cycle = Request::input('billing_cycle', 'monthly');
-        $alert = (int)Request::input('alert_days', 3);
+        // ฟอร์มส่งมาเป็น array ส่วนผู้เรียกอื่นอาจส่ง CSV มาได้ทั้งคู่
+        $remindRaw  = Request::list('remind_days') ?? Request::input('remind_days', '');
+        $remindDays = ReminderDays::normalize($remindRaw);
         if ($name === '' || mb_strlen($name) > self::MAX_NAME || !$dateObj || $dateObj->format('Y-m-d') !== $date) return ['error' => 'ข้อมูลการแจ้งเตือนไม่ถูกต้อง'];
         if ($amount < 0 || $amount > 999999999.99 || !is_finite($amount)) return ['error' => 'จำนวนเงินไม่ถูกต้อง'];
-        if (!in_array($cycle, self::BILLING_CYCLES, true) || $alert < 0 || $alert > 365) return ['error' => 'รอบบิลหรือจำนวนวันแจ้งเตือนไม่ถูกต้อง'];
+        if (!in_array($cycle, self::BILLING_CYCLES, true)) return ['error' => 'รอบบิลหรือจำนวนวันแจ้งเตือนไม่ถูกต้อง'];
 
         return [
             'name'          => $name,
             'amount'        => $amount,
             'billing_cycle' => $cycle,
             'next_due_date' => $date,
-            'alert_days'    => $alert,
+            'remind_days'   => $remindDays,
             'is_active'     => (int)Request::input('is_active', 1),
             'notes'         => Request::input('notes', ''),
         ];

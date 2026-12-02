@@ -21,6 +21,8 @@
 require_once ROOT . '/models/LegacyTaskMapper.php';
 // scripts/demo-reset.php ไม่มี autoloader และนำเข้าผ่านคลาสนี้ (Task::rememberHadTask)
 require_once ROOT . '/models/Task.php';
+// แปลง alert_days ของ backup เก่าเป็น remind_days ตอนนำเข้า
+require_once ROOT . '/core/ReminderDays.php';
 
 final class AccountData
 {
@@ -241,6 +243,19 @@ final class AccountData
         }
     }
 
+    /**
+     * นำเข้าแถวของตารางหนึ่ง ตัดคีย์ที่ไม่ใช่คอลัมน์จริงและสร้าง id ใหม่ให้
+     *
+     * รายจ่ายประจำจาก backup รุ่นก่อนอาจมีแค่ alert_days ไม่มี remind_days
+     * จึงแปลงเป็นวันแจ้งเตือนให้ก่อน เพื่อไม่ให้การเตือนบิลเงียบหายหลังนำเข้า (EDGE-8)
+     * แถวที่มี remind_days อยู่แล้ว (รวมค่าว่าง) นำเข้าตามเดิมไม่แตะ
+     *
+     * @param int $userId เจ้าของข้อมูลที่นำเข้า
+     * @param string $table ตารางปลายทาง
+     * @param array $rows แถวจากไฟล์ backup
+     * @param array $idMap แผนที่ id เดิม → id ใหม่ ข้ามตาราง
+     * @return int จำนวนแถวที่นำเข้าสำเร็จ
+     */
     private static function importTable(int $userId, string $table, array $rows, array &$idMap): int
     {
         $columns = self::columns($table);
@@ -248,6 +263,11 @@ final class AccountData
 
         foreach ($rows as $row) {
             if (!is_array($row)) continue;
+
+            // backup เก่ามี alert_days แต่ยังไม่มี remind_days: เก็บเป็นวันเดียวที่ไม่เกินค่าเดิม
+            if ($table === 'subscriptions' && !array_key_exists('remind_days', $row)) {
+                $row['remind_days'] = ReminderDays::fromAlertDays((int)($row['alert_days'] ?? 0));
+            }
 
             // คอลัมน์ legacy ของ tasks ไม่ควรนำเข้า เพราะ UNIQUE key จะชนกัน
             if ($table === 'tasks') {

@@ -92,7 +92,7 @@ test('a subscription is created with its billing cycle', function (TestClient $_
     $created = $client->post('/api/subscriptions', [
         'name' => 'Netflix ' . TEST_RUN_ID, 'amount' => 419,
         'billing_cycle' => 'monthly', 'next_due_date' => date('Y-m-d', strtotime('+10 days')),
-        'alert_days' => 3,
+        'remind_days' => ['3'],
     ]);
     assertSame(201, $created['status'], 'create failed: ' . $created['body']);
 });
@@ -101,7 +101,7 @@ test('a bad cycle, amount or date is refused', function (TestClient $_c): void {
     $client = trackClient('subs');
     $base = [
         'name' => 'ทดสอบ', 'amount' => 100, 'billing_cycle' => 'monthly',
-        'next_due_date' => date('Y-m-d'), 'alert_days' => 3,
+        'next_due_date' => date('Y-m-d'), 'remind_days' => ['3'],
     ];
 
     $cases = [
@@ -109,7 +109,6 @@ test('a bad cycle, amount or date is refused', function (TestClient $_c): void {
         'unknown cycle'    => ['billing_cycle' => 'fortnightly'],
         'negative amount'  => ['amount' => -5],
         'malformed date'   => ['next_due_date' => '31/12/2026'],
-        'alert too far out'=> ['alert_days' => 400],
     ];
 
     foreach ($cases as $label => $override) {
@@ -123,7 +122,7 @@ test('renewing moves the due date on by one cycle', function (TestClient $_c): v
 
     $created = $client->json($client->post('/api/subscriptions', [
         'name' => 'Spotify ' . TEST_RUN_ID, 'amount' => 150,
-        'billing_cycle' => 'monthly', 'next_due_date' => $due, 'alert_days' => 3,
+        'billing_cycle' => 'monthly', 'next_due_date' => $due, 'remind_days' => ['3'],
     ]));
     $id = (int)($created['id'] ?? ($created['subscription']['id'] ?? 0));
     assertTrue($id > 0, 'subscription not created: ' . json_encode($created, JSON_UNESCAPED_UNICODE));

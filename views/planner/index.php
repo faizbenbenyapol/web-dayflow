@@ -86,7 +86,7 @@ $exportShareQuery = $readOnly && Auth::shareToken() !== ''
 
 <?php if (!$readOnly): ?>
 <!-- Event Create/Edit Modal -->
-<div class="modal-backdrop" id="eventModal" aria-hidden="true">
+<div class="modal-backdrop" id="eventModal" aria-hidden="true" data-remind-default="<?= h($remindDefault) ?>">
     <div class="modal" role="dialog" aria-labelledby="eventModalTitle">
         <div class="modal-header">
             <h2 class="modal-title" id="eventModalTitle">เพิ่มกิจกรรม</h2>
@@ -153,6 +153,14 @@ $exportShareQuery = $readOnly && Auth::shareToken() !== ''
                 </div>
             </div>
             <p class="form-hint" id="eventRepeatHint" hidden>แก้ไขหรือลบจะมีผลกับทุกครั้งในชุดนี้</p>
+            <fieldset class="form-group">
+                <legend class="form-label">แจ้งเตือนล่วงหน้า</legend>
+                <div class="check-list">
+                    <?php foreach ([0 => 'วันนี้', 1 => 'ก่อน 1 วัน', 3 => 'ก่อน 3 วัน', 7 => 'ก่อน 7 วัน'] as $value => $text): ?>
+                    <label class="settings-check"><input type="checkbox" class="event-remind-day" name="remind_days[]" value="<?= $value ?>"> <?= h($text) ?></label>
+                    <?php endforeach; ?>
+                </div>
+            </fieldset>
         </div>
         <div class="modal-footer">
             <button class="btn btn-danger mr-auto" type="button" id="deleteEventBtn" data-act="deleteEvent" hidden>ลบกิจกรรม</button>

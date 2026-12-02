@@ -301,6 +301,26 @@ async function deleteTodo(id) {
 /* --- Event Modal --- */
 let editingEventId = null;
 
+/**
+ * ตั้งช่องติ๊กวันแจ้งเตือนจาก CSV ที่บันทึกไว้ เช่น "1,7"
+ * @param {string} csv ค่า remind_days จากเซิร์ฟเวอร์
+ */
+function setRemindDays(csv) {
+    const days = String(csv || '').split(',').filter(Boolean);
+    document.querySelectorAll('.event-remind-day').forEach(cb => {
+        cb.checked = days.includes(cb.value);
+    });
+}
+
+/**
+ * อ่านวันแจ้งเตือนที่ติ๊กอยู่ ส่งเป็น array ให้ API normalize อีกครั้ง
+ * @returns {string[]} ค่า value ของช่องที่ติ๊ก
+ */
+function selectedRemindDays() {
+    return Array.from(document.querySelectorAll('.event-remind-day:checked'))
+        .map(cb => cb.value);
+}
+
 function openAddEvent() {
     editingEventId = null;
     document.getElementById('editEventId').value = '';
@@ -314,6 +334,8 @@ function openAddEvent() {
     document.getElementById('eventRepeat').value = 'none';
     document.getElementById('eventRepeatUntil').value = '';
     document.getElementById('eventRepeatHint').hidden = true;
+    // ติ๊กตามค่าเริ่มที่หน้าตั้งค่าเลือกไว้ (data-remind-default ของฟอร์ม)
+    setRemindDays(document.getElementById('eventModal').dataset.remindDefault ?? '0,1');
     document.getElementById('deleteEventBtn').hidden = true;
 
     setEventColor(DEFAULT_EVENT_COLOR);
@@ -343,6 +365,7 @@ function openEditEvent(id) {
     document.getElementById('eventRepeat').value = ev.repeat_rule || 'none';
     document.getElementById('eventRepeatUntil').value = ev.repeat_until || '';
     document.getElementById('eventRepeatHint').hidden = !(ev.repeat_rule && ev.repeat_rule !== 'none');
+    setRemindDays(ev.remind_days);
 
     if (ev.is_all_day) {
         toggleAllDay(true);
@@ -395,7 +418,8 @@ async function saveEvent() {
         is_all_day:     isAllDay ? 1 : 0,
         repeat_rule:    repeatRule,
         repeat_until:   repeatUntil,
-        color:          selectedColor
+        color:          selectedColor,
+        remind_days:    selectedRemindDays()
     };
 
     try {

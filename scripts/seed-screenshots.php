@@ -113,11 +113,11 @@ $data = [
     ],
 
     'subscriptions' => [
-        ['name' => 'Spotify Family', 'amount' => 139.00, 'billing_cycle' => 'monthly', 'next_due_date' => day(2), 'alert_days' => 3, 'is_active' => 1, 'notes' => null],
-        ['name' => 'Netflix Premium', 'amount' => 419.00, 'billing_cycle' => 'monthly', 'next_due_date' => day(5), 'alert_days' => 3, 'is_active' => 1, 'notes' => null],
-        ['name' => 'อินเทอร์เน็ตบ้าน 1 Gbps', 'amount' => 641.93, 'billing_cycle' => 'monthly', 'next_due_date' => day(7), 'alert_days' => 3, 'is_active' => 1, 'notes' => null],
-        ['name' => 'ประกันรถยนต์ชั้น 1', 'amount' => 18900.00, 'billing_cycle' => 'yearly', 'next_due_date' => day(41), 'alert_days' => 14, 'is_active' => 1, 'notes' => 'ต่อกับ ABC ประกันภัย'],
-        ['name' => 'โดเมนเว็บไซต์ส่วนตัว', 'amount' => 590.00, 'billing_cycle' => 'yearly', 'next_due_date' => day(120), 'alert_days' => 14, 'is_active' => 1, 'notes' => null],
+        ['name' => 'Spotify Family', 'amount' => 139.00, 'billing_cycle' => 'monthly', 'next_due_date' => day(2), 'alert_days' => 3, 'remind_days' => '1,3', 'is_active' => 1, 'notes' => null],
+        ['name' => 'Netflix Premium', 'amount' => 419.00, 'billing_cycle' => 'monthly', 'next_due_date' => day(5), 'alert_days' => 3, 'remind_days' => '1,3', 'is_active' => 1, 'notes' => null],
+        ['name' => 'อินเทอร์เน็ตบ้าน 1 Gbps', 'amount' => 641.93, 'billing_cycle' => 'monthly', 'next_due_date' => day(7), 'alert_days' => 3, 'remind_days' => '1,3', 'is_active' => 1, 'notes' => null],
+        ['name' => 'ประกันรถยนต์ชั้น 1', 'amount' => 18900.00, 'billing_cycle' => 'yearly', 'next_due_date' => day(41), 'alert_days' => 7, 'remind_days' => '7', 'is_active' => 1, 'notes' => 'ต่อกับ ABC ประกันภัย'],
+        ['name' => 'โดเมนเว็บไซต์ส่วนตัว', 'amount' => 590.00, 'billing_cycle' => 'yearly', 'next_due_date' => day(120), 'alert_days' => 7, 'remind_days' => '7', 'is_active' => 1, 'notes' => null],
     ],
 
     'habits' => [

@@ -519,14 +519,12 @@ window.dashboardDefaults = <?= jsonForScript(DashboardLayout::defaults()) ?>;
             'project'          => 'โปรเจค (สร้างใหม่ / มอบหมาย / ถูกกล่าวถึง)',
             'task'             => 'งาน (เมื่อทำเสร็จ)',
             'note'             => 'โน้ต (สร้างใหม่ / จดด่วน)',
-            'planner'          => 'แพลนเนอร์ (เมื่อสร้างกิจกรรมใหม่)',
             'focus'            => 'โฟกัส (เมื่อจบเซสชัน)',
-            'subscription'     => 'รายจ่ายประจำ (เมื่อสร้างรายการใหม่)',
             'reminder'         => 'เตือนงานตามเวลาที่ตั้ง',
             'due'              => 'งานครบกำหนดวันนี้/พรุ่งนี้',
             'overdue'          => 'สรุปงานเกินกำหนด วันละครั้ง',
-            'event_reminder'   => 'กิจกรรมวันนี้/พรุ่งนี้',
-            'subscription_due' => 'รายจ่ายประจำใกล้ตัดเงิน',
+            'event_reminder'   => 'กิจกรรมแพลนเนอร์ (ตามวันที่ตั้งในแต่ละกิจกรรม)',
+            'subscription_due' => 'รายจ่ายประจำ (ตามวันที่ตั้งในแต่ละรายการ)',
         ];
         ?>
         <fieldset class="form-group">
@@ -535,6 +533,37 @@ window.dashboardDefaults = <?= jsonForScript(DashboardLayout::defaults()) ?>;
                 <?php foreach ($tgLabels as $event => $label): ?>
                 <label class="settings-check"><input type="checkbox" name="tg_events[]" value="<?= h($event) ?>" <?= $isTgEnabled($event) ? 'checked' : '' ?>> <?= h($label) ?></label>
                 <?php endforeach; ?>
+            </div>
+        </fieldset>
+
+        <?php
+        // ค่าเริ่มของวันแจ้งเตือนที่ฟอร์มสร้างใหม่จะติ๊กให้ก่อน (REQ-6)
+        $reminderDefaults = User::reminderDefaults(Auth::userId());
+        $eventDefaultDays = ReminderDays::parse($reminderDefaults['event']);
+        $subDefaultDays   = ReminderDays::parse($reminderDefaults['subscription']);
+        $remindChoices    = [0 => 'วันนี้', 1 => 'ก่อน 1 วัน', 3 => 'ก่อน 3 วัน', 7 => 'ก่อน 7 วัน'];
+        ?>
+        <fieldset class="form-group">
+            <legend class="form-label">ค่าเริ่มของการแจ้งเตือนล่วงหน้า</legend>
+            <p class="form-hint">ใช้ติ๊กให้ก่อนตอนสร้างรายการใหม่ แก้ได้ทีละรายการ ใช้กับทั้ง Telegram และการแจ้งเตือนบนเบราว์เซอร์</p>
+            <div class="form-group">
+                <span class="form-label">กิจกรรมใหม่ในแพลนเนอร์</span>
+                <div class="check-list">
+                    <?php foreach ($remindChoices as $value => $text): ?>
+                    <label class="settings-check"><input type="checkbox" class="remind-default-event" value="<?= $value ?>" <?= in_array($value, $eventDefaultDays, true) ? 'checked' : '' ?>> <?= h($text) ?></label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <div class="form-group">
+                <span class="form-label">รายจ่ายประจำใหม่</span>
+                <div class="check-list">
+                    <?php foreach ($remindChoices as $value => $text): ?>
+                    <label class="settings-check"><input type="checkbox" class="remind-default-sub" value="<?= $value ?>" <?= in_array($value, $subDefaultDays, true) ? 'checked' : '' ?>> <?= h($text) ?></label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <div class="settings-actions">
+                <button class="btn btn-primary" type="button" id="btnSaveReminderDefaults">บันทึกค่าเริ่ม</button>
             </div>
         </fieldset>
 

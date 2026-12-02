@@ -469,12 +469,15 @@ async function main() {
         check(await tab.eval(`!document.getElementById('subError').hidden`), 'saving it empty shows an error in the form');
         await fill(tab, '#subName', `รายการ ${STAMP}`);
         await fill(tab, '#subAmount', '99');
+        check(await tab.eval(`[...document.querySelectorAll('.sub-remind-day:checked')].map(c => c.value).join(',')`) === '1,3', 'a new charge is reminded one and three days before');
+        await click(tab, '.sub-remind-day[value="7"]');
         await click(tab, '[data-act="saveSub"]');
         await sleep(900);
         check(await tab.eval(`document.getElementById('subGrid').textContent.includes(${JSON.stringify(STAMP)})`), 'a saved charge is listed');
         const subs = await api(tab, '/api/subscriptions');
         const sub = (subs.body.subscriptions || []).find(s => (s.name || '').includes(STAMP));
         check(!!sub, 'it reached the server');
+        check(sub?.remind_days === '1,3,7' && Number(sub?.alert_days) === 7, 'with the ticked reminder days, highlighted from the earliest', JSON.stringify([sub?.remind_days, sub?.alert_days]));
         if (sub) made.subs.push(sub.id);
 
         console.log('Stocks');

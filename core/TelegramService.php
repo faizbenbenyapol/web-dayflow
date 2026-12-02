@@ -11,7 +11,6 @@ class TelegramService
         'task',
         'note',
         'focus',
-        'subscription',
         'reminder',
         'due',
         'overdue',

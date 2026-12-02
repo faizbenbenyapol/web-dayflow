@@ -20,6 +20,7 @@ require_once ROOT . '/models/PushSubscription.php';
 require_once ROOT . '/models/Task.php';
 require_once ROOT . '/models/FileTransfer.php';
 require_once ROOT . '/models/CalendarEvent.php';
+require_once ROOT . '/models/Subscription.php';
 
 // Security check: production is CLI-only. The web endpoint is intentionally
 // disabled because this job sends private Telegram notifications.
@@ -366,39 +367,30 @@ foreach ($users as $u) {
 
     // --- E. Subscriptions (Alerts) ---
     if ($notifySub) {
-        // Fetch active subscriptions where next_due_date <= today + alert_days
-        $subs = DB::run("
-            SELECT id, name, next_due_date, alert_days, amount
-            FROM subscriptions
-            WHERE user_id = ? AND is_active = 1
-        ", [$userId])->fetchAll();
+        // กฎกลางอยู่ในโมเดล: วันครบกำหนดลบวันล่วงหน้าที่ติ๊กไว้ตรงกับวันนี้
+        foreach (Subscription::dueReminders($userId, $today) as $reminder) {
+            $sub  = $reminder['subscription'];
+            $date = (string)$reminder['date'];
+            $lead = (int)$reminder['lead_days'];
+            $itemType = 'subscription_d' . $lead;
 
-        foreach ($subs as $sub) {
-            $dueTime = strtotime($sub['next_due_date']);
-            $alertTime = strtotime("-{$sub['alert_days']} days", $dueTime);
-            $nowTime = strtotime($today);
+            // แต่ละวันล่วงหน้านับแยกกัน เพื่อให้รอบ "อีก 7 วัน" ไม่กลบ "วันนี้"
+            if (!shouldNotify($userId, $itemType, (int)$sub['id'], $date)) continue;
 
-            // If today is on or after the alert date, and before or on the due date
-            if ($nowTime >= $alertTime && $nowTime <= $dueTime) {
-                // If we haven't notified for this specific due date cycle
-                if (shouldNotify($userId, 'subscription', $sub['id'], $sub['next_due_date'])) {
-                    $formattedDate = TelegramService::formatThaiDate((string)$sub['next_due_date']);
-                    $msg = TelegramService::card(
-                        '💳',
-                        'บิลใกล้ถึงกำหนดชำระ',
-                        (string)$sub['name'],
-                        [
-                            ['📅', $formattedDate],
-                            ['💰', '฿' . number_format((float)$sub['amount'], 2)],
-                        ],
-                        '/subscriptions',
-                        'รอการชำระ'
-                    );
-                    TelegramService::sendMessage($u['telegram_bot_token'], $u['telegram_chat_id'], $msg);
-                    logNotification($userId, 'subscription', (int)$sub['id'], (string)$sub['next_due_date']);
-                    $sentCount++;
-                }
-            }
+            $msg = TelegramService::card(
+                '💳',
+                'บิล' . ReminderDays::label($lead),
+                (string)$sub['name'],
+                [
+                    ['📅', TelegramService::formatThaiDate($date)],
+                    ['💰', '฿' . number_format((float)$sub['amount'], 2)],
+                ],
+                '/subscriptions',
+                'รอการชำระ'
+            );
+            TelegramService::sendMessage($u['telegram_bot_token'], $u['telegram_chat_id'], $msg);
+            logNotification($userId, $itemType, (int)$sub['id'], $date);
+            $sentCount++;
         }
     }
 }

@@ -167,6 +167,26 @@ function subError(message) {
     line.hidden = message === '';
 }
 
+/**
+ * ตั้งช่องติ๊กวันแจ้งเตือนจาก CSV ที่บันทึกไว้ เช่น "1,3"
+ * @param {string} csv ค่า remind_days จากเซิร์ฟเวอร์
+ */
+function setSubRemindDays(csv) {
+    const days = String(csv || '').split(',').filter(Boolean);
+    document.querySelectorAll('.sub-remind-day').forEach(cb => {
+        cb.checked = days.includes(cb.value);
+    });
+}
+
+/**
+ * อ่านวันแจ้งเตือนที่ติ๊กอยู่ ส่งเป็น array ให้ API normalize อีกครั้ง
+ * @returns {string[]} ค่า value ของช่องที่ติ๊ก
+ */
+function selectedSubRemindDays() {
+    return Array.from(document.querySelectorAll('.sub-remind-day:checked'))
+        .map(cb => cb.value);
+}
+
 function openAddSub() {
     editingSubId = null;
     document.getElementById('subModalTitle').textContent = 'เพิ่มรายการ';
@@ -175,7 +195,8 @@ function openAddSub() {
     document.getElementById('subAmount').value = '';
     document.getElementById('subCycle').value  = 'monthly';
     document.getElementById('subDue').value    = todayISO();
-    document.getElementById('subAlert').value  = '3';
+    // ชั่วคราว: แทนด้วยค่าเริ่มจากหน้าตั้งค่าใน slice 3
+    setSubRemindDays('1,3');
     document.getElementById('subNotes').value  = '';
     document.getElementById('subActive').checked = true;
     document.getElementById('deleteSubBtn').hidden = true;
@@ -193,7 +214,7 @@ function openEditSub(id) {
     document.getElementById('subAmount').value  = sub.amount;
     document.getElementById('subCycle').value   = sub.billing_cycle;
     document.getElementById('subDue').value     = sub.next_due_date;
-    document.getElementById('subAlert').value   = sub.alert_days;
+    setSubRemindDays(sub.remind_days);
     document.getElementById('subNotes').value   = sub.notes || '';
     document.getElementById('subActive').checked = sub.is_active == 1;
     document.getElementById('deleteSubBtn').hidden = false;
@@ -208,7 +229,7 @@ async function saveSub() {
         amount:        Number.isFinite(amount) ? amount : 0,
         billing_cycle: document.getElementById('subCycle').value,
         next_due_date: document.getElementById('subDue').value,
-        alert_days:    document.getElementById('subAlert').value,
+        remind_days:   selectedSubRemindDays(),
         is_active:     document.getElementById('subActive').checked ? 1 : 0,
         notes:         document.getElementById('subNotes').value,
     };

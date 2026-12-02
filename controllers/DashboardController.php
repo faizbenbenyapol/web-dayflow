@@ -219,7 +219,7 @@ class DashboardController
         // Subscriptions: upcoming (within 7 days)
         if (isset($need['subscriptions'])) {
             $upcomingSubs = $this->safeModule('subscriptions', fn() => DB::run(
-                'SELECT id, name, amount, next_due_date, alert_days
+                'SELECT id, name, amount, next_due_date, alert_days, remind_days
                  FROM subscriptions
                  WHERE user_id = ? AND is_active = 1
                    AND next_due_date <= DATE_ADD(CURDATE(), INTERVAL 7 DAY)

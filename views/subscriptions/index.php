@@ -61,16 +61,18 @@ $readOnly = Auth::isReadOnly();
                     </select>
                 </div>
             </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label class="form-label" for="subDue">ครบกำหนดครั้งถัดไป</label>
-                    <input type="date" class="form-control" id="subDue">
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="subAlert">แจ้งเตือนก่อน (วัน)</label>
-                    <input type="number" class="form-control" id="subAlert" value="3" min="0" max="30">
-                </div>
+            <div class="form-group">
+                <label class="form-label" for="subDue">ครบกำหนดครั้งถัดไป</label>
+                <input type="date" class="form-control" id="subDue">
             </div>
+            <fieldset class="form-group">
+                <legend class="form-label">แจ้งเตือนล่วงหน้า</legend>
+                <div class="check-list">
+                    <?php foreach ([0 => 'วันนี้', 1 => 'ก่อน 1 วัน', 3 => 'ก่อน 3 วัน', 7 => 'ก่อน 7 วัน'] as $value => $text): ?>
+                    <label class="settings-check"><input type="checkbox" class="sub-remind-day" name="remind_days[]" value="<?= $value ?>"> <?= h($text) ?></label>
+                    <?php endforeach; ?>
+                </div>
+            </fieldset>
             <div class="form-group">
                 <label class="form-label" for="subNotes">หมายเหตุ</label>
                 <textarea class="form-control" id="subNotes" rows="2"></textarea>

@@ -21,7 +21,7 @@ function subsClient(string $label): TestClient
 function addSub(TestClient $client, string $cycle, string $due, array $extra = []): array
 {
     $response = $client->post('/api/subscriptions', $extra + [
-        'name' => 'Netflix', 'amount' => 199, 'billing_cycle' => $cycle, 'next_due_date' => $due, 'alert_days' => 3,
+        'name' => 'Netflix', 'amount' => 199, 'billing_cycle' => $cycle, 'next_due_date' => $due, 'remind_days' => ['3'],
     ]);
     if ($response['status'] !== 201) {
         throw new RuntimeException("subscription rejected ({$response['status']}): " . $response['body']);
@@ -43,7 +43,7 @@ test('a subscription is created, edited and deleted', function (TestClient $_c):
     assertSame('Netflix', $sub['name']);
 
     $edit = $client->request('PUT', '/api/subscriptions/' . $sub['id'], [
-        'name' => 'Spotify', 'amount' => 129, 'billing_cycle' => 'yearly', 'next_due_date' => '2026-06-01', 'alert_days' => 7,
+        'name' => 'Spotify', 'amount' => 129, 'billing_cycle' => 'yearly', 'next_due_date' => '2026-06-01', 'remind_days' => ['7'],
     ]);
     assertSame(200, $edit['status']);
     assertSame('2026-06-01', dueDateOf($client, (int)$sub['id']));
@@ -54,7 +54,7 @@ test('a subscription is created, edited and deleted', function (TestClient $_c):
 
 test('every field is checked', function (TestClient $_c): void {
     $client = subsClient('validate');
-    $base = ['name' => 'Gym', 'amount' => 500, 'billing_cycle' => 'monthly', 'next_due_date' => '2026-05-10', 'alert_days' => 3];
+    $base = ['name' => 'Gym', 'amount' => 500, 'billing_cycle' => 'monthly', 'next_due_date' => '2026-05-10', 'remind_days' => ['3']];
 
     $cases = [
         'no name'            => ['name' => ''],
@@ -64,8 +64,6 @@ test('every field is checked', function (TestClient $_c): void {
         'negative amount'    => ['amount' => -1],
         'absurd amount'      => ['amount' => 1000000000],
         'unknown cycle'      => ['billing_cycle' => 'daily'],
-        'negative alert'     => ['alert_days' => -1],
-        'alert too far out'  => ['alert_days' => 366],
     ];
 
     foreach ($cases as $label => $override) {

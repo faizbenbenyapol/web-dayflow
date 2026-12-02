@@ -10,7 +10,6 @@ class TelegramService
         'project',
         'task',
         'note',
-        'planner',
         'focus',
         'subscription',
         'reminder',

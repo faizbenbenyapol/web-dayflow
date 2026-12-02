@@ -328,11 +328,15 @@ async function main() {
         await click(tab, '#eventAllDay');
         check(await tab.eval(`document.getElementById('dateOnlyFields').hidden === false && document.getElementById('dateTimeFields').hidden === true`), '"all day" swaps the time fields for a date');
         await fill(tab, '#eventTitle', `นัด ${STAMP}`);
+        check(await tab.eval(`[...document.querySelectorAll('.event-remind-day:checked')].map(c => c.value).join(',')`) === '0,1', 'a new event is reminded today and a day before');
+        await click(tab, '.event-remind-day[value="0"]');
+        await click(tab, '.event-remind-day[value="7"]');
         await click(tab, '[data-act="saveEvent"]');
         await sleep(1200);
         check(await tab.eval(`document.getElementById('dayEvents').textContent.includes('${STAMP}')`), 'a saved event shows on the sheet');
         const ev = ((await api(tab, `/api/planner/events?year=${todoDate.getFullYear()}&month=${todoDate.getMonth() + 1}`)).body.events || []).find(e => e.title === `นัด ${STAMP}`);
         check(!!ev && ev.color === '#10b981', 'with the colour that was picked');
+        check(!!ev && ev.remind_days === '1,7', 'and the reminder days that were ticked', JSON.stringify(ev?.remind_days));
         if (ev) made.events.push(ev.id);
 
         console.log('Habits');

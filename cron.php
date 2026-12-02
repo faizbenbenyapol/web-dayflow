@@ -12,12 +12,14 @@ require_once ROOT . '/core/TelegramService.php';
 require_once ROOT . '/core/WebPush.php';
 require_once ROOT . '/core/NotificationDigest.php';
 require_once ROOT . '/core/Recurrence.php';
+require_once ROOT . '/core/ReminderDays.php';
 require_once ROOT . '/models/User.php';
 require_once ROOT . '/models/AccountData.php';
 require_once ROOT . '/core/DemoReset.php';
 require_once ROOT . '/models/PushSubscription.php';
 require_once ROOT . '/models/Task.php';
 require_once ROOT . '/models/FileTransfer.php';
+require_once ROOT . '/models/CalendarEvent.php';
 
 // Security check: production is CLI-only. The web endpoint is intentionally
 // disabled because this job sends private Telegram notifications.
@@ -225,58 +227,47 @@ foreach ($users as $u) {
 
     // --- A. Planner Events (calendar_events) ---
     if ($notifyPlanner) {
-        // กิจกรรมครั้งเดียวดูจากวันที่เริ่ม ส่วนกิจกรรมซ้ำต้องดึงมาขยาย occurrence เอง
-        $evs = DB::run("
-            SELECT id, title, start_datetime, repeat_rule, repeat_until
-            FROM calendar_events
-            WHERE user_id = ?
-              AND (
-                (repeat_rule = 'none' AND DATE(start_datetime) IN (?, ?))
-                OR (repeat_rule <> 'none'
-                    AND start_datetime < DATE_ADD(?, INTERVAL 1 DAY)
-                    AND (repeat_until IS NULL OR repeat_until >= ?))
-              )
-        ", [$userId, $today, $tomorrow, $tomorrow, $today])->fetchAll();
-
+        // กฎกลางอยู่ในโมเดล: วันที่ของแต่ละครั้งลบวันล่วงหน้าที่ติ๊กไว้ตรงกับวันนี้
         $weekdays = [
             'Sun' => 'อาทิตย์', 'Mon' => 'จันทร์', 'Tue' => 'อังคาร', 'Wed' => 'พุธ',
             'Thu' => 'พฤหัสบดี', 'Fri' => 'ศุกร์', 'Sat' => 'เสาร์',
         ];
 
-        foreach ($evs as $ev) {
-            $occurrences = Recurrence::occurrenceDateTimes(
-                (string)$ev['start_datetime'],
-                (string)$ev['repeat_rule'],
-                $ev['repeat_until'] !== null ? (string)$ev['repeat_until'] : null,
-                $today,
-                $tomorrow
-            );
+        foreach (CalendarEvent::dueReminders($userId, $today) as $reminder) {
+            $ev      = $reminder['event'];
+            $date    = (string)$reminder['date'];
+            $startAt = (string)$reminder['start_at'];
+            $lead    = (int)$reminder['lead_days'];
+            $itemType = 'planner_d' . $lead;
 
-            foreach ($occurrences as $date => $startAt) {
-                if (!shouldNotify($userId, 'planner', (int)$ev['id'], $date)) continue;
+            // แต่ละวันล่วงหน้านับแยกกัน เพื่อให้รอบ "อีก 7 วัน" ไม่กลบ "วันนี้"
+            if (!shouldNotify($userId, $itemType, (int)$ev['id'], $date)) continue;
 
-                $isToday = ($date === $today);
-                $dayLabel = $isToday ? 'วันนี้' : 'พรุ่งนี้';
-                $weekday = $weekdays[date('D', strtotime($date))] ?? '';
-                $lines = [
-                    ['🕗', date('H:i', strtotime($startAt)) . ' น.'],
-                    ['📍', trim($weekday . ' ' . TelegramService::formatThaiDate($date))],
-                ];
+            $weekday = $weekdays[date('D', strtotime($date))] ?? '';
+            $lines = [
+                ['🕗', date('H:i', strtotime($startAt)) . ' น.'],
+                ['📍', trim($weekday . ' ' . TelegramService::formatThaiDate($date))],
+            ];
 
-                $rule = (string)$ev['repeat_rule'];
-                if ($rule !== 'none') {
-                    $repeat = Recurrence::label($rule);
-                    if ($ev['repeat_until'] !== null && $ev['repeat_until'] !== '') {
-                        $repeat .= ' ถึง ' . TelegramService::formatThaiDate((string)$ev['repeat_until']);
-                    }
-                    $lines[] = ['🔁', $repeat];
+            $rule = (string)$ev['repeat_rule'];
+            if ($rule !== 'none') {
+                $repeat = Recurrence::label($rule);
+                if ($ev['repeat_until'] !== null && $ev['repeat_until'] !== '') {
+                    $repeat .= ' ถึง ' . TelegramService::formatThaiDate((string)$ev['repeat_until']);
                 }
-
-                $msg = TelegramService::card('📅', "กิจกรรม{$dayLabel}", (string)$ev['title'], $lines, '/planner');
-                TelegramService::sendMessage($u['telegram_bot_token'], $u['telegram_chat_id'], $msg);
-                logNotification($userId, 'planner', (int)$ev['id'], $date);
-                $sentCount++;
+                $lines[] = ['🔁', $repeat];
             }
+
+            $msg = TelegramService::card(
+                '📅',
+                'กิจกรรม' . ReminderDays::label($lead),
+                (string)$ev['title'],
+                $lines,
+                '/planner'
+            );
+            TelegramService::sendMessage($u['telegram_bot_token'], $u['telegram_chat_id'], $msg);
+            logNotification($userId, $itemType, (int)$ev['id'], $date);
+            $sentCount++;
         }
     }
 

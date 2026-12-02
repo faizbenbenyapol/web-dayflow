@@ -46,17 +46,9 @@ class PlannerController
         $data   = $this->validateEventData();
         if (isset($data['error'])) Response::json(['error' => $data['error']], 422);
 
+        // สร้างเสร็จไม่ส่ง Telegram ทันที ให้ cron แจ้งตามวันล่วงหน้าที่ติ๊กเท่านั้น
         $id = CalendarEvent::create($userId, $data);
         $ev = CalendarEvent::getById($id, $userId);
-        $timeStr = TelegramService::formatThaiDateTime($data['start_datetime']);
-        $msg = TelegramService::card(
-            '📅',
-            'กิจกรรมใหม่ในแพลนเนอร์',
-            (string)$data['title'],
-            [['🕗', $timeStr]],
-            '/planner'
-        );
-        TelegramService::sendNotification($userId, 'planner', $msg);
 
         Response::json(['ok' => true, 'event' => $ev], 201);
     }
@@ -119,8 +111,9 @@ class PlannerController
     /**
      * POST /api/planner/events/import
      *
-     * Accepts an .ics upload. Events already present — same title on the same
-     * start — are skipped, so importing the same file twice is harmless.
+     * รับไฟล์ .ics ขึ้นมา กิจกรรมที่มีอยู่แล้ว — ชื่อและเวลาเริ่มตรงกัน — จะถูกข้าม
+     * นำเข้าไฟล์เดิมซ้ำจึงไม่เกิดข้อมูลซ้ำ ส่วนกิจกรรมที่นำเข้าจะได้วันแจ้งเตือน
+     * จากค่าเริ่มของผู้ใช้ (event_remind_default) ถ้าไม่มีค่าใช้ '0,1'
      */
     public function apiEventsImport(): void
     {
@@ -152,6 +145,16 @@ class PlannerController
 
         $imported = 0;
         $skipped  = 0;
+
+        // ค่าเริ่มของวันแจ้งเตือนสำหรับกิจกรรมที่นำเข้า (ยังแก้ในหน้าตั้งค่าได้ใน slice 3)
+        $remindDefault = DB::run(
+            'SELECT event_remind_default FROM user_settings WHERE user_id = ?',
+            [$userId]
+        )->fetchColumn();
+        $remindDefault = $remindDefault === false || $remindDefault === null
+            ? '0,1'
+            : (string)$remindDefault;
+
         foreach ($parsed as $event) {
             $exists = DB::run(
                 'SELECT 1 FROM calendar_events
@@ -161,13 +164,23 @@ class PlannerController
 
             if ($exists) { $skipped++; continue; }
 
-            CalendarEvent::create($userId, $event + ['color' => '#3b82f6']);
+            $event['color']       = '#3b82f6';
+            $event['remind_days'] = $remindDefault;
+            CalendarEvent::create($userId, $event);
             $imported++;
         }
 
         Response::json(['ok' => true, 'imported' => $imported, 'skipped' => $skipped]);
     }
 
+    /**
+     * ตรวจและประกอบข้อมูลกิจกรรมจากคำขอ
+     *
+     * remind_days รับได้ทั้ง array และ CSV แล้ว normalize ให้เหลือเฉพาะ 0/1/3/7
+     * เรียงและไม่ซ้ำ
+     *
+     * @return array ข้อมูลกิจกรรม หรือ ['error' => ข้อความ] เมื่อไม่ผ่าน
+     */
     private function validateEventData(): array
     {
         $title    = Request::input('title', '');
@@ -188,6 +201,10 @@ class PlannerController
             if ($repeatUntil < substr($start, 0, 10)) return ['error' => 'วันสิ้นสุดการทำซ้ำต้องไม่มาก่อนวันเริ่มต้น'];
         }
 
+        // ฟอร์มส่งมาเป็น array ส่วนผู้เรียกอื่นอาจส่ง CSV มาได้ทั้งคู่
+        $remindRaw  = Request::list('remind_days') ?? Request::input('remind_days', '');
+        $remindDays = ReminderDays::normalize($remindRaw);
+
         return [
             'title'          => $title,
             'description'    => mb_substr(Request::input('description', ''), 0, 2000),
@@ -197,6 +214,7 @@ class PlannerController
             'repeat_rule'    => $repeatRule,
             'repeat_until'   => $repeatUntil,
             'color'          => Request::input('color', '#555555'),
+            'remind_days'    => $remindDays,
         ];
     }
 

@@ -188,7 +188,7 @@ class CalendarEvent
         // กิจกรรมครั้งเดียวต้องเริ่มภายในหน้าต่าง กิจกรรมซ้ำต้องเริ่มก่อนสิ้นสุด
         // หน้าต่าง และยังไม่จบชุดก่อนวันนี้
         $rows = DB::run(
-            "SELECT id, title, start_datetime, repeat_rule, repeat_until, remind_days
+            "SELECT id, title, start_datetime, is_all_day, repeat_rule, repeat_until, remind_days
              FROM calendar_events
              WHERE user_id = ?
                AND remind_days <> ''

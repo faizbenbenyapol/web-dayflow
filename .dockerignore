@@ -7,4 +7,5 @@ uploads/*
 storage/logs/*
 storage/ratelimit/*
 .env
+backups
 *.sql.bak

@@ -23,16 +23,12 @@ services:
       # encrypted — AI keys, provider keys, two-factor secrets — stops decoding.
       APP_KEY: ${APP_KEY:-6465765f6f6e6c795f6b65795f6e6f745f666f725f70726f64756374696f6e21}
     volumes:
-      # The source is bind-mounted so edits are live without a rebuild; the dev
-      # ini re-enables OPcache timestamp checks to match.
-      - .:/var/www/html
       # Named volumes, not bind mounts: these two are the only paths the app
       # writes to, and a host directory arrives owned by the host user, which
       # www-data inside the container cannot write. Reach the files with
       # `docker compose cp app:/var/www/html/uploads/<name> .`
       - dayflow_uploads:/var/www/html/uploads
       - dayflow_storage:/var/www/html/storage
-      - ./docker/php.dev.ini:/usr/local/etc/php/conf.d/zz-dayflow-dev.ini:ro
     restart: unless-stopped
 
   cron:
@@ -54,6 +50,9 @@ services:
       - dayflow_uploads:/var/www/html/uploads
       - dayflow_storage:/var/www/html/storage
     command: ["sh", "-c", "while true; do php /var/www/html/cron.php; sleep 300; done"]
+    # cron ไม่ได้เปิดเว็บเซิร์ฟเวอร์ จึงปิด healthcheck ที่ติดมาจาก image
+    healthcheck:
+      disable: true
     restart: unless-stopped
 
   backup:
